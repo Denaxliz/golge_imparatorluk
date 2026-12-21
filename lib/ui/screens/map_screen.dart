@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/utils/money_formatter.dart';
 import '../../data/models/region_model.dart';
 
-class MapScreen extends StatelessWidget {
+class MapScreen extends StatefulWidget {
   final List<RegionModel> regions;
   final double currentNetwork;
   final void Function(RegionModel region, PropertyModel property) onBuyProperty;
@@ -15,121 +15,540 @@ class MapScreen extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return ListView.builder(
-      itemCount: regions.length,
-      itemBuilder: (context, rIndex) {
-        final region = regions[rIndex];
-        final isLocked = currentNetwork < region.requiredNetwork;
+  State<MapScreen> createState() => _MapScreenState();
+}
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 14),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFF141820),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: region.isConquered
-                  ? const Color(0xFFD4AF37)
-                  : (isLocked ? const Color(0xFF222733) : const Color(0xFF343C4F)),
-            ),
+class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMixin {
+  int _selectedRegionIndex = 0;
+  late AnimationController _pulseController;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.regions.isEmpty) {
+      return const Center(
+        child: Text('Bölge verisi bulunamadı.', style: TextStyle(color: Colors.white54)),
+      );
+    }
+
+    final safeIndex = _selectedRegionIndex.clamp(0, widget.regions.length - 1);
+    final selectedRegion = widget.regions[safeIndex];
+    final isLocked = widget.currentNetwork < selectedRegion.requiredNetwork;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildInteractiveTurkeyMap(safeIndex, selectedRegion),
+        const SizedBox(height: 12),
+        _buildSelectedRegionHeader(selectedRegion, isLocked),
+        const SizedBox(height: 10),
+        Expanded(
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: selectedRegion.properties.length,
+            itemBuilder: (context, index) {
+              final prop = selectedRegion.properties[index];
+              return _buildVisualPropertyCard(selectedRegion, prop, isLocked);
+            },
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '${region.stageLabel}: ${region.name.toUpperCase()}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 1.1,
-                      fontWeight: FontWeight.bold,
-                      color: isLocked ? Colors.white38 : const Color(0xFFD4AF37),
+        ),
+        const SizedBox(height: 6),
+      ],
+    );
+  }
+
+  Widget _buildInteractiveTurkeyMap(int selectedIndex, RegionModel selectedRegion) {
+    final isMarmara = selectedRegion.id == 'marmara';
+
+    return Container(
+      height: 225,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF2B3242)),
+        color: const Color(0xFF0A0D14),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Stack(
+              children: [
+                // Ana Türkiye Haritası Görseli
+                Positioned.fill(
+                  child: Image.asset(
+                    'assets/images/turkey_map.jpeg',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Center(
+                      child: Text(
+                        'turkey_map.jpg yüklenemedi',
+                        style: TextStyle(color: Colors.white38, fontSize: 11),
+                      ),
                     ),
                   ),
-                  if (region.isConquered)
-                    const Text(
-                      'ELE GEÇİRİLDİ',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF4ADE80),
+                ),
+                // Hafif karartma katmanı (pinlerin net okunması için)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0A0D14).withValues(alpha: 0.35),
+                    ),
+                  ),
+                ),
+                // Sol üstte İstanbul küçük önizleme penceresi (Marmara seçiliyken belirgin)
+                Positioned(
+                  left: 10,
+                  top: 10,
+                  child: Container(
+                    width: isMarmara ? 110 : 88,
+                    height: isMarmara ? 68 : 54,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: const Color(0xFFD4AF37).withValues(alpha: isMarmara ? 0.9 : 0.45),
+                        width: 1.5,
                       ),
+                      boxShadow: const [
+                        BoxShadow(color: Colors.black54, blurRadius: 8),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(6.5),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.asset(
+                            'assets/images/istanbul_map.png',
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF141820)),
+                          ),
+                          Positioned(
+                            left: 4,
+                            top: 3,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.7),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                              child: const Text(
+                                'İSTANBUL',
+                                style: TextStyle(
+                                  fontSize: 7.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFFD4AF37),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // 7 Bölge Tıklanabilir Pinler
+                ...List.generate(widget.regions.length, (i) {
+                  final region = widget.regions[i];
+                  final isSelected = i == selectedIndex;
+                  final locked = widget.currentNetwork < region.requiredNetwork;
+                  final pct = (region.controlProgress * 100).round();
+
+                  final left = (constraints.maxWidth * region.mapX) - 48;
+                  final top = (constraints.maxHeight * region.mapY) - 18;
+
+                  Color pinColor = const Color(0xFFD4AF37);
+                  if (locked) {
+                    pinColor = Colors.white54;
+                  } else if (region.isConquered) {
+                    pinColor = const Color(0xFF4ADE80);
+                  }
+
+                  return Positioned(
+                    left: left.clamp(6.0, constraints.maxWidth - 104),
+                    top: top.clamp(12.0, constraints.maxHeight - 34),
+                    child: GestureDetector(
+                      onTap: () => setState(() => _selectedRegionIndex = i),
+                      child: AnimatedBuilder(
+                        animation: _pulseController,
+                        builder: (context, _) {
+                          final scale = isSelected ? 1.0 + (_pulseController.value * 0.06) : 1.0;
+                          return Transform.scale(
+                            scale: scale,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? pinColor.withValues(alpha: 0.28)
+                                    : const Color(0xFF0A0D14).withValues(alpha: 0.88),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: isSelected ? pinColor : pinColor.withValues(alpha: 0.55),
+                                  width: isSelected ? 1.8 : 1.0,
+                                ),
+                                boxShadow: isSelected
+                                    ? [
+                                        BoxShadow(
+                                          color: pinColor.withValues(alpha: 0.45),
+                                          blurRadius: 10,
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    locked
+                                        ? Icons.lock_outline
+                                        : (region.isConquered
+                                            ? Icons.verified
+                                            : Icons.radio_button_checked),
+                                    size: 11,
+                                    color: pinColor,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    locked
+                                        ? region.name.split(' ').first
+                                        : '${region.name.split(' ').first} %$pct',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      color: isSelected ? Colors.white : Colors.white70,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSelectedRegionHeader(RegionModel region, bool isLocked) {
+    final pct = (region.controlProgress * 100).round();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141820),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: region.isConquered
+              ? const Color(0xFF4ADE80).withValues(alpha: 0.5)
+              : (isLocked ? const Color(0xFF262C3A) : const Color(0xFFD4AF37).withValues(alpha: 0.5)),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                region.stageLabel,
+                style: TextStyle(
+                  fontSize: 9,
+                  letterSpacing: 1.0,
+                  fontWeight: FontWeight.bold,
+                  color: isLocked ? Colors.white38 : const Color(0xFFD4AF37),
+                ),
+              ),
+              Text(
+                region.name,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+          if (region.isConquered)
+            const Chip(
+              label: Text(
+                'KONTROL ALTINDA',
+                style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.black),
+              ),
+              backgroundColor: Color(0xFF4ADE80),
+              visualDensity: VisualDensity.compact,
+            )
+          else if (isLocked)
+            Text(
+              'AĞ %${(region.requiredNetwork * 100).round()} GEREKLİ',
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFFE74C3C),
+              ),
+            )
+          else
+            Text(
+              'KONTROL: %$pct',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFFD4AF37),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVisualPropertyCard(
+    RegionModel region,
+    PropertyModel prop,
+    bool isLocked,
+  ) {
+    final weeklyIncome = prop.price * 0.045;
+    final accent = _accentForIcon(prop.iconKey);
+
+    return Container(
+      width: 220,
+      margin: const EdgeInsets.only(right: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF161B25),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: prop.isOwned
+              ? const Color(0xFF4ADE80).withValues(alpha: 0.7)
+              : (isLocked ? const Color(0xFF232937) : accent.withValues(alpha: 0.45)),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Üst Gerçek Görsel Alanı
+          Expanded(
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (prop.imagePath.isNotEmpty)
+                    Image.asset(
+                      prop.imagePath,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _buildFallbackArtwork(prop, accent, isLocked),
                     )
-                  else if (isLocked)
-                    Text(
-                      'AĞ %${(region.requiredNetwork * 100).round()} GEREKLİ',
-                      style: const TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFFE74C3C),
+                  else
+                    _buildFallbackArtwork(prop, accent, isLocked),
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            const Color(0xFF10141D).withValues(alpha: 0.8),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (prop.isOwned)
+                    const Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Chip(
+                        label: Text(
+                          'SENİN',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black,
+                          ),
+                        ),
+                        backgroundColor: Color(0xFF4ADE80),
+                        visualDensity: VisualDensity.compact,
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
-              ...region.properties.map((prop) {
-                return Card(
-                  color: const Color(0xFF1A1F29),
-                  margin: const EdgeInsets.only(bottom: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(
-                      color: prop.isOwned
-                          ? const Color(0xFF4ADE80).withValues(alpha: 0.5)
-                          : const Color(0xFF262C3A),
-                    ),
-                  ),
-                  child: ListTile(
-                    dense: true,
-                    title: Text(
-                      prop.title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: isLocked ? Colors.white38 : Colors.white,
-                      ),
-                    ),
-                    subtitle: Text(
-                      prop.subtitle,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isLocked ? Colors.white24 : Colors.white60,
-                      ),
-                    ),
-                    trailing: prop.isOwned
-                        ? const Chip(
-                            label: Text(
-                              'SENİN',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black,
-                              ),
-                            ),
-                            backgroundColor: Color(0xFF4ADE80),
-                            visualDensity: VisualDensity.compact,
-                          )
-                        : ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: isLocked ? Colors.grey.shade800 : const Color(0xFFD4AF37),
-                              foregroundColor: Colors.black,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            ),
-                            onPressed: isLocked ? null : () => onBuyProperty(region, prop),
-                            child: Text(
-                              MoneyFormatter.format(prop.price),
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
-                            ),
-                          ),
-                  ),
-                );
-              }),
-            ],
+            ),
           ),
-        );
-      },
+          // Alt bilgi ve satın alma alanı
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  prop.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: isLocked ? Colors.white38 : Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  prop.subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: isLocked ? Colors.white24 : Colors.white60,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '+${MoneyFormatter.format(weeklyIncome)}/hf',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: isLocked ? Colors.white24 : const Color(0xFF4ADE80),
+                      ),
+                    ),
+                    Text(
+                      'Ağ +${(prop.networkGain * 100).round()}%',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: isLocked ? Colors.white24 : const Color(0xFFD4AF37),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: prop.isOwned
+                          ? const Color(0xFF1E3A2F)
+                          : (isLocked ? Colors.grey.shade800 : const Color(0xFFD4AF37)),
+                      foregroundColor: prop.isOwned ? const Color(0xFF4ADE80) : Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: (isLocked || prop.isOwned)
+                        ? null
+                        : () => widget.onBuyProperty(region, prop),
+                    child: Text(
+                      prop.isOwned
+                          ? 'SAHİP OLUNDU'
+                          : (isLocked ? 'KİLİTLİ' : MoneyFormatter.format(prop.price)),
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
+  }
+
+  Widget _buildFallbackArtwork(PropertyModel prop, Color accent, bool isLocked) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            isLocked ? const Color(0xFF1A1D24) : accent.withValues(alpha: 0.25),
+            const Color(0xFF121620),
+          ],
+        ),
+      ),
+      child: Center(
+        child: Icon(
+          _iconForKey(prop.iconKey),
+          size: 42,
+          color: isLocked ? Colors.white24 : accent.withValues(alpha: 0.9),
+        ),
+      ),
+    );
+  }
+
+  IconData _iconForKey(String key) {
+    switch (key) {
+      case 'bakery':
+        return Icons.bakery_dining_outlined;
+      case 'car':
+        return Icons.directions_car_filled_outlined;
+      case 'warehouse':
+        return Icons.warehouse_outlined;
+      case 'tv':
+        return Icons.live_tv_outlined;
+      case 'hotel':
+        return Icons.hotel_outlined;
+      case 'factory':
+        return Icons.factory_outlined;
+      case 'logistics':
+        return Icons.local_shipping_outlined;
+      case 'port':
+        return Icons.directions_boat_filled_outlined;
+      case 'agriculture':
+        return Icons.agriculture_outlined;
+      case 'power':
+        return Icons.bolt_outlined;
+      case 'ship':
+        return Icons.sailing_outlined;
+      case 'trade':
+        return Icons.swap_horiz_outlined;
+      case 'export':
+        return Icons.inventory_2_outlined;
+      case 'holding':
+        return Icons.apartment_outlined;
+      case 'bank':
+        return Icons.account_balance_outlined;
+      default:
+        return Icons.business_outlined;
+    }
+  }
+
+  Color _accentForIcon(String key) {
+    switch (key) {
+      case 'bakery':
+        return const Color(0xFFF39C12);
+      case 'car':
+        return const Color(0xFFE74C3C);
+      case 'port':
+      case 'ship':
+        return const Color(0xFF3498DB);
+      case 'power':
+        return const Color(0xFFF1C40F);
+      case 'factory':
+      case 'logistics':
+        return const Color(0xFF9B59B6);
+      case 'bank':
+      case 'holding':
+        return const Color(0xFFD4AF37);
+      default:
+        return const Color(0xFF4ADE80);
+    }
   }
 }
