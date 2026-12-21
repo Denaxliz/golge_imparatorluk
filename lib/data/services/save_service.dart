@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/asset_model.dart';
 import '../models/contact_model.dart';
+import '../models/player_profile_model.dart';
 import '../models/region_model.dart';
 
 class SaveService {
   static const String _saveKey = 'golge_imparatorluk_save_v1';
+  static const String _profileKey = 'golge_imparatorluk_profile_v1';
 
   Future<void> saveGame({
     required int week,
@@ -69,5 +71,22 @@ class SaveService {
   Future<void> clearSave() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_saveKey);
+  }
+
+  Future<void> saveProfile(PlayerProfileModel profile) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_profileKey, jsonEncode(profile.toJson()));
+  }
+
+  Future<PlayerProfileModel?> loadProfile() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_profileKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return PlayerProfileModel.fromJson(json);
+    } catch (_) {
+      return null;
+    }
   }
 }

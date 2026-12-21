@@ -3,6 +3,7 @@ import 'core/utils/money_formatter.dart';
 import 'data/models/asset_model.dart';
 import 'data/models/contact_model.dart';
 import 'data/models/crisis_card_model.dart';
+import 'data/models/player_profile_model.dart';
 import 'data/models/region_model.dart';
 import 'data/seed/crisis_seed.dart';
 import 'data/seed/network_seed.dart';
@@ -14,6 +15,7 @@ import 'ui/screens/end_game_screen.dart';
 import 'ui/screens/map_screen.dart';
 import 'ui/screens/market_screen.dart';
 import 'ui/screens/network_screen.dart';
+import 'ui/screens/profile_screen.dart';
 
 void main() {
   runApp(const GolgeImparatorlukApp());
@@ -69,6 +71,9 @@ class _MainGameShellState extends State<MainGameShell> {
   late List<ContactModel> _contacts;
   late List<RegionModel> _regions;
 
+  PlayerProfileModel? _profile;
+  bool _isProfileLoaded = false;
+
   bool _isGameOver = false;
   bool _isVictory = false;
   String _endTitle = '';
@@ -78,7 +83,7 @@ class _MainGameShellState extends State<MainGameShell> {
   void initState() {
     super.initState();
     _initGame();
-    _loadSavedGame();
+    _loadInitialData();
   }
 
   void _initGame() {
@@ -98,45 +103,77 @@ class _MainGameShellState extends State<MainGameShell> {
     _regions = createInitialRegions();
   }
 
-  Future<void> _loadSavedGame() async {
+  Future<void> _loadInitialData() async {
+    final profile = await _saveService.loadProfile();
     final data = await _saveService.loadGame();
-    if (data == null || !mounted) return;
+    if (!mounted) return;
     setState(() {
-      _week = (data['week'] as num?)?.toInt() ?? 1;
-      _crisisIndex = (data['crisisIndex'] as num?)?.toInt() ?? 0;
-      _balance = (data['balance'] as num?)?.toDouble() ?? 100000.00;
-      _radar = (data['radar'] as num?)?.toDouble() ?? 0.08;
-      _inflation = (data['inflation'] as num?)?.toDouble() ?? 0.12;
-      _shadowNetwork = (data['shadowNetwork'] as num?)?.toDouble() ?? 0.10;
-      _loyalty = (data['loyalty'] as num?)?.toDouble() ?? 0.75;
-      _actionPoints = _maxActionPoints;
+      _profile = profile;
+      _isProfileLoaded = true;
 
-      final ownedProps = List<String>.from(data['ownedProperties'] ?? []);
-      for (final region in _regions) {
-        for (final prop in region.properties) {
-          prop.isOwned = ownedProps.contains(prop.id);
-        }
-      }
+      if (data != null) {
+        _week = (data['week'] as num?)?.toInt() ?? 1;
+        _crisisIndex = (data['crisisIndex'] as num?)?.toInt() ?? 0;
+        _balance = (data['balance'] as num?)?.toDouble() ?? 100000.00;
+        _radar = (data['radar'] as num?)?.toDouble() ?? 0.08;
+        _inflation = (data['inflation'] as num?)?.toDouble() ?? 0.12;
+        _shadowNetwork = (data['shadowNetwork'] as num?)?.toDouble() ?? 0.10;
+        _loyalty = (data['loyalty'] as num?)?.toDouble() ?? 0.75;
+        _actionPoints = _maxActionPoints;
 
-      final recruited = List<String>.from(data['recruitedContacts'] ?? []);
-      for (final c in _contacts) {
-        c.isRecruited = recruited.contains(c.id);
-      }
-
-      final savedAssets = data['assets'] as Map<String, dynamic>?;
-      if (savedAssets != null) {
-        for (final a in _assets) {
-          final entry = savedAssets[a.id] as Map<String, dynamic>?;
-          if (entry != null) {
-            a.ownedQuantity = (entry['qty'] as num?)?.toDouble() ?? 0;
-            a.currentPrice = (entry['price'] as num?)?.toDouble() ?? a.basePrice;
-            a.previousPrice = (entry['prevPrice'] as num?)?.toDouble() ?? a.basePrice;
-            a.playerDemandPressure = (entry['pressure'] as num?)?.toDouble() ?? 0;
+        final ownedProps = List<String>.from(data['ownedProperties'] ?? []);
+        for (final region in _regions) {
+          for (final prop in region.properties) {
+            prop.isOwned = ownedProps.contains(prop.id);
           }
         }
+
+        final recruited = List<String>.from(data['recruitedContacts'] ?? []);
+        for (final c in _contacts) {
+          c.isRecruited = recruited.contains(c.id);
+        }
+
+        final savedAssets = data['assets'] as Map<String, dynamic>?;
+        if (savedAssets != null) {
+          for (final a in _assets) {
+            final entry = savedAssets[a.id] as Map<String, dynamic>?;
+            if (entry != null) {
+              a.ownedQuantity = (entry['qty'] as num?)?.toDouble() ?? 0;
+              a.currentPrice = (entry['price'] as num?)?.toDouble() ?? a.basePrice;
+              a.previousPrice = (entry['prevPrice'] as num?)?.toDouble() ?? a.basePrice;
+              a.playerDemandPressure = (entry['pressure'] as num?)?.toDouble() ?? 0;
+            }
+          }
+        }
+        _checkEndConditions();
       }
-      _checkEndConditions();
     });
+  }
+
+  Future<void> _saveProfile(PlayerProfileModel profile) async {
+    await _saveService.saveProfile(profile);
+    if (!mounted) return;
+    setState(() {
+      _profile = profile;
+    });
+  }
+
+  void _openEditProfile() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => ProfileScreen(
+          initialProfile: _profile,
+          isEditing: true,
+          onSave: (updated) async {
+            await _saveProfile(updated);
+            if (ctx.mounted) {
+              Navigator.of(ctx).pop();
+            }
+            _showToast('Profil güncellendi: ${updated.codename}');
+          },
+        ),
+      ),
+    );
   }
 
   void _persistState() {
@@ -156,6 +193,19 @@ class _MainGameShellState extends State<MainGameShell> {
       contacts: _contacts,
       regions: _regions,
     );
+  }
+
+  /// Sahip olunan mülklerden gelen haftalık pasif kârı hesaplar
+  double _calculateWeeklyIncome() {
+    double income = 0.0;
+    for (final r in _regions) {
+      for (final p in r.properties) {
+        if (p.isOwned) {
+          income += p.price * 0.045;
+        }
+      }
+    }
+    return income;
   }
 
   /// Haftalık bakım ve sessizlik giderini hesaplar
@@ -214,7 +264,9 @@ class _MainGameShellState extends State<MainGameShell> {
   }
 
   void _nextTurn() {
+    final income = _calculateWeeklyIncome();
     final upkeep = _calculateWeeklyUpkeep();
+    final net = income - upkeep;
     String extraMessage = '';
 
     setState(() {
@@ -222,11 +274,15 @@ class _MainGameShellState extends State<MainGameShell> {
       _actionPoints = _maxActionPoints;
       _economyEngine.tickPrices(_assets);
 
-      // Haftalık sessizlik/bakım gideri
-      if (upkeep > 0) {
-        if (_balance >= upkeep) {
-          _balance -= upkeep;
-          extraMessage += ' Bakım/pay: -${MoneyFormatter.format(upkeep)}.';
+      // Haftalık net kâr / gider hesabı
+      if (net >= 0) {
+        _balance += net;
+        extraMessage += ' Haftalık net kâr: +${MoneyFormatter.format(net)}.';
+      } else {
+        final loss = -net;
+        if (_balance >= loss) {
+          _balance -= loss;
+          extraMessage += ' Haftalık net gider: -${MoneyFormatter.format(loss)}.';
         } else {
           _balance = 0;
           _loyalty = (_loyalty - 0.12).clamp(0.0, 1.0);
@@ -373,6 +429,23 @@ class _MainGameShellState extends State<MainGameShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_isProfileLoaded) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF0D0F14),
+        body: Center(
+          child: CircularProgressIndicator(color: Color(0xFFD4AF37)),
+        ),
+      );
+    }
+
+    if (_profile == null) {
+      return ProfileScreen(
+        onSave: (profile) async {
+          await _saveProfile(profile);
+        },
+      );
+    }
+
     if (_isGameOver) {
       return EndGameScreen(
         isVictory: _isVictory,
@@ -458,7 +531,13 @@ class _MainGameShellState extends State<MainGameShell> {
   }
 
   Widget _buildTopStatusPanel() {
+    final income = _calculateWeeklyIncome();
     final upkeep = _calculateWeeklyUpkeep();
+    final net = income - upkeep;
+    final avatarIndex = (_profile?.avatarIndex ?? 0)
+        .clamp(0, ProfileScreen.avatarIcons.length - 1);
+    final avatarIcon = ProfileScreen.avatarIcons[avatarIndex];
+    final avatarColor = ProfileScreen.avatarColors[avatarIndex];
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
@@ -472,13 +551,41 @@ class _MainGameShellState extends State<MainGameShell> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'HAFTA $_week • HAMLE: $_actionPoints/$_maxActionPoints',
-                style: const TextStyle(
-                  fontSize: 10,
-                  letterSpacing: 1.2,
-                  color: Colors.white60,
-                  fontWeight: FontWeight.w600,
+              InkWell(
+                onTap: _openEditProfile,
+                borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8, top: 2, bottom: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircleAvatar(
+                        radius: 12,
+                        backgroundColor: avatarColor.withValues(alpha: 0.2),
+                        child: Icon(avatarIcon, size: 14, color: avatarColor),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        (_profile?.codename ?? 'GÖLGE').toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 10,
+                          letterSpacing: 1.0,
+                          color: avatarColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '• HF $_week • AP $_actionPoints/$_maxActionPoints',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          letterSpacing: 0.8,
+                          color: Colors.white60,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               InkWell(
@@ -504,7 +611,7 @@ class _MainGameShellState extends State<MainGameShell> {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -519,12 +626,12 @@ class _MainGameShellState extends State<MainGameShell> {
                   letterSpacing: 0.8,
                 ),
               ),
-              if (upkeep > 0)
+              if (income > 0 || upkeep > 0)
                 Text(
-                  '-${MoneyFormatter.format(upkeep)}/hf',
-                  style: const TextStyle(
+                  '${net >= 0 ? '+' : ''}${MoneyFormatter.format(net)}/hf',
+                  style: TextStyle(
                     fontSize: 11,
-                    color: Color(0xFFE74C3C),
+                    color: net >= 0 ? const Color(0xFF4ADE80) : const Color(0xFFE74C3C),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
