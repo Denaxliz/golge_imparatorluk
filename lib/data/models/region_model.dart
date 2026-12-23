@@ -1,14 +1,17 @@
 class PropertyModel {
+  static const int maxLevel = 3;
+
   final String id;
   final String title;
   final String subtitle;
   final String imagePath; // Örn: 'assets/images/firin.png'
-  final String iconKey;   // Görsel henüz yoksa gösterilecek simge anahtarı
+  final String iconKey; // Görsel henüz yoksa gösterilecek simge anahtarı
   final double price;
   final double radarImpact;
   final double networkGain;
   final double inflationImpact;
   bool isOwned;
+  int level;
 
   PropertyModel({
     required this.id,
@@ -21,7 +24,71 @@ class PropertyModel {
     required this.networkGain,
     this.inflationImpact = 0.01,
     this.isOwned = false,
-  });
+    int level = 1,
+  }) : level = level.clamp(1, maxLevel);
+
+  /// Mülk satın alınmışsa ve maksimum seviyede değilse yükseltilebilir.
+  bool get canUpgrade => isOwned && level < maxLevel;
+
+  /// Mülk son seviyeye (Sv.3) ulaştıysa true döner.
+  bool get isMaxLevel => level >= maxLevel;
+
+  /// Seviyeye göre gelir çarpanı (Sv.1: 1.0x, Sv.2: 1.6x, Sv.3: 2.35x).
+  static double incomeMultiplierForLevel(int lvl) {
+    switch (lvl) {
+      case 2:
+        return 1.60;
+      case 3:
+        return 2.35;
+      default:
+        return 1.0;
+    }
+  }
+
+  /// Mevcut seviyedeki haftalık pasif gelir.
+  double get weeklyIncome => price * 0.045 * incomeMultiplierForLevel(level);
+
+  /// Bir sonraki seviyedeki haftalık pasif gelir.
+  double get nextLevelWeeklyIncome =>
+      isMaxLevel ? weeklyIncome : price * 0.045 * incomeMultiplierForLevel(level + 1);
+
+  /// Yükseltme ile eklenecek ek haftalık gelir.
+  double get upgradeIncomeGain => nextLevelWeeklyIncome - weeklyIncome;
+
+  /// Mevcut seviyedeki haftalık bakım gideri.
+  double get weeklyUpkeep {
+    final factor = level == 1 ? 1.0 : (level == 2 ? 1.30 : 1.65);
+    final cap = level == 1 ? 400.0 : (level == 2 ? 520.0 : 660.0);
+    return (price * 0.015 * factor).clamp(0.10, cap);
+  }
+
+  /// Bir sonraki seviyeye yükseltme bedeli (Sv.1->2: %65, Sv.2->3: %115).
+  double get upgradeCost {
+    if (level == 1) return price * 0.65;
+    if (level == 2) return price * 1.15;
+    return 0.0;
+  }
+
+  /// Bir sonraki seviyeye yükseltildiğinde Gölge Ağı'na eklenecek ek katkı.
+  double get upgradeNetworkGain {
+    if (level == 1) return networkGain * 0.45;
+    if (level == 2) return networkGain * 0.65;
+    return 0.0;
+  }
+
+  /// Mülkün mevcut seviyesine göre toplam Gölge Ağı katkısı.
+  double get totalNetworkContribution {
+    if (level == 2) return networkGain * 1.45;
+    if (level >= 3) return networkGain * 2.10;
+    return networkGain;
+  }
+
+  /// Yükseltmenin Devlet Radarı'na ek etkisi.
+  double get upgradeRadarImpact =>
+      radarImpact >= 0 ? radarImpact * 0.35 : radarImpact * 0.45;
+
+  /// Yükseltmenin piyasa enflasyonuna ek etkisi.
+  double get upgradeInflationImpact => inflationImpact * 0.5;
 }
 
 class RegionModel {

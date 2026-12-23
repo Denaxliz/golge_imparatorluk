@@ -5,14 +5,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/models/player_profile_model.dart';
 import '../../data/models/profile_photo_slot_model.dart';
 import '../../data/services/save_service.dart';
+import '../../models/achievement_model.dart';
 import '../../services/photo_moderation_service.dart';
+import '../../widgets/achievements_section.dart';
 import '../../widgets/profile_photo_slots_section.dart';
 
 class ProfileScreen extends StatefulWidget {
   final PlayerProfileModel? initialProfile;
   final List<ProfilePhotoSlotModel>? initialPhotoSlots;
+  final List<AchievementModel> achievements;
   final ValueChanged<PlayerProfileModel> onSave;
   final ValueChanged<List<ProfilePhotoSlotModel>>? onPhotoSlotsChanged;
+  final void Function(AchievementModel achievement)? onClaimAchievement;
   final bool isEditing;
   final bool isEmbedded;
 
@@ -20,8 +24,10 @@ class ProfileScreen extends StatefulWidget {
     super.key,
     this.initialProfile,
     this.initialPhotoSlots,
+    this.achievements = const [],
     required this.onSave,
     this.onPhotoSlotsChanged,
+    this.onClaimAchievement,
     this.isEditing = false,
     this.isEmbedded = false,
   });
@@ -369,6 +375,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onDeletePhoto: _deletePhotoFromSlot,
             onLockExpired: _handleLockExpired,
           ),
+          if (widget.achievements.isNotEmpty &&
+              widget.onClaimAchievement != null) ...[
+            const SizedBox(height: 18),
+            AchievementsSection(
+              achievements: widget.achievements,
+              onClaimReward: widget.onClaimAchievement!,
+            ),
+          ],
           const SizedBox(height: 20),
           TextField(
             controller: _fullNameController,

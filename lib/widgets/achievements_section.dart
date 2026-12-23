@@ -1,0 +1,232 @@
+import 'package:material_ui/material_ui.dart';
+import '../core/utils/money_formatter.dart';
+import '../models/achievement_model.dart';
+
+/// Profil ekranında gösterilen, görev ilerlemelerini ve "Ödülü Al"
+/// aksiyonlarını yöneten modüler Görevler & Başarımlar bileşeni.
+class AchievementsSection extends StatelessWidget {
+  final List<AchievementModel> achievements;
+  final void Function(AchievementModel achievement) onClaimReward;
+
+  const AchievementsSection({
+    super.key,
+    required this.achievements,
+    required this.onClaimReward,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final completedCount = achievements.where((a) => a.isCompleted).length;
+    final claimableCount = achievements.where((a) => a.canClaim).length;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141820),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: claimableCount > 0
+              ? const Color(0xFFD4AF37).withValues(alpha: 0.7)
+              : const Color(0xFF262C3A),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Expanded(
+                child: Text(
+                  'GÖREVLER & BAŞARIMLAR',
+                  style: TextStyle(
+                    fontSize: 11,
+                    letterSpacing: 1.1,
+                    color: Color(0xFFD4AF37),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              if (claimableCount > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFD4AF37)),
+                  ),
+                  child: Text(
+                    '$claimableCount ÖDÜL HAZIR',
+                    style: const TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFD4AF37),
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  '$completedCount / ${achievements.length}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.white60,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Kısa ve orta vadeli hedefleri tamamlayarak nakit ve Gölge Ağı ödülleri kazan.',
+            style: TextStyle(fontSize: 11, color: Colors.white54, height: 1.35),
+          ),
+          const SizedBox(height: 12),
+          for (int i = 0; i < achievements.length; i++) ...[
+            _buildAchievementCard(achievements[i]),
+            if (i < achievements.length - 1) const SizedBox(height: 10),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAchievementCard(AchievementModel item) {
+    final accent = item.isClaimed
+        ? const Color(0xFF4ADE80)
+        : (item.canClaim ? const Color(0xFFD4AF37) : const Color(0xFF38BDF8));
+
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: const Color(0xFF10131A),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: item.canClaim
+              ? const Color(0xFFD4AF37)
+              : (item.isClaimed
+                  ? const Color(0xFF4ADE80).withValues(alpha: 0.45)
+                  : const Color(0xFF252C3A)),
+          width: item.canClaim ? 1.4 : 1.0,
+        ),
+        boxShadow: item.canClaim
+            ? [
+                BoxShadow(
+                  color: const Color(0xFFD4AF37).withValues(alpha: 0.2),
+                  blurRadius: 10,
+                ),
+              ]
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                item.isClaimed
+                    ? Icons.verified_rounded
+                    : (item.canClaim
+                        ? Icons.emoji_events_rounded
+                        : Icons.flag_outlined),
+                size: 16,
+                color: accent,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  item.title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                item.isClaimed ? 'Alındı' : item.progressText,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: accent,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            item.description,
+            style: const TextStyle(
+              fontSize: 11,
+              color: Colors.white60,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: item.progress,
+              minHeight: 5,
+              backgroundColor: const Color(0xFF232937),
+              valueColor: AlwaysStoppedAnimation<Color>(accent),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  'Ödül: +${MoneyFormatter.format(item.rewardMoney)} • +Ağ %${(item.rewardNetwork * 100).round()}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: Color(0xFFF3E5AB),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (item.canClaim)
+                SizedBox(
+                  height: 30,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFD4AF37),
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () => onClaimReward(item),
+                    child: const Text(
+                      'Ödülü Al',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                )
+              else if (item.isClaimed)
+                const Text(
+                  'ÖDÜL ALINDI',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF4ADE80),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

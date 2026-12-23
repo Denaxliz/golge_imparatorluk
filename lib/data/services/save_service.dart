@@ -26,9 +26,13 @@ class SaveService {
     final prefs = await SharedPreferences.getInstance();
 
     final ownedProperties = <String>[];
+    final propertyLevels = <String, int>{};
     for (final region in regions) {
       for (final prop in region.properties) {
-        if (prop.isOwned) ownedProperties.add(prop.id);
+        if (prop.isOwned) {
+          ownedProperties.add(prop.id);
+          propertyLevels[prop.id] = prop.level.clamp(1, PropertyModel.maxLevel);
+        }
       }
     }
 
@@ -41,6 +45,7 @@ class SaveService {
       'shadowNetwork': shadowNetwork,
       'loyalty': loyalty,
       'ownedProperties': ownedProperties,
+      'propertyLevels': propertyLevels,
       'recruitedContacts': contacts
           .where((c) => c.isRecruited)
           .map((c) => c.id)

@@ -12,13 +12,20 @@ import 'data/seed/network_seed.dart';
 import 'data/seed/region_seed.dart';
 import 'data/services/save_service.dart';
 import 'logic/economy_engine.dart';
+import 'models/achievement_model.dart';
+import 'models/rival_move_model.dart';
+import 'services/achievement_service.dart';
+import 'services/rival_ai_service.dart';
 import 'ui/screens/crisis_screen.dart';
 import 'ui/screens/end_game_screen.dart';
 import 'ui/screens/map_screen.dart';
 import 'ui/screens/market_screen.dart';
 import 'ui/screens/network_screen.dart';
 import 'ui/screens/profile_screen.dart';
+import 'widgets/animated_balance_text.dart';
+import 'widgets/floating_feedback_overlay.dart';
 import 'widgets/navigation_menu.dart';
+import 'widgets/weekly_report_dialog.dart';
 
 void main() {
   runApp(const GolgeImparatorlukApp());
@@ -70,9 +77,16 @@ class _MainGameShellState extends State<MainGameShell> {
 
   final EconomyEngine _economyEngine = EconomyEngine();
   final SaveService _saveService = SaveService();
+  final AchievementService _achievementService = AchievementService();
+  final RivalAiService _rivalAiService = RivalAiService();
   late List<AssetModel> _assets;
   late List<ContactModel> _contacts;
   late List<RegionModel> _regions;
+
+  AchievementProgressState _achievementState = const AchievementProgressState();
+  List<AchievementModel> _achievements = const [];
+  RivalMoveModel? _latestRivalMove;
+  RivalMoveModel? _pendingRivalMove;
 
   PlayerProfileModel? _profile;
   List<ProfilePhotoSlotModel> _photoSlots =
@@ -140,17 +154,33 @@ class _MainGameShellState extends State<MainGameShell> {
     _assets = _economyEngine.createInitialAssets();
     _contacts = createInitialContacts();
     _regions = createInitialRegions();
+    _achievementState = const AchievementProgressState();
+    _latestRivalMove = null;
+    _pendingRivalMove = null;
+    final eval = _achievementService.evaluate(
+      state: _achievementState,
+      regions: _regions,
+      assets: _assets,
+      contacts: _contacts,
+    );
+    _achievements = eval.achievements;
+    _achievementState = eval.updatedState;
   }
 
   Future<void> _loadInitialData() async {
     final profile = await _saveService.loadProfile();
     final photoSlots = await _saveService.loadPhotoSlots();
     final data = await _saveService.loadGame();
+    final savedAchievements = await _achievementService.loadState();
+    final savedRivalMove = await _rivalAiService.loadLastMove();
     if (!mounted) return;
     setState(() {
       _profile = profile;
       _photoSlots = photoSlots;
       _topAvatarPhotoBytes = _extractPrimaryPhotoBytes(photoSlots);
+      _achievementState = savedAchievements;
+      _latestRivalMove = savedRivalMove;
+      _pendingRivalMove = null;
       _isProfileLoaded = true;
 
       if (data != null) {
@@ -164,9 +194,17 @@ class _MainGameShellState extends State<MainGameShell> {
         _actionPoints = _maxActionPoints;
 
         final ownedProps = List<String>.from(data['ownedProperties'] ?? []);
+        final savedLevels = data['propertyLevels'] as Map<String, dynamic>?;
         for (final region in _regions) {
           for (final prop in region.properties) {
             prop.isOwned = ownedProps.contains(prop.id);
+            if (prop.isOwned) {
+              // Eski kayıtlarla uyumluluk: seviye bilgisi yoksa varsayılan 1 atanır.
+              final rawLevel = (savedLevels?[prop.id] as num?)?.toInt() ?? 1;
+              prop.level = rawLevel.clamp(1, PropertyModel.maxLevel);
+            } else {
+              prop.level = 1;
+            }
           }
         }
 
@@ -189,7 +227,83 @@ class _MainGameShellState extends State<MainGameShell> {
         }
         _checkEndConditions();
       }
+
+      final eval = _achievementService.evaluate(
+        state: _achievementState,
+        regions: _regions,
+        assets: _assets,
+        contacts: _contacts,
+      );
+      _achievements = eval.achievements;
+      _achievementState = eval.updatedState;
     });
+  }
+
+  void _refreshAchievements({
+    bool persist = true,
+    bool notifyNewCompletion = true,
+  }) {
+    final previousCompleted = Set<String>.from(_achievementState.completedIds);
+    final eval = _achievementService.evaluate(
+      state: _achievementState,
+      regions: _regions,
+      assets: _assets,
+      contacts: _contacts,
+    );
+    _achievements = eval.achievements;
+    _achievementState = eval.updatedState;
+
+    if (persist) {
+      _achievementService.saveState(_achievementState);
+    }
+
+    if (notifyNewCompletion && mounted) {
+      final newlyDone = eval.achievements.where(
+        (a) => a.isCompleted && !previousCompleted.contains(a.id),
+      );
+      for (final item in newlyDone) {
+        FloatingFeedbackOverlay.show(
+          context,
+          text: 'GÖREV TAMAMLANDI: ${item.title}!',
+          color: const Color(0xFFD4AF37),
+          icon: Icons.emoji_events_rounded,
+        );
+      }
+    }
+  }
+
+  void _claimAchievementReward(AchievementModel achievement) {
+    if (!achievement.canClaim) return;
+
+    setState(() {
+      _balance += achievement.rewardMoney;
+      _shadowNetwork =
+          (_shadowNetwork + achievement.rewardNetwork).clamp(0.0, 1.0);
+      _achievementState = _achievementState.copyWith(
+        claimedIds: {..._achievementState.claimedIds, achievement.id},
+      );
+      _refreshAchievements(persist: true, notifyNewCompletion: false);
+      _checkEndConditions();
+    });
+    _persistState();
+
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '+${MoneyFormatter.format(achievement.rewardMoney)}',
+      color: const Color(0xFF4ADE80),
+      icon: Icons.emoji_events_rounded,
+    );
+    if (achievement.rewardNetwork > 0) {
+      FloatingFeedbackOverlay.show(
+        context,
+        text: '+Ağ %${(achievement.rewardNetwork * 100).round()}',
+        color: const Color(0xFFD4AF37),
+        icon: Icons.hub_rounded,
+      );
+    }
+    _showToast(
+      '${achievement.title} ödülü alındı: +${MoneyFormatter.format(achievement.rewardMoney)}',
+    );
   }
 
   Uint8List? _extractPrimaryPhotoBytes(List<ProfilePhotoSlotModel> slots) {
@@ -242,20 +356,20 @@ class _MainGameShellState extends State<MainGameShell> {
     );
   }
 
-  /// Sahip olunan mülklerden gelen haftalık pasif kârı hesaplar
+  /// Sahip olunan mülklerden gelen haftalık pasif kârı seviyeye göre hesaplar
   double _calculateWeeklyIncome() {
     double income = 0.0;
     for (final r in _regions) {
       for (final p in r.properties) {
         if (p.isOwned) {
-          income += p.price * 0.045;
+          income += p.weeklyIncome;
         }
       }
     }
     return income;
   }
 
-  /// Haftalık bakım ve sessizlik giderini hesaplar
+  /// Haftalık bakım ve sessizlik giderini seviyeye göre hesaplar
   double _calculateWeeklyUpkeep() {
     double upkeep = 0.0;
     for (final c in _contacts) {
@@ -266,7 +380,7 @@ class _MainGameShellState extends State<MainGameShell> {
     for (final r in _regions) {
       for (final p in r.properties) {
         if (p.isOwned) {
-          upkeep += (p.price * 0.015).clamp(0.10, 400.0);
+          upkeep += p.weeklyUpkeep;
         }
       }
     }
@@ -310,16 +424,47 @@ class _MainGameShellState extends State<MainGameShell> {
     }
   }
 
-  void _nextTurn() {
+  void _nextTurn({RivalMoveModel? preRolledRivalMove}) {
+    final nextWeek = _week + 1;
     final income = _calculateWeeklyIncome();
     final upkeep = _calculateWeeklyUpkeep();
-    final net = income - upkeep;
+    final rivalMove = preRolledRivalMove ??
+        _rivalAiService.generateWeeklyMove(
+          targetWeek: nextWeek,
+          playerShadowNetwork: _shadowNetwork,
+          expectedWeeklyIncome: income,
+          assets: _assets,
+        );
+    final net = income - upkeep - rivalMove.incomePenalty;
     String extraMessage = '';
 
     setState(() {
-      _week++;
+      _week = nextWeek;
       _actionPoints = _maxActionPoints;
+      _pendingRivalMove = null;
+      _latestRivalMove = rivalMove;
       _economyEngine.tickPrices(_assets);
+
+      // Rakip Gölge Aile (Kuzgun Ailesi) hamlesini uygula
+      if (rivalMove.type == RivalMoveType.marketManipulation &&
+          rivalMove.affectedAssetId != null) {
+        for (final asset in _assets) {
+          if (asset.id == rivalMove.affectedAssetId) {
+            asset.currentPrice = (asset.currentPrice *
+                    rivalMove.assetPriceMultiplier)
+                .clamp(asset.basePrice * 0.4, asset.basePrice * 2.5);
+            break;
+          }
+        }
+        extraMessage += ' [${rivalMove.familyName}] ${rivalMove.title}.';
+      } else if (rivalMove.radarDelta != 0) {
+        _radar = (_radar + rivalMove.radarDelta).clamp(0.0, 1.0);
+        extraMessage +=
+            ' [${rivalMove.familyName}] Radar +%${(rivalMove.radarDelta * 100).round()}.';
+      } else if (rivalMove.incomePenalty > 0) {
+        extraMessage +=
+            ' [${rivalMove.familyName}] -${MoneyFormatter.format(rivalMove.incomePenalty)} kesinti.';
+      }
 
       // Haftalık net kâr / gider hesabı
       if (net >= 0) {
@@ -358,10 +503,106 @@ class _MainGameShellState extends State<MainGameShell> {
         }
       }
 
+      // Görünmez El görevi için %20 altı radar haftası sayacı
+      if (_radar < 0.20) {
+        _achievementState = _achievementState.copyWith(
+          lowRadarWeeks: _achievementState.lowRadarWeeks + 1,
+        );
+      }
+      _refreshAchievements();
       _checkEndConditions();
     });
+    _rivalAiService.saveLastMove(rivalMove);
     _persistState();
+    if (net > 0) {
+      FloatingFeedbackOverlay.show(
+        context,
+        text: '+${MoneyFormatter.format(net)}',
+        color: const Color(0xFF4ADE80),
+        icon: Icons.trending_up_rounded,
+      );
+    } else if (net < 0) {
+      FloatingFeedbackOverlay.show(
+        context,
+        text: '-${MoneyFormatter.format(-net)}',
+        color: const Color(0xFFFF4D4F),
+        icon: Icons.trending_down_rounded,
+      );
+    }
+    if (rivalMove.isHostileAction) {
+      FloatingFeedbackOverlay.show(
+        context,
+        text: '${rivalMove.familyName.toUpperCase()}: ${rivalMove.title}',
+        color: const Color(0xFFC084FC),
+        icon: Icons.visibility_rounded,
+      );
+    }
     _showToast('Hafta $_week.$extraMessage');
+  }
+
+  Future<void> _requestNextTurnWithReport() async {
+    final nextWeek = _week + 1;
+    final income = _calculateWeeklyIncome();
+    final upkeep = _calculateWeeklyUpkeep();
+    final activeCrisis = initialCrisisDeck[_crisisIndex];
+
+    // Aynı hafta için pencere kapatılıp tekrar açılsa da rakip hamlesi sabit kalır.
+    if (_pendingRivalMove == null || _pendingRivalMove!.week != nextWeek) {
+      _pendingRivalMove = _rivalAiService.generateWeeklyMove(
+        targetWeek: nextWeek,
+        playerShadowNetwork: _shadowNetwork,
+        expectedWeeklyIncome: income,
+        assets: _assets,
+      );
+    }
+
+    int ownedPropsCount = 0;
+    int upgradedPropsCount = 0;
+    for (final r in _regions) {
+      for (final p in r.properties) {
+        if (p.isOwned) {
+          ownedPropsCount++;
+          if (p.level > 1) upgradedPropsCount++;
+        }
+      }
+    }
+
+    AssetModel topAsset = _assets.first;
+    AssetModel bottomAsset = _assets.first;
+    double portfolioValue = 0.0;
+    for (final a in _assets) {
+      portfolioValue += a.ownedQuantity * a.currentPrice;
+      if (a.changePercent > topAsset.changePercent) topAsset = a;
+      if (a.changePercent < bottomAsset.changePercent) bottomAsset = a;
+    }
+
+    final summary = WeeklyReportSummary(
+      currentWeek: _week,
+      nextWeek: nextWeek,
+      expectedIncome: income,
+      expectedUpkeep: upkeep,
+      currentBalance: _balance,
+      currentRadar: _radar,
+      currentShadowNetwork: _shadowNetwork,
+      currentInflation: _inflation,
+      ownedPropertiesCount: ownedPropsCount,
+      upgradedPropertiesCount: upgradedPropsCount,
+      activeCrisisSource: activeCrisis.source,
+      activeCrisisTitle: activeCrisis.title,
+      isAuditNextWeek: nextWeek % 4 == 0,
+      auditRequiredNetwork: (nextWeek / 40.0).clamp(0.15, 0.75),
+      topAssetName: topAsset.name,
+      topAssetChangePercent: topAsset.changePercent,
+      bottomAssetName: bottomAsset.name,
+      bottomAssetChangePercent: bottomAsset.changePercent,
+      totalPortfolioValue: portfolioValue,
+      rivalMove: _pendingRivalMove!,
+    );
+
+    final confirmed = await WeeklyReportDialog.show(context, summary);
+    if (confirmed && mounted) {
+      _nextTurn(preRolledRivalMove: _pendingRivalMove);
+    }
   }
 
   void _buyProperty(RegionModel region, PropertyModel prop) {
@@ -374,13 +615,69 @@ class _MainGameShellState extends State<MainGameShell> {
     setState(() {
       _balance -= prop.price;
       prop.isOwned = true;
+      prop.level = 1;
       _radar = (_radar + prop.radarImpact).clamp(0.0, 1.0);
       _shadowNetwork = (_shadowNetwork + prop.networkGain).clamp(0.0, 1.0);
       _inflation = (_inflation + prop.inflationImpact).clamp(0.0, 1.0);
+      _refreshAchievements();
       _checkEndConditions();
     });
     _persistState();
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '-${MoneyFormatter.format(prop.price)}',
+      color: const Color(0xFFFF4D4F),
+      icon: Icons.domain_add_rounded,
+    );
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '+Ağ %${(prop.networkGain * 100).round()}',
+      color: const Color(0xFFD4AF37),
+      icon: Icons.hub_rounded,
+    );
     _showToast('${prop.title} satın alındı: -${MoneyFormatter.format(prop.price)}');
+  }
+
+  void _upgradeProperty(RegionModel region, PropertyModel prop) {
+    if (!prop.canUpgrade) return;
+    final cost = prop.upgradeCost;
+    if (_balance < cost) {
+      _showToast('Yükseltme için yetersiz bakiye!');
+      return;
+    }
+    if (!_consumeActionPoint()) return;
+
+    final networkBonus = prop.upgradeNetworkGain;
+    final radarDelta = prop.upgradeRadarImpact;
+    final inflationDelta = prop.upgradeInflationImpact;
+
+    setState(() {
+      _balance -= cost;
+      prop.level = (prop.level + 1).clamp(1, PropertyModel.maxLevel);
+      _shadowNetwork = (_shadowNetwork + networkBonus).clamp(0.0, 1.0);
+      _radar = (_radar + radarDelta).clamp(0.0, 1.0);
+      _inflation = (_inflation + inflationDelta).clamp(0.0, 1.0);
+      _refreshAchievements();
+      _checkEndConditions();
+    });
+    _persistState();
+    FloatingFeedbackOverlay.show(
+      context,
+      text: 'Sv.${prop.level}! (+${MoneyFormatter.format(prop.weeklyIncome)}/hf)',
+      color: prop.isMaxLevel
+          ? const Color(0xFF4ADE80)
+          : const Color(0xFF38BDF8),
+      icon: Icons.auto_awesome_rounded,
+    );
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '-${MoneyFormatter.format(cost)}',
+      color: const Color(0xFFFF4D4F),
+      icon: Icons.arrow_circle_up_rounded,
+    );
+    _showToast(
+      '${prop.title} Sv.${prop.level} oldu! Yeni gelir: +${MoneyFormatter.format(prop.weeklyIncome)}/hf',
+    );
   }
 
   void _buyAsset(AssetModel asset, int qty, bool isBlackMarket) {
@@ -401,9 +698,19 @@ class _MainGameShellState extends State<MainGameShell> {
         _shadowNetwork = (_shadowNetwork + 0.004 * qty).clamp(0.0, 1.0);
       }
       _inflation = (_inflation + 0.004 * qty).clamp(0.0, 1.0);
+      if (asset.id == 'gold_kg' || asset.id == 'gold_gr') {
+        _achievementState = _achievementState.copyWith(hasBoughtGold: true);
+      }
+      _refreshAchievements();
       _checkEndConditions();
     });
     _persistState();
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '-${MoneyFormatter.format(totalCost)}',
+      color: const Color(0xFFFF4D4F),
+      icon: Icons.shopping_bag_outlined,
+    );
     _showToast(
       '$qty ${asset.unit} ${asset.name} alındı (${isBlackMarket ? "Kara Borsa" : "Resmi"}): -${MoneyFormatter.format(totalCost)}',
     );
@@ -419,6 +726,12 @@ class _MainGameShellState extends State<MainGameShell> {
       asset.ownedQuantity -= qty;
     });
     _persistState();
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '+${MoneyFormatter.format(totalGain)}',
+      color: const Color(0xFF4ADE80),
+      icon: Icons.monetization_on_outlined,
+    );
     _showToast('$qty ${asset.unit} ${asset.name} satıldı: +${MoneyFormatter.format(totalGain)}');
   }
 
@@ -436,6 +749,16 @@ class _MainGameShellState extends State<MainGameShell> {
       _crisisIndex = (_crisisIndex + 1) % initialCrisisDeck.length;
       _checkEndConditions();
     });
+    if (choice.balanceDelta != 0) {
+      final isGain = choice.balanceDelta > 0;
+      FloatingFeedbackOverlay.show(
+        context,
+        text:
+            '${isGain ? '+' : '-'}${MoneyFormatter.format(choice.balanceDelta.abs())}',
+        color: isGain ? const Color(0xFF4ADE80) : const Color(0xFFFF4D4F),
+        icon: Icons.gavel_rounded,
+      );
+    }
     if (!_isGameOver) {
       _nextTurn();
     } else {
@@ -456,9 +779,22 @@ class _MainGameShellState extends State<MainGameShell> {
       contact.isRecruited = true;
       _radar = (_radar + contact.radarImpact).clamp(0.0, 1.0);
       _shadowNetwork = (_shadowNetwork + contact.networkGain).clamp(0.0, 1.0);
+      _refreshAchievements();
       _checkEndConditions();
     });
     _persistState();
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '-${MoneyFormatter.format(contact.bribeCost)}',
+      color: const Color(0xFFFF4D4F),
+      icon: Icons.handshake_outlined,
+    );
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '+Ağ %${(contact.networkGain * 100).round()}',
+      color: const Color(0xFFD4AF37),
+      icon: Icons.groups_rounded,
+    );
     final actionText = contact.layer == ContactLayer.boss ? 'devralındı' : 'ağa bağlandı';
     _showToast('${contact.name} $actionText!');
   }
@@ -504,6 +840,8 @@ class _MainGameShellState extends State<MainGameShell> {
         finalBalance: _balance,
         onRestart: () {
           _saveService.clearSave();
+          _achievementService.clearState();
+          _rivalAiService.clearLastMove();
           setState(_initGame);
         },
       );
@@ -512,14 +850,19 @@ class _MainGameShellState extends State<MainGameShell> {
     final screens = [
       MapScreen(
         regions: _regions,
+        week: _week,
+        radar: _radar,
+        inflation: _inflation,
         currentNetwork: _shadowNetwork,
+        latestRivalMove: _latestRivalMove,
         onBuyProperty: _buyProperty,
+        onUpgradeProperty: _upgradeProperty,
       ),
       MarketScreen(
         assets: _assets,
         onBuy: _buyAsset,
         onSell: _sellAsset,
-        onNextTurn: _nextTurn,
+        onNextTurn: _requestNextTurnWithReport,
       ),
       NetworkScreen(
         contacts: _contacts,
@@ -535,9 +878,11 @@ class _MainGameShellState extends State<MainGameShell> {
       ProfileScreen(
         initialProfile: _profile,
         initialPhotoSlots: _photoSlots,
+        achievements: _achievements,
         isEditing: true,
         isEmbedded: true,
         onPhotoSlotsChanged: _handlePhotoSlotsChanged,
+        onClaimAchievement: _claimAchievementReward,
         onSave: (updated) async {
           await _saveProfile(updated);
           _showToast('Profil güncellendi: ${updated.codename}');
@@ -631,7 +976,7 @@ class _MainGameShellState extends State<MainGameShell> {
                 ),
               ),
               InkWell(
-                onTap: _nextTurn,
+                onTap: _requestNextTurnWithReport,
                 borderRadius: BorderRadius.circular(4),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -658,17 +1003,20 @@ class _MainGameShellState extends State<MainGameShell> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                MoneyFormatter.format(_balance),
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 25,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF4ADE80),
-                  letterSpacing: 0.8,
+              Expanded(
+                child: AnimatedBalanceText(
+                  balance: _balance,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 25,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF4ADE80),
+                    letterSpacing: 0.8,
+                  ),
                 ),
               ),
-              if (income > 0 || upkeep > 0)
+              if (income > 0 || upkeep > 0) ...[
+                const SizedBox(width: 8),
                 Text(
                   '${net >= 0 ? '+' : ''}${MoneyFormatter.format(net)}/hf',
                   style: TextStyle(
@@ -677,6 +1025,7 @@ class _MainGameShellState extends State<MainGameShell> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 12),

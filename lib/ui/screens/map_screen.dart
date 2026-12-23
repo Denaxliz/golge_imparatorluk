@@ -1,26 +1,47 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
 import '../../data/models/region_model.dart';
+import '../../models/rival_move_model.dart';
+import '../../widgets/floating_feedback_overlay.dart';
+import '../../widgets/news_ticker.dart';
 
 class MapScreen extends StatefulWidget {
   final List<RegionModel> regions;
+  final int week;
+  final double radar;
+  final double inflation;
   final double currentNetwork;
+  final RivalMoveModel? latestRivalMove;
   final void Function(RegionModel region, PropertyModel property) onBuyProperty;
+  final void Function(RegionModel region, PropertyModel property)
+      onUpgradeProperty;
 
   const MapScreen({
     super.key,
     required this.regions,
+    required this.week,
+    required this.radar,
+    required this.inflation,
     required this.currentNetwork,
+    this.latestRivalMove,
     required this.onBuyProperty,
+    required this.onUpgradeProperty,
   });
 
   @override
   State<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMixin {
+class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   int _selectedRegionIndex = 0;
   late AnimationController _pulseController;
+  late AnimationController _unlockBurstController;
+  late AnimationController _propertyFlashController;
+
+  late Set<String> _unlockedRegionIds;
+  final Set<String> _flashingRegionIds = {};
+  late Map<String, int> _trackedPropertyLevels;
+  String? _highlightedPropertyId;
 
   @override
   void initState() {
@@ -29,12 +50,103 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
+
+    _unlockBurstController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1150),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() => _flashingRegionIds.clear());
+        }
+      });
+
+    _propertyFlashController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 950),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() => _highlightedPropertyId = null);
+        }
+      });
+
+    _unlockedRegionIds = widget.regions
+        .where((r) => widget.currentNetwork >= r.requiredNetwork)
+        .map((r) => r.id)
+        .toSet();
+
+    _trackedPropertyLevels = {
+      for (final r in widget.regions)
+        for (final p in r.properties) p.id: p.isOwned ? p.level : 0,
+    };
+  }
+
+  @override
+  void didUpdateWidget(covariant MapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // Yeni kilidi açılan bölgeleri tespit et ve parlama/ölçek animasyonu başlat
+    final newlyUnlocked = <RegionModel>[];
+    for (final region in widget.regions) {
+      final isNowUnlocked = widget.currentNetwork >= region.requiredNetwork;
+      if (isNowUnlocked && !_unlockedRegionIds.contains(region.id)) {
+        _unlockedRegionIds.add(region.id);
+        newlyUnlocked.add(region);
+      } else if (!isNowUnlocked) {
+        _unlockedRegionIds.remove(region.id);
+      }
+    }
+
+    if (newlyUnlocked.isNotEmpty) {
+      _flashingRegionIds
+        ..clear()
+        ..addAll(newlyUnlocked.map((r) => r.id));
+      _unlockBurstController.forward(from: 0.0);
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        for (final region in newlyUnlocked) {
+          FloatingFeedbackOverlay.show(
+            context,
+            text: 'BÖLGE AÇILDI: ${region.name.toUpperCase()}!',
+            color: const Color(0xFF4ADE80),
+            icon: Icons.lock_open_rounded,
+          );
+        }
+      });
+    }
+
+    // Yeni satın alınan veya seviyesi yükseltilen mülkü tespit et
+    String? upgradedPropId;
+    for (final region in widget.regions) {
+      for (final prop in region.properties) {
+        final currentLvl = prop.isOwned ? prop.level : 0;
+        final prevLvl = _trackedPropertyLevels[prop.id] ?? 0;
+        if (currentLvl > prevLvl) {
+          upgradedPropId = prop.id;
+        }
+        _trackedPropertyLevels[prop.id] = currentLvl;
+      }
+    }
+
+    if (upgradedPropId != null) {
+      _highlightedPropertyId = upgradedPropId;
+      _propertyFlashController.forward(from: 0.0);
+    }
   }
 
   @override
   void dispose() {
     _pulseController.dispose();
+    _unlockBurstController.dispose();
+    _propertyFlashController.dispose();
     super.dispose();
+  }
+
+  /// 0 -> 1 -> 0 biçiminde yumuşak parlama/ölçek eğrisi üretir.
+  double _burstIntensity(double t) {
+    if (t <= 0.0 || t >= 1.0) return 0.0;
+    if (t < 0.3) return Curves.easeOut.transform(t / 0.3);
+    return 1.0 - Curves.easeInOut.transform((t - 0.3) / 0.7);
   }
 
   @override
@@ -48,16 +160,32 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
     final safeIndex = _selectedRegionIndex.clamp(0, widget.regions.length - 1);
     final selectedRegion = widget.regions[safeIndex];
     final isLocked = widget.currentNetwork < selectedRegion.requiredNetwork;
+    final ownedPropertiesCount = widget.regions
+        .expand((r) => r.properties)
+        .where((p) => p.isOwned)
+        .length;
+    final conqueredRegionsCount =
+        widget.regions.where((r) => r.isConquered).length;
 
     return Material(
       color: Colors.transparent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          NewsTicker(
+            week: widget.week,
+            radar: widget.radar,
+            inflation: widget.inflation,
+            shadowNetwork: widget.currentNetwork,
+            ownedPropertiesCount: ownedPropertiesCount,
+            conqueredRegionsCount: conqueredRegionsCount,
+            latestRivalMove: widget.latestRivalMove,
+          ),
+          const SizedBox(height: 8),
           _buildInteractiveTurkeyMap(safeIndex, selectedRegion),
-          const SizedBox(height: 12),
-          _buildSelectedRegionHeader(selectedRegion, isLocked),
           const SizedBox(height: 10),
+          _buildSelectedRegionHeader(selectedRegion, isLocked),
+          const SizedBox(height: 8),
           Expanded(
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
@@ -68,7 +196,7 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
               },
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
         ],
       ),
     );
@@ -78,7 +206,7 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
     final isMarmara = selectedRegion.id == 'marmara';
 
     return Container(
-      height: 225,
+      height: 205,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFF2B3242)),
@@ -179,37 +307,71 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
                     pinColor = const Color(0xFF4ADE80);
                   }
 
+                  final isFlashingUnlock = _flashingRegionIds.contains(region.id);
+
                   return Positioned(
                     left: left.clamp(6.0, constraints.maxWidth - 104),
                     top: top.clamp(12.0, constraints.maxHeight - 34),
                     child: GestureDetector(
                       onTap: () => setState(() => _selectedRegionIndex = i),
                       child: AnimatedBuilder(
-                        animation: _pulseController,
+                        animation: Listenable.merge([
+                          _pulseController,
+                          _unlockBurstController,
+                        ]),
                         builder: (context, _) {
-                          final scale = isSelected ? 1.0 + (_pulseController.value * 0.06) : 1.0;
+                          final unlockBurst = isFlashingUnlock
+                              ? _burstIntensity(_unlockBurstController.value)
+                              : 0.0;
+                          final scale = (isSelected
+                                  ? 1.0 + (_pulseController.value * 0.06)
+                                  : 1.0) +
+                              (unlockBurst * 0.24);
+                          final effectivePinColor = unlockBurst > 0.05
+                              ? Color.lerp(
+                                    pinColor,
+                                    const Color(0xFF4ADE80),
+                                    unlockBurst,
+                                  ) ??
+                                  pinColor
+                              : pinColor;
+
                           return Transform.scale(
                             scale: scale,
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 150),
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                               decoration: BoxDecoration(
-                                color: isSelected
-                                    ? pinColor.withValues(alpha: 0.28)
-                                    : const Color(0xFF0A0D14).withValues(alpha: 0.88),
+                                color: unlockBurst > 0.05
+                                    ? const Color(0xFF4ADE80)
+                                        .withValues(alpha: 0.38 * unlockBurst + 0.15)
+                                    : (isSelected
+                                        ? effectivePinColor.withValues(alpha: 0.28)
+                                        : const Color(0xFF0A0D14).withValues(alpha: 0.88)),
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
-                                  color: isSelected ? pinColor : pinColor.withValues(alpha: 0.55),
-                                  width: isSelected ? 1.8 : 1.0,
+                                  color: (isSelected || unlockBurst > 0.05)
+                                      ? effectivePinColor
+                                      : effectivePinColor.withValues(alpha: 0.55),
+                                  width: (isSelected || unlockBurst > 0.05) ? 2.0 : 1.0,
                                 ),
-                                boxShadow: isSelected
+                                boxShadow: unlockBurst > 0.05
                                     ? [
                                         BoxShadow(
-                                          color: pinColor.withValues(alpha: 0.45),
-                                          blurRadius: 10,
+                                          color: const Color(0xFF4ADE80)
+                                              .withValues(alpha: 0.85 * unlockBurst),
+                                          blurRadius: 20 * unlockBurst,
+                                          spreadRadius: 2.5 * unlockBurst,
                                         ),
                                       ]
-                                    : null,
+                                    : (isSelected
+                                        ? [
+                                            BoxShadow(
+                                              color: effectivePinColor.withValues(alpha: 0.45),
+                                              blurRadius: 10,
+                                            ),
+                                          ]
+                                        : null),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -219,9 +381,11 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
                                         ? Icons.lock_outline
                                         : (region.isConquered
                                             ? Icons.verified
-                                            : Icons.radio_button_checked),
+                                            : (unlockBurst > 0.05
+                                                ? Icons.lock_open_rounded
+                                                : Icons.radio_button_checked)),
                                     size: 11,
-                                    color: pinColor,
+                                    color: effectivePinColor,
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
@@ -231,7 +395,9 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
                                     style: TextStyle(
                                       fontSize: 9,
                                       fontWeight: FontWeight.bold,
-                                      color: isSelected ? Colors.white : Colors.white70,
+                                      color: (isSelected || unlockBurst > 0.05)
+                                          ? Colors.white
+                                          : Colors.white70,
                                     ),
                                   ),
                                 ],
@@ -253,17 +419,46 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
 
   Widget _buildSelectedRegionHeader(RegionModel region, bool isLocked) {
     final pct = (region.controlProgress * 100).round();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF141820),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: region.isConquered
-              ? const Color(0xFF4ADE80).withValues(alpha: 0.5)
-              : (isLocked ? const Color(0xFF262C3A) : const Color(0xFFD4AF37).withValues(alpha: 0.5)),
-        ),
-      ),
+    final isFlashingUnlock = _flashingRegionIds.contains(region.id);
+
+    return AnimatedBuilder(
+      animation: _unlockBurstController,
+      builder: (context, child) {
+        final burst = isFlashingUnlock
+            ? _burstIntensity(_unlockBurstController.value)
+            : 0.0;
+        return Transform.scale(
+          scale: 1.0 + (burst * 0.025),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF141820),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: burst > 0.05
+                    ? const Color(0xFF4ADE80)
+                    : (region.isConquered
+                        ? const Color(0xFF4ADE80).withValues(alpha: 0.5)
+                        : (isLocked
+                            ? const Color(0xFF262C3A)
+                            : const Color(0xFFD4AF37).withValues(alpha: 0.5))),
+                width: burst > 0.05 ? 1.8 : 1.0,
+              ),
+              boxShadow: burst > 0.05
+                  ? [
+                      BoxShadow(
+                        color: const Color(0xFF4ADE80)
+                            .withValues(alpha: 0.55 * burst),
+                        blurRadius: 16 * burst,
+                        spreadRadius: 1.0 * burst,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: child,
+          ),
+        );
+      },
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -326,21 +521,53 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
     PropertyModel prop,
     bool isLocked,
   ) {
-    final weeklyIncome = prop.price * 0.045;
+    final weeklyIncome = prop.weeklyIncome;
     final accent = _accentForIcon(prop.iconKey);
+    final levelBadgeColor = prop.level >= 3
+        ? const Color(0xFF4ADE80)
+        : (prop.level == 2
+            ? const Color(0xFF38BDF8)
+            : const Color(0xFFD4AF37));
+    final isHighlighted = _highlightedPropertyId == prop.id;
 
-    return Container(
-      width: 220,
-      margin: const EdgeInsets.only(right: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF161B25),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: prop.isOwned
-              ? const Color(0xFF4ADE80).withValues(alpha: 0.7)
-              : (isLocked ? const Color(0xFF232937) : accent.withValues(alpha: 0.45)),
-        ),
-      ),
+    return AnimatedBuilder(
+      animation: _propertyFlashController,
+      builder: (context, child) {
+        final glow = isHighlighted
+            ? _burstIntensity(_propertyFlashController.value)
+            : 0.0;
+        return Transform.scale(
+          scale: 1.0 + (glow * 0.04),
+          child: Container(
+            width: 224,
+            margin: const EdgeInsets.only(right: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF161B25),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: glow > 0.05
+                    ? levelBadgeColor
+                    : (prop.isOwned
+                        ? levelBadgeColor.withValues(alpha: 0.75)
+                        : (isLocked
+                            ? const Color(0xFF232937)
+                            : accent.withValues(alpha: 0.45))),
+                width: glow > 0.05 ? 2.0 : 1.0,
+              ),
+              boxShadow: glow > 0.05
+                  ? [
+                      BoxShadow(
+                        color: levelBadgeColor.withValues(alpha: 0.65 * glow),
+                        blurRadius: 20 * glow,
+                        spreadRadius: 1.5 * glow,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: child,
+          ),
+        );
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -374,6 +601,67 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
                     ),
                   ),
                   if (prop.isOwned)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: AnimatedBuilder(
+                        animation: _propertyFlashController,
+                        builder: (context, badgeChild) {
+                          final glow = isHighlighted
+                              ? _burstIntensity(_propertyFlashController.value)
+                              : 0.0;
+                          return Transform.scale(
+                            scale: 1.0 + (glow * 0.22),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.82),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: levelBadgeColor,
+                                  width: glow > 0.05 ? 1.8 : 1.2,
+                                ),
+                                boxShadow: glow > 0.05
+                                    ? [
+                                        BoxShadow(
+                                          color: levelBadgeColor
+                                              .withValues(alpha: 0.8 * glow),
+                                          blurRadius: 12 * glow,
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: badgeChild,
+                            ),
+                          );
+                        },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              prop.isMaxLevel
+                                  ? Icons.workspace_premium
+                                  : Icons.trending_up_rounded,
+                              size: 11,
+                              color: levelBadgeColor,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              'Sv.${prop.level}',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                color: levelBadgeColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (prop.isOwned)
                     const Positioned(
                       top: 8,
                       right: 8,
@@ -394,7 +682,7 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
               ),
             ),
           ),
-          // Alt bilgi ve satın alma alanı
+          // Alt bilgi ve satın alma / yükseltme alanı
           Padding(
             padding: const EdgeInsets.all(10),
             child: Column(
@@ -420,20 +708,27 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
                     color: isLocked ? Colors.white24 : Colors.white60,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      '+${MoneyFormatter.format(weeklyIncome)}/hf',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: isLocked ? Colors.white24 : const Color(0xFF4ADE80),
+                    Flexible(
+                      child: Text(
+                        '+${MoneyFormatter.format(weeklyIncome)}/hf',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: isLocked ? Colors.white24 : const Color(0xFF4ADE80),
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 6),
                     Text(
-                      'Ağ +${(prop.networkGain * 100).round()}%',
+                      prop.canUpgrade
+                          ? 'Sv.${prop.level + 1}: Ağ +${(prop.upgradeNetworkGain * 100).round()}%'
+                          : 'Ağ +${(prop.totalNetworkContribution * 100).round()}%',
                       style: TextStyle(
                         fontSize: 10,
                         color: isLocked ? Colors.white24 : const Color(0xFFD4AF37),
@@ -444,32 +739,83 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
                 const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: prop.isOwned
-                          ? const Color(0xFF1E3A2F)
-                          : (isLocked ? Colors.grey.shade800 : const Color(0xFFD4AF37)),
-                      foregroundColor: prop.isOwned ? const Color(0xFF4ADE80) : Colors.black,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    onPressed: (isLocked || prop.isOwned)
-                        ? null
-                        : () => widget.onBuyProperty(region, prop),
-                    child: Text(
-                      prop.isOwned
-                          ? 'SAHİP OLUNDU'
-                          : (isLocked ? 'KİLİTLİ' : MoneyFormatter.format(prop.price)),
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                    ),
+                  child: _buildPropertyActionButton(
+                    region: region,
+                    prop: prop,
+                    isLocked: isLocked,
                   ),
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPropertyActionButton({
+    required RegionModel region,
+    required PropertyModel prop,
+    required bool isLocked,
+  }) {
+    if (prop.isOwned && prop.canUpgrade) {
+      return ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF1E3A5F),
+          foregroundColor: const Color(0xFF38BDF8),
+          side: const BorderSide(color: Color(0xFF38BDF8), width: 1.0),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+        onPressed: () => widget.onUpgradeProperty(region, prop),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'Yükselt Sv.${prop.level + 1} • ${MoneyFormatter.format(prop.upgradeCost)}',
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+          ),
+        ),
+      );
+    }
+
+    if (prop.isOwned && prop.isMaxLevel) {
+      return ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF1E3A2F),
+          foregroundColor: const Color(0xFF4ADE80),
+          disabledBackgroundColor: const Color(0xFF1E3A2F),
+          disabledForegroundColor: const Color(0xFF4ADE80),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+        onPressed: null,
+        child: const Text(
+          'MAKSİMUM (Sv.3)',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+        ),
+      );
+    }
+
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: isLocked ? Colors.grey.shade800 : const Color(0xFFD4AF37),
+        foregroundColor: Colors.black,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
+      onPressed: isLocked ? null : () => widget.onBuyProperty(region, prop),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          isLocked ? 'KİLİTLİ' : MoneyFormatter.format(prop.price),
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+        ),
       ),
     );
   }
