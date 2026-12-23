@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../models/rival_move_model.dart';
+import '../services/economy_cycle_service.dart';
 
 /// Harita ekranında üst durum paneli ile harita arasında akan,
 /// karanlık temalı ve neon vurgulu "SON DAKİKA" haber bandı.
@@ -12,6 +13,7 @@ class NewsTicker extends StatefulWidget {
   final int ownedPropertiesCount;
   final int conqueredRegionsCount;
   final RivalMoveModel? latestRivalMove;
+  final EconomicCycleInfo? economicCycle;
 
   const NewsTicker({
     super.key,
@@ -22,6 +24,7 @@ class NewsTicker extends StatefulWidget {
     required this.ownedPropertiesCount,
     required this.conqueredRegionsCount,
     this.latestRivalMove,
+    this.economicCycle,
   });
 
   @override
@@ -92,6 +95,9 @@ class _NewsTickerState extends State<NewsTicker> {
 
     if (widget.latestRivalMove != null) {
       headlines.add(widget.latestRivalMove!.tickerHeadline);
+    }
+    if (widget.economicCycle != null) {
+      headlines.add(widget.economicCycle!.tickerHeadline);
     }
 
     headlines.add('HF ${widget.week}: ${weeklyPool[primaryIdx]}');

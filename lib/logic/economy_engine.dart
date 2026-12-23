@@ -1,5 +1,6 @@
 import 'dart:math';
 import '../data/models/asset_model.dart';
+import '../services/economy_cycle_service.dart';
 
 class EconomyEngine {
   final Random _random = Random();
@@ -63,19 +64,33 @@ class EconomyEngine {
     ];
   }
 
-  /// Her turda (haftada) fiyatları günceller
-  void tickPrices(List<AssetModel> assets) {
+  /// Her turda (haftada) fiyatları ekonomik döngüye göre günceller
+  void tickPrices(
+    List<AssetModel> assets, {
+    EconomicCycleInfo? cycle,
+  }) {
+    final volatility = cycle?.volatilityMultiplier ?? 1.0;
+    final safeHavenBias = cycle?.safeHavenBias ?? 0.0;
+
     for (final asset in assets) {
       asset.previousPrice = asset.currentPrice;
 
-      // % -7 ile % +7 arası doğal dalgalanma
-      final noise = (_random.nextDouble() * 0.14) - 0.07;
+      // % -7 ile % +7 arası doğal dalgalanma (ekonomik döngü oynaklığıyla ölçekli)
+      final noise = ((_random.nextDouble() * 0.14) - 0.07) * volatility;
+
+      // Durgunlukta Altın ve ABD Doları güvenli liman olarak yukarı eğilimlidir.
+      final isSafeHaven =
+          asset.id == 'gold_kg' || asset.id == 'gold_gr' || asset.id == 'usd_100';
+      final cycleBias = isSafeHaven ? safeHavenBias : 0.0;
 
       // Oyuncu baskısı zamanla yumuşar
-      asset.playerDemandPressure = (asset.playerDemandPressure * 0.6).clamp(0.0, 0.8);
+      asset.playerDemandPressure =
+          (asset.playerDemandPressure * 0.6).clamp(0.0, 0.8);
 
-      final multiplier = (1.0 + noise + asset.playerDemandPressure).clamp(0.4, 2.5);
+      final multiplier =
+          (1.0 + noise + cycleBias + asset.playerDemandPressure).clamp(0.4, 2.5);
       asset.currentPrice = asset.basePrice * multiplier;
+      asset.recordPricePoint(asset.currentPrice);
     }
   }
 
@@ -83,5 +98,6 @@ class EconomyEngine {
   void applyBuyPressure(AssetModel asset, double amountMultiplier) {
     asset.playerDemandPressure = (asset.playerDemandPressure + amountMultiplier).clamp(0.0, 0.8);
     asset.currentPrice = asset.basePrice * (1.0 + asset.playerDemandPressure);
+    asset.syncLatestPricePoint(asset.currentPrice);
   }
 }

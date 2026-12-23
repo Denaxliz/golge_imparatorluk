@@ -2,7 +2,7 @@ enum ContactLayer { official, underground, boss }
 
 class ContactModel {
   static const double defaultLoyalty = 80.0;
-  static const double lowLoyaltyThreshold = 45.0;
+  static const double lowLoyaltyThreshold = 40.0;
   static const double criticalLoyaltyThreshold = 25.0;
 
   final String id;
@@ -16,6 +16,7 @@ class ContactModel {
   final double upkeep; // Haftalık sus payı / bakım gideri (Oyun TL)
   bool isRecruited;
   double loyalty; // Kişi bazlı sadakat (0..100)
+  int lastActionWeek; // Haftalık özel eylemin son kullanıldığı hafta
 
   ContactModel({
     required this.id,
@@ -29,19 +30,24 @@ class ContactModel {
     double? upkeep,
     this.isRecruited = false,
     double loyalty = defaultLoyalty,
+    this.lastActionWeek = 0,
   })  : upkeep = upkeep ?? (bribeCost * 0.05).clamp(0.05, 50.0),
         loyalty = loyalty.clamp(0.0, 100.0);
 
   /// 0.0 - 1.0 arası normalize sadakat oranı (progress bar için).
   double get loyaltyFraction => (loyalty / 100.0).clamp(0.0, 1.0);
 
-  /// Sadakat düşük seviyeye indiğinde uyarı göstermek için true döner.
+  /// Sadakat %40 altına indiğinde "İhanet Riski!" uyarısı verir.
   bool get isLowLoyalty => isRecruited && loyalty < lowLoyaltyThreshold;
 
   /// Sadakat kritik seviyenin altındaysa sızıntı/ihanet riski doğar.
   bool get isCriticalLoyalty =>
       isRecruited && loyalty < criticalLoyaltyThreshold;
 
-  /// Sadakati yükseltmek için ödenecek tek seferlik sus payı bedeli.
+  /// Tek seferlik sus payı bedeli.
   double get hushMoneyCost => (upkeep * 2.5).clamp(0.25, 180.0);
+
+  /// İlgili haftada özel eylem henüz kullanılmadıysa true döner.
+  bool canUseWeeklyAction(int currentWeek) =>
+      isRecruited && lastActionWeek < currentWeek;
 }

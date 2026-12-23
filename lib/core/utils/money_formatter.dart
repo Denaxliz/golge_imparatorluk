@@ -18,4 +18,18 @@ class MoneyFormatter {
       return '${pul.toStringAsFixed(2).replaceAll('.', ',')} Pul';
     }
   }
+
+  /// Tüm emtia ve borsa fiyatlarını tutarlı biçimde yalnızca TL cinsinden biçimlendirir.
+  static String formatTl(double amount) {
+    final isNegative = amount < 0;
+    final absVal = amount.abs();
+    final decimals = (absVal > 0 && absVal < 0.10) ? 4 : 2;
+    final parts = absVal.toStringAsFixed(decimals).split('.');
+    final intPart = parts[0].replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]}.',
+    );
+    final sign = isNegative ? '-' : '';
+    return '$sign$intPart,${parts[1]} TL';
+  }
 }

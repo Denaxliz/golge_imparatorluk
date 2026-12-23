@@ -41,21 +41,26 @@ class RivalAiService {
     required double expectedWeeklyIncome,
     required List<AssetModel> assets,
     GameMode gameMode = GameMode.standard,
+    bool isSuppressed = false,
   }) {
-    // Oyuncu büyüdükçe ve zorluk arttıkça Kuzgun Ailesi'nin hamle olasılığı yükselir.
+    // Karşı operasyonla bastırılmışsa hamle olasılığı ve şiddeti ciddi oranda düşer.
+    final suppressionPenalty = isSuppressed ? -0.35 : 0.0;
     final actionChance = (0.50 +
             (playerShadowNetwork * 0.25) +
-            gameMode.rivalActionChanceBonus)
-        .clamp(0.50, 0.88);
+            gameMode.rivalActionChanceBonus +
+            suppressionPenalty)
+        .clamp(0.15, 0.88);
     if (_random.nextDouble() > actionChance) {
       return RivalMoveModel(
         week: targetWeek,
         type: RivalMoveType.none,
-        title: 'Sessiz Gözlem',
-        description:
-            'Kuzgun Ailesi bu hafta doğrudan bir hamle yapmadı; bölgendeki akışı izliyor.',
-        tickerHeadline:
-            'Kuzgun Ailesi kulislerde sessizliğini koruyor; piyasa gözlem altında.',
+        title: isSuppressed ? 'Savunmaya Çekildi' : 'Sessiz Gözlem',
+        description: isSuppressed
+            ? 'Karşı operasyonun etkisiyle Kuzgun Ailesi bu hafta hamle yapamadı.'
+            : 'Kuzgun Ailesi bu hafta doğrudan bir hamle yapmadı; bölgendeki akışı izliyor.',
+        tickerHeadline: isSuppressed
+            ? 'Kuzgun Ailesi son sızıntı sonrası savunmaya çekildi; bölgede sakinlik hâkim.'
+            : 'Kuzgun Ailesi kulislerde sessizliğini koruyor; piyasa gözlem altında.',
       );
     }
 
@@ -67,7 +72,8 @@ class RivalAiService {
     ];
 
     final chosen = availableTypes[_random.nextInt(availableTypes.length)];
-    final severity = gameMode.rivalSeverityMultiplier;
+    final severity =
+        gameMode.rivalSeverityMultiplier * (isSuppressed ? 0.60 : 1.0);
 
     switch (chosen) {
       case RivalMoveType.radarSabotage:

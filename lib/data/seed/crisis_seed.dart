@@ -4,6 +4,8 @@ const List<CrisisCardModel> initialCrisisDeck = [
   CrisisCardModel(
     id: 'c1',
     source: 'MAHALLE DEDİKODUSU',
+    severity: CrisisSeverity.low,
+    helperContactId: 'street_boss',
     title: 'Eski Lise Arkadaşı Şüphelendi',
     description:
         'Kahvede otururken eski arkadaşın saatine baktı: "Oğlum şu 25 TL\'lik galeriyi alan gizemli adamla aynı saati takıyorsun, hayırdır?"',
@@ -26,6 +28,8 @@ const List<CrisisCardModel> initialCrisisDeck = [
   CrisisCardModel(
     id: 'c2',
     source: 'MERKEZ BANKASI',
+    severity: CrisisSeverity.medium,
+    helperContactId: 'bank_clerk',
     title: 'Gece Yarısı Güncellemesi Söylentisi',
     description:
         'İçeriden bir memur fısıldadı: "Sistemdeki sıfırlama anomalilerini temizlemek için bu gece bakım yapılabilir!"',
@@ -48,6 +52,8 @@ const List<CrisisCardModel> initialCrisisDeck = [
   CrisisCardModel(
     id: 'c3',
     source: 'YEREL GAZETE',
+    severity: CrisisSeverity.medium,
+    helperContactId: 'local_boss_1',
     title: '"Mahallede Gizemli Alıcı" Manşeti',
     description:
         'Yerel bir muhabir, fırın ve galerinin aynı hafta el değiştirdiğini fark etmiş. Yarın baskıya girmek üzere.',
@@ -72,6 +78,8 @@ const List<CrisisCardModel> initialCrisisDeck = [
   CrisisCardModel(
     id: 'c4',
     source: 'VERGİ DAİRESİ',
+    severity: CrisisSeverity.medium,
+    helperContactId: 'tax_inspector',
     title: 'Rutin Denetim Çağrısı',
     description:
         'Sıradan bir memur, son 1 ayda hesabındaki ufak hareketlilik için imza atmanı istiyor.',
@@ -94,6 +102,8 @@ const List<CrisisCardModel> initialCrisisDeck = [
   CrisisCardModel(
     id: 'c5',
     source: 'YERALTI AĞI',
+    severity: CrisisSeverity.low,
+    helperContactId: 'street_boss',
     title: 'Kara Borsa Teklifi',
     description:
         'Bölgenin eski kabadayılarından biri aradı: "Elinde iyi para varmış. İstersen rakip kodomanın deposunu bu gece kapattıralım."',
@@ -118,6 +128,8 @@ const List<CrisisCardModel> initialCrisisDeck = [
   CrisisCardModel(
     id: 'c6',
     source: 'BELEDİYE İHALE',
+    severity: CrisisSeverity.medium,
+    helperContactId: 'municipality_chief',
     title: 'Büyük İhale Rakipleri',
     description:
         'Şehirdeki dev bir arsa ihalesine giriyorsun. Rakip şirket ihale komisyonuna el altından baskı yapıyor.',
@@ -142,6 +154,8 @@ const List<CrisisCardModel> initialCrisisDeck = [
   CrisisCardModel(
     id: 'c7',
     source: 'SİBER GÜVENLİK',
+    severity: CrisisSeverity.critical,
+    helperContactId: 'hacker_mert',
     title: 'Kara Para İzleri Sızdı',
     description:
         'Anonim bir hacker grubu, paravan şirketler arasındaki transfer kayıtlarını ele geçirdi ve fidye istiyor.',
@@ -165,6 +179,8 @@ const List<CrisisCardModel> initialCrisisDeck = [
   CrisisCardModel(
     id: 'c8',
     source: 'GÜMRÜK & LİMAN',
+    severity: CrisisSeverity.critical,
+    helperContactId: 'customs_broker',
     title: 'Limanda Konteyner Krizi',
     description:
         'Gümrükteki mallarına yeni atanan bir müfettiş el koydu. İnceleme sürerse bağlantılar ortaya çıkacak.',
@@ -189,6 +205,8 @@ const List<CrisisCardModel> initialCrisisDeck = [
   CrisisCardModel(
     id: 'c9',
     source: 'ULUSAL MEDYA',
+    severity: CrisisSeverity.critical,
+    helperContactId: 'regional_boss_2',
     title: 'Canlı Yayında İma',
     description:
         'Ünlü bir gazeteci canlı yayında "Ekonomiyi gölgeden yöneten görünmez bir el var" diyerek senin bölgendeki alımları işaret etti.',
@@ -212,6 +230,8 @@ const List<CrisisCardModel> initialCrisisDeck = [
   CrisisCardModel(
     id: 'c10',
     source: 'MALİ SUÇLAR',
+    severity: CrisisSeverity.critical,
+    helperContactId: 'police_chief',
     title: 'Özel Müfettiş Dosyası',
     description:
         'Ankara\'dan gelen özel bir ekip, 100.000 TL\'lik anomali hesabına çok yaklaştı. Dosyada son imza bekleniyor.',

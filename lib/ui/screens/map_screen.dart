@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
 import '../../data/models/region_model.dart';
 import '../../models/rival_move_model.dart';
+import '../../services/economy_cycle_service.dart';
 import '../../services/synergy_service.dart';
 import '../../widgets/floating_feedback_overlay.dart';
 import '../../widgets/news_ticker.dart';
@@ -12,12 +13,16 @@ class MapScreen extends StatefulWidget {
   final double radar;
   final double inflation;
   final double currentNetwork;
+  final double upgradeCostMultiplier;
+  final bool counterOpReady;
   final RivalMoveModel? latestRivalMove;
+  final EconomicCycleInfo? economicCycle;
   final void Function(RegionModel region, PropertyModel property) onBuyProperty;
   final void Function(RegionModel region, PropertyModel property)
       onUpgradeProperty;
   final void Function(RegionModel region, PropertyModel property)
       onTogglePropertySilent;
+  final VoidCallback? onOpenRivalOps;
 
   const MapScreen({
     super.key,
@@ -26,10 +31,14 @@ class MapScreen extends StatefulWidget {
     required this.radar,
     required this.inflation,
     required this.currentNetwork,
+    this.upgradeCostMultiplier = 1.0,
+    this.counterOpReady = true,
     this.latestRivalMove,
+    this.economicCycle,
     required this.onBuyProperty,
     required this.onUpgradeProperty,
     required this.onTogglePropertySilent,
+    this.onOpenRivalOps,
   });
 
   @override
@@ -177,14 +186,55 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          NewsTicker(
-            week: widget.week,
-            radar: widget.radar,
-            inflation: widget.inflation,
-            shadowNetwork: widget.currentNetwork,
-            ownedPropertiesCount: ownedPropertiesCount,
-            conqueredRegionsCount: conqueredRegionsCount,
-            latestRivalMove: widget.latestRivalMove,
+          Row(
+            children: [
+              Expanded(
+                child: NewsTicker(
+                  week: widget.week,
+                  radar: widget.radar,
+                  inflation: widget.inflation,
+                  shadowNetwork: widget.currentNetwork,
+                  ownedPropertiesCount: ownedPropertiesCount,
+                  conqueredRegionsCount: conqueredRegionsCount,
+                  latestRivalMove: widget.latestRivalMove,
+                  economicCycle: widget.economicCycle,
+                ),
+              ),
+              if (widget.onOpenRivalOps != null) ...[
+                const SizedBox(width: 6),
+                SizedBox(
+                  height: 30,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: widget.counterOpReady
+                          ? const Color(0xFFE9D5FF)
+                          : Colors.white54,
+                      backgroundColor: const Color(0xFFC084FC).withValues(
+                        alpha: widget.counterOpReady ? 0.18 : 0.06,
+                      ),
+                      side: BorderSide(
+                        color: const Color(0xFFC084FC).withValues(
+                          alpha: widget.counterOpReady ? 0.8 : 0.35,
+                        ),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: widget.onOpenRivalOps,
+                    icon: const Icon(Icons.visibility_rounded, size: 12),
+                    label: Text(
+                      widget.counterOpReady ? 'Karşı Op' : 'Op ✓',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 8),
           _buildInteractiveTurkeyMap(safeIndex, selectedRegion),
@@ -923,6 +973,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     required bool isLocked,
   }) {
     if (prop.isOwned && prop.canUpgrade) {
+      final effectiveCost = prop.upgradeCost * widget.upgradeCostMultiplier;
       return ElevatedButton(
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF1E3A5F),
@@ -937,7 +988,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            'Yükselt Sv.${prop.level + 1} • ${MoneyFormatter.format(prop.upgradeCost)}',
+            'Yükselt Sv.${prop.level + 1} • ${MoneyFormatter.format(effectiveCost)}',
             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
           ),
         ),

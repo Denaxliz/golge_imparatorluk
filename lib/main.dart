@@ -16,9 +16,13 @@ import 'models/achievement_model.dart';
 import 'models/end_game_stats_model.dart';
 import 'models/event_log_model.dart';
 import 'models/game_mode_model.dart';
+import 'models/loan_model.dart';
 import 'models/rival_move_model.dart';
 import 'services/achievement_service.dart';
+import 'services/contact_action_service.dart';
+import 'services/economy_cycle_service.dart';
 import 'services/event_log_service.dart';
+import 'services/perk_service.dart';
 import 'services/rank_service.dart';
 import 'services/rival_ai_service.dart';
 import 'services/sound_service.dart';
@@ -30,9 +34,12 @@ import 'ui/screens/market_screen.dart';
 import 'ui/screens/network_screen.dart';
 import 'ui/screens/profile_screen.dart';
 import 'widgets/animated_balance_text.dart';
+import 'widgets/bank_dialog.dart';
 import 'widgets/danger_vignette_overlay.dart';
 import 'widgets/floating_feedback_overlay.dart';
 import 'widgets/navigation_menu.dart';
+import 'widgets/perk_selection_dialog.dart';
+import 'widgets/rival_ops_dialog.dart';
 import 'widgets/weekly_report_dialog.dart';
 
 void main() {
@@ -87,7 +94,10 @@ class _MainGameShellState extends State<MainGameShell> {
   int _highestRankTier = 0;
   double _peakWeeklyIncome = 0.0;
   int _rivalHostileMovesCount = 0;
+  int _lastCounterOpWeek = 0;
+  int _rivalSuppressedUntilWeek = 0;
   bool _endlessConquestAnnounced = false;
+  bool _isPerkDialogOpen = false;
 
   final EconomyEngine _economyEngine = EconomyEngine();
   final SaveService _saveService = SaveService();
@@ -97,6 +107,10 @@ class _MainGameShellState extends State<MainGameShell> {
   final SynergyService _synergyService = const SynergyService();
   final RankService _rankService = const RankService();
   final EventLogService _eventLogService = EventLogService();
+  final ContactActionService _contactActionService =
+      const ContactActionService();
+  final PerkService _perkService = const PerkService();
+  final EconomyCycleService _economyCycleService = const EconomyCycleService();
   late List<AssetModel> _assets;
   late List<ContactModel> _contacts;
   late List<RegionModel> _regions;
@@ -105,9 +119,12 @@ class _MainGameShellState extends State<MainGameShell> {
   List<AchievementModel> _achievements = const [];
   RivalMoveModel? _latestRivalMove;
   RivalMoveModel? _pendingRivalMove;
+  ActiveLoanModel? _activeLoan;
   RankInfo _currentRank = RankService.citizen;
   double _rankProgress = 0.0;
+  Set<PlayerPerk> _activePerks = <PlayerPerk>{};
   List<EventLogModel> _eventLogs = const [];
+  List<ResolvedCrisisRecord> _resolvedCrises = const [];
   Set<String> _knownUnlockedRegionIds = {};
   bool _sfxEnabled = true;
   bool _musicEnabled = true;
@@ -185,6 +202,8 @@ class _MainGameShellState extends State<MainGameShell> {
     _highestRankTier = 0;
     _peakWeeklyIncome = 0.0;
     _rivalHostileMovesCount = 0;
+    _lastCounterOpWeek = 0;
+    _rivalSuppressedUntilWeek = 0;
     _endlessConquestAnnounced = false;
     _isGameOver = false;
     _isVictory = false;
@@ -194,7 +213,10 @@ class _MainGameShellState extends State<MainGameShell> {
     _achievementState = const AchievementProgressState();
     _latestRivalMove = null;
     _pendingRivalMove = null;
+    _activeLoan = null;
+    _activePerks = <PlayerPerk>{};
     _eventLogs = const [];
+    _resolvedCrises = const [];
     final eval = _achievementService.evaluate(
       state: _achievementState,
       regions: _regions,
@@ -215,6 +237,7 @@ class _MainGameShellState extends State<MainGameShell> {
     _achievementService.clearState();
     _rivalAiService.clearLastMove();
     _eventLogService.clearLogs();
+    _perkService.clearPerks();
     setState(() {
       _initGame(mode: mode);
     });
@@ -231,6 +254,7 @@ class _MainGameShellState extends State<MainGameShell> {
     final savedAchievements = await _achievementService.loadState();
     final savedRivalMove = await _rivalAiService.loadLastMove();
     final savedEventLogs = await _eventLogService.loadLogs();
+    final savedPerks = await _perkService.loadPerks();
     if (!mounted) return;
     setState(() {
       _sfxEnabled = _soundService.isSfxEnabled;
@@ -242,6 +266,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _latestRivalMove = savedRivalMove;
       _pendingRivalMove = null;
       _eventLogs = savedEventLogs;
+      _activePerks = savedPerks;
       _isProfileLoaded = true;
 
       if (data != null) {
@@ -263,6 +288,28 @@ class _MainGameShellState extends State<MainGameShell> {
             (data['peakWeeklyIncome'] as num?)?.toDouble() ?? 0.0;
         _rivalHostileMovesCount =
             (data['rivalHostileMovesCount'] as num?)?.toInt() ?? 0;
+        _lastCounterOpWeek =
+            (data['lastCounterOpWeek'] as num?)?.toInt() ?? 0;
+        _rivalSuppressedUntilWeek =
+            (data['rivalSuppressedUntilWeek'] as num?)?.toInt() ?? 0;
+        final rawActiveLoan = data['activeLoan'];
+        if (rawActiveLoan is Map<String, dynamic>) {
+          final parsedLoan = ActiveLoanModel.fromJson(rawActiveLoan);
+          _activeLoan =
+              parsedLoan.remainingDebt > 0.01 ? parsedLoan : null;
+        } else {
+          _activeLoan = null;
+        }
+        final rawResolvedCrises = data['resolvedCrises'];
+        if (rawResolvedCrises is List) {
+          _resolvedCrises = rawResolvedCrises
+              .whereType<Map<String, dynamic>>()
+              .map(ResolvedCrisisRecord.fromJson)
+              .take(5)
+              .toList();
+        } else {
+          _resolvedCrises = const [];
+        }
         _actionPoints = _maxActionPoints;
 
         final ownedProps = List<String>.from(data['ownedProperties'] ?? []);
@@ -286,16 +333,21 @@ class _MainGameShellState extends State<MainGameShell> {
         final recruited = List<String>.from(data['recruitedContacts'] ?? []);
         final savedContactLoyalties =
             data['contactLoyalties'] as Map<String, dynamic>?;
+        final savedActionWeeks =
+            data['contactActionWeeks'] as Map<String, dynamic>?;
         for (final c in _contacts) {
           c.isRecruited = recruited.contains(c.id);
           if (c.isRecruited) {
-            // Eski kayıtlarla uyumluluk: kişi sadakati yoksa varsayılan 80 atanır.
+            // Eski kayıtlarla uyumluluk: kişi sadakati/eylem haftası yoksa varsayılan atanır.
             final rawLoyalty =
                 (savedContactLoyalties?[c.id] as num?)?.toDouble() ??
                     ContactModel.defaultLoyalty;
             c.loyalty = rawLoyalty.clamp(0.0, 100.0);
+            c.lastActionWeek =
+                (savedActionWeeks?[c.id] as num?)?.toInt() ?? 0;
           } else {
             c.loyalty = ContactModel.defaultLoyalty;
+            c.lastActionWeek = 0;
           }
         }
 
@@ -308,6 +360,29 @@ class _MainGameShellState extends State<MainGameShell> {
               a.currentPrice = (entry['price'] as num?)?.toDouble() ?? a.basePrice;
               a.previousPrice = (entry['prevPrice'] as num?)?.toDouble() ?? a.basePrice;
               a.playerDemandPressure = (entry['pressure'] as num?)?.toDouble() ?? 0;
+              // Eski kayıtlarla uyumluluk: ortalama maliyet/geçmiş yoksa mevcut fiyattan başlatılır.
+              final savedAvgCost = (entry['avgCost'] as num?)?.toDouble();
+              a.averageCost = a.ownedQuantity > 0
+                  ? (savedAvgCost != null && savedAvgCost > 0
+                      ? savedAvgCost
+                      : a.currentPrice)
+                  : 0.0;
+              final rawHistory = entry['history'];
+              if (rawHistory is List && rawHistory.isNotEmpty) {
+                final parsed = rawHistory
+                    .whereType<num>()
+                    .map((n) => n.toDouble())
+                    .toList();
+                a.priceHistory = parsed.isNotEmpty
+                    ? (parsed.length > AssetModel.maxHistoryLength
+                        ? parsed.sublist(
+                            parsed.length - AssetModel.maxHistoryLength,
+                          )
+                        : parsed)
+                    : <double>[a.currentPrice];
+              } else {
+                a.priceHistory = <double>[a.currentPrice];
+              }
             }
           }
         }
@@ -382,6 +457,9 @@ class _MainGameShellState extends State<MainGameShell> {
           color: newRank.color,
           icon: newRank.icon,
         );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _promptPerkChoiceIfAvailable(newRank);
+        });
       }
     }
 
@@ -402,6 +480,157 @@ class _MainGameShellState extends State<MainGameShell> {
         _knownUnlockedRegionIds.remove(region.id);
       }
     }
+  }
+
+  Future<void> _promptPerkChoiceIfAvailable(RankInfo newRank) async {
+    if (!mounted || _isGameOver || _isPerkDialogOpen) return;
+    final choices = _perkService.nextChoices(_activePerks);
+    if (choices.isEmpty) return;
+
+    _isPerkDialogOpen = true;
+    final picked = await PerkSelectionDialog.show(
+      context,
+      newRank: newRank,
+      choices: choices,
+    );
+    _isPerkDialogOpen = false;
+    if (picked == null || !mounted) return;
+
+    final info = PerkService.infoFor(picked);
+    setState(() {
+      _activePerks = {..._activePerks, picked};
+      _recordEvent(
+        category: EventLogCategory.rankUp,
+        title: 'Yetenek Kazanıldı: ${info.title}',
+        detail: '${info.shortEffect} — ${info.description}',
+      );
+    });
+    await _perkService.savePerks(_activePerks);
+    _soundService.playReward();
+    if (!mounted) return;
+    FloatingFeedbackOverlay.show(
+      context,
+      text: 'YETENEK: ${info.title} (${info.shortEffect})',
+      color: info.color,
+      icon: info.icon,
+    );
+    _showToast('${info.title} yeteneği aktif edildi (${info.shortEffect})!');
+  }
+
+  Future<void> _openRivalCounterOps() async {
+    final usedThisWeek = _lastCounterOpWeek >= _week;
+    final suppressedRemaining =
+        (_rivalSuppressedUntilWeek - _week).clamp(0, 99);
+
+    final selectedOp = await RivalOpsDialog.show(
+      context,
+      currentWeek: _week,
+      actionPoints: _actionPoints,
+      currentBalance: _balance,
+      usedThisWeek: usedThisWeek,
+      suppressedWeeksRemaining: suppressedRemaining,
+    );
+    if (selectedOp == null || !mounted) return;
+    _executeRivalCounterOp(selectedOp);
+  }
+
+  void _executeRivalCounterOp(RivalCounterOpSpec spec) {
+    if (_lastCounterOpWeek >= _week) {
+      _showToast('Bu hafta karşı operasyon hakkını zaten kullandın.');
+      return;
+    }
+    if (_balance < spec.cost) {
+      _showToast('Operasyon için yetersiz bakiye!');
+      return;
+    }
+    if (!_consumeActionPoint()) return;
+
+    String headline = '';
+    String logDetail = '';
+    String floatText = '';
+
+    setState(() {
+      _balance -= spec.cost;
+      _lastCounterOpWeek = _week;
+      _pendingRivalMove = null;
+
+      switch (spec.type) {
+        case RivalCounterOpType.mediaLeak:
+          _rivalSuppressedUntilWeek = _week + 2;
+          _shadowNetwork = (_shadowNetwork + 0.02).clamp(0.0, 1.0);
+          _radar = (_radar + _scaledRadarDelta(0.01)).clamp(0.0, 1.0);
+          headline =
+              'KARŞI OPERASYON: Kuzgun Ailesi\'ne ait belgeler sızdı; rakip örgüt 2 hafta savunmaya çekildi.';
+          logDetail =
+              'Maliyet: -${MoneyFormatter.formatTl(spec.cost)} • Rakip 2 hafta bastırıldı, Ağ +%2.';
+          floatText = 'KUZGUN BASTIRILDI (2 HF)!';
+          break;
+
+        case RivalCounterOpType.marketCounter:
+          const gain = 1650.0;
+          _balance += gain;
+          _shadowNetwork = (_shadowNetwork + 0.03).clamp(0.0, 1.0);
+          _radar = (_radar + _scaledRadarDelta(0.04)).clamp(0.0, 1.0);
+          final targetAsset = _assets[_week % _assets.length];
+          targetAsset.currentPrice = (targetAsset.currentPrice * 0.92)
+              .clamp(targetAsset.basePrice * 0.4, targetAsset.basePrice * 2.5);
+          targetAsset.syncLatestPricePoint(targetAsset.currentPrice);
+          headline =
+              'KARŞI OPERASYON: Piyasada Kuzgun Ailesi ters köşe edildi; ${targetAsset.name} %8 geriledi.';
+          logDetail =
+              'Net +750,00 TL kazanç • ${targetAsset.name} -%8 fırsat indirimi • Radar +%4.';
+          floatText = '+${MoneyFormatter.formatTl(gain - spec.cost)} NET KÂR!';
+          break;
+
+        case RivalCounterOpType.poachAgent:
+          const reward = 3800.0;
+          _balance += reward;
+          _rivalSuppressedUntilWeek = _week + 2;
+          _shadowNetwork = (_shadowNetwork + 0.08).clamp(0.0, 1.0);
+          _radar = (_radar + _scaledRadarDelta(0.10)).clamp(0.0, 1.0);
+          _loyalty = (_loyalty - 0.03).clamp(0.0, 1.0);
+          headline =
+              'SON DAKİKA: Kuzgun Ailesi\'nin kilit ismi taraf değiştirdi; yeraltında güç dengesi değişti!';
+          logDetail =
+              'Net +1.600,00 TL ganimet • Ağ +%8 • Rakip 2 hafta bastırıldı • Radar +%10.';
+          floatText = 'AJAN AYARTILDI! +Ağ %8';
+          break;
+      }
+
+      _latestRivalMove = RivalMoveModel(
+        week: _week,
+        type: RivalMoveType.none,
+        title: 'Karşı Operasyon: ${spec.title}',
+        description: logDetail,
+        tickerHeadline: headline,
+      );
+
+      _recordEvent(
+        category: EventLogCategory.rival,
+        title: 'Karşı Operasyon: ${spec.title}',
+        detail: logDetail,
+      );
+      _refreshAchievements();
+      _syncRankAndRegions();
+      _checkEndConditions();
+    });
+
+    if (_latestRivalMove != null) {
+      _rivalAiService.saveLastMove(_latestRivalMove!);
+    }
+    _persistState();
+    if (spec.type == RivalCounterOpType.poachAgent) {
+      _soundService.playAlert();
+    } else {
+      _soundService.playReward();
+    }
+    FloatingFeedbackOverlay.show(
+      context,
+      text: floatText,
+      color: spec.riskColor,
+      icon: spec.icon,
+    );
+    _showToast('${spec.title} tamamlandı! $logDetail');
   }
 
   void _refreshAchievements({
@@ -532,13 +761,20 @@ class _MainGameShellState extends State<MainGameShell> {
       highestRankTier: _highestRankTier,
       peakWeeklyIncome: _peakWeeklyIncome,
       rivalHostileMovesCount: _rivalHostileMovesCount,
+      lastCounterOpWeek: _lastCounterOpWeek,
+      rivalSuppressedUntilWeek: _rivalSuppressedUntilWeek,
+      activeLoan: _activeLoan,
+      resolvedCrises: _resolvedCrises,
       assets: _assets,
       contacts: _contacts,
       regions: _regions,
     );
   }
 
-  /// Aktif (paravan olmayan) mülklerin temel haftalık pasif kârını hesaplar
+  EconomicCycleInfo get _currentCycle =>
+      _economyCycleService.cycleForWeek(_week);
+
+  /// Aktif (paravan olmayan) mülklerin ekonomik döngü dahil temel haftalık kârını hesaplar
   double _calculateBasePropertyIncome() {
     double income = 0.0;
     for (final r in _regions) {
@@ -546,12 +782,13 @@ class _MainGameShellState extends State<MainGameShell> {
         income += p.effectiveWeeklyIncome;
       }
     }
-    return income;
+    return income * _currentCycle.propertyIncomeMultiplier;
   }
 
   /// Aktif bölgesel sinerjilerden gelen toplam ek haftalık geliri hesaplar
   double _calculateSynergyBonusIncome() {
-    return _synergyService.totalSynergyBonusIncome(_regions);
+    return _synergyService.totalSynergyBonusIncome(_regions) *
+        _currentCycle.propertyIncomeMultiplier;
   }
 
   /// Sinerji bonusu dahil toplam haftalık pasif geliri hesaplar
@@ -607,12 +844,87 @@ class _MainGameShellState extends State<MainGameShell> {
     return true;
   }
 
-  /// Pozitif radar artışlarını seçili zorluk moduna göre ölçekler.
+  /// Pozitif radar artışlarını seçili zorluk moduna ve ekonomik döngüye göre ölçekler.
   double _scaledRadarDelta(double rawDelta) {
     if (rawDelta > 0) {
-      return rawDelta * _gameMode.radarGainMultiplier;
+      return rawDelta *
+          _gameMode.radarGainMultiplier *
+          _currentCycle.radarGainMultiplier;
     }
     return rawDelta;
+  }
+
+  Future<void> _openShadowBank() async {
+    final action = await BankDialog.show(
+      context,
+      currentBalance: _balance,
+      activeLoan: _activeLoan,
+    );
+    if (action == null || !mounted) return;
+
+    if (action.earlyPayoff && _activeLoan != null) {
+      final payoff = _activeLoan!.remainingDebt;
+      if (_balance < payoff) {
+        _showToast('Erken kapatma için yetersiz bakiye!');
+        return;
+      }
+      final title = _activeLoan!.title;
+      setState(() {
+        _balance -= payoff;
+        _activeLoan = null;
+        _recordEvent(
+          category: EventLogCategory.economy,
+          title: 'Kredi Erken Kapatıldı ($title)',
+          detail:
+              '${MoneyFormatter.formatTl(payoff)} ödenerek Gölge Banka borcu tamamen kapatıldı.',
+        );
+      });
+      _persistState();
+      _soundService.playReward();
+      FloatingFeedbackOverlay.show(
+        context,
+        text: 'BORÇ KAPATILDI!',
+        color: const Color(0xFF4ADE80),
+        icon: Icons.check_circle_outline_rounded,
+      );
+      FloatingFeedbackOverlay.show(
+        context,
+        text: '-${MoneyFormatter.formatTl(payoff)}',
+        color: const Color(0xFFFF4D4F),
+        icon: Icons.account_balance_rounded,
+      );
+      _showToast('Gölge Banka borcun erken kapatıldı!');
+      return;
+    }
+
+    final offer = action.selectedOffer;
+    if (offer != null) {
+      if (_activeLoan != null) {
+        _showToast('Önce mevcut kredi borcunu kapatmalısın!');
+        return;
+      }
+      setState(() {
+        _balance += offer.principal;
+        _activeLoan = ActiveLoanModel.fromOffer(offer);
+        _recordEvent(
+          category: EventLogCategory.economy,
+          title: 'Kredi Çekildi: ${offer.title}',
+          detail:
+              '+${MoneyFormatter.formatTl(offer.principal)} nakit • Taksit: ${MoneyFormatter.formatTl(offer.weeklyInstallment)}/hf (${offer.totalWeeks} hafta)',
+        );
+      });
+      _persistState();
+      _soundService.playPurchaseOrCash();
+      FloatingFeedbackOverlay.show(
+        context,
+        text: '+${MoneyFormatter.formatTl(offer.principal)}',
+        color: const Color(0xFF4ADE80),
+        icon: Icons.account_balance_rounded,
+      );
+      _showToast(
+        '${offer.title} onaylandı: +${MoneyFormatter.formatTl(offer.principal)} (${MoneyFormatter.formatTl(offer.weeklyInstallment)}/hf).',
+      );
+    }
   }
 
   EndGameStatsModel _buildEndGameStats() {
@@ -703,9 +1015,13 @@ class _MainGameShellState extends State<MainGameShell> {
   }
 
   void _nextTurn({RivalMoveModel? preRolledRivalMove}) {
+    final prevCycle = _currentCycle;
     final nextWeek = _week + 1;
+    final newCycle = _economyCycleService.cycleForWeek(nextWeek);
+    final didCycleChange = newCycle.type != prevCycle.type;
     final income = _calculateWeeklyIncome();
     final upkeep = _calculateWeeklyUpkeep();
+    final loanPayment = _activeLoan?.nextPayment ?? 0.0;
     final silentRadarDrop = _calculateSilentRadarReduction();
     final rivalMove = preRolledRivalMove ??
         _rivalAiService.generateWeeklyMove(
@@ -714,8 +1030,9 @@ class _MainGameShellState extends State<MainGameShell> {
           expectedWeeklyIncome: income,
           assets: _assets,
           gameMode: _gameMode,
+          isSuppressed: nextWeek <= _rivalSuppressedUntilWeek,
         );
-    final net = income - upkeep - rivalMove.incomePenalty;
+    final net = income - upkeep - loanPayment - rivalMove.incomePenalty;
     String extraMessage = '';
 
     setState(() {
@@ -723,13 +1040,28 @@ class _MainGameShellState extends State<MainGameShell> {
       _actionPoints = _maxActionPoints;
       _pendingRivalMove = null;
       _latestRivalMove = rivalMove;
-      _economyEngine.tickPrices(_assets);
+      _economyEngine.tickPrices(_assets, cycle: newCycle);
 
-      // Paravan modundaki mülkler haftalık ek radar düşüşü sağlar
+      if (didCycleChange) {
+        _recordEvent(
+          category: EventLogCategory.economy,
+          title: 'Yeni Ekonomik Dönem: ${newCycle.title}',
+          detail: newCycle.effectSummary,
+        );
+        extraMessage += ' [DÖNGÜ: ${newCycle.title}]';
+      }
+
+      // Paravan modundaki mülkler ve Bürokrasi Dostu yeteneği ek radar düşüşü sağlar
       if (silentRadarDrop > 0) {
         _radar = (_radar - silentRadarDrop).clamp(0.0, 1.0);
         extraMessage +=
             ' Paravan (-%${(silentRadarDrop * 100).round()} Radar).';
+      }
+      final perkRadarDrop =
+          _perkService.extraWeeklyRadarReduction(_activePerks);
+      if (perkRadarDrop > 0) {
+        _radar = (_radar - perkRadarDrop).clamp(0.0, 1.0);
+        extraMessage += ' Bürokrasi Dostu (-%2 Radar).';
       }
 
       // Rakip Gölge Aile (Kuzgun Ailesi) hamlesini uygula
@@ -740,6 +1072,7 @@ class _MainGameShellState extends State<MainGameShell> {
             asset.currentPrice = (asset.currentPrice *
                     rivalMove.assetPriceMultiplier)
                 .clamp(asset.basePrice * 0.4, asset.basePrice * 2.5);
+            asset.syncLatestPricePoint(asset.currentPrice);
             break;
           }
         }
@@ -753,7 +1086,7 @@ class _MainGameShellState extends State<MainGameShell> {
             ' [${rivalMove.familyName}] -${MoneyFormatter.format(rivalMove.incomePenalty)} kesinti.';
       }
 
-      // Haftalık net kâr / gider hesabı
+      // Haftalık net kâr / gider / kredi taksiti hesabı
       bool upkeepPaid = true;
       if (net >= 0) {
         _balance += net;
@@ -767,18 +1100,51 @@ class _MainGameShellState extends State<MainGameShell> {
           upkeepPaid = false;
           _balance = 0;
           _loyalty = (_loyalty - 0.12).clamp(0.0, 1.0);
-          extraMessage += ' Paylar ödenemedi! Sadakat -%12.';
+          if (loanPayment > 0) {
+            final defaultRadar = _scaledRadarDelta(0.08);
+            _radar = (_radar + defaultRadar).clamp(0.0, 1.0);
+            _recordEvent(
+              category: EventLogCategory.economy,
+              title: 'Kredi Taksiti Ödenemedi!',
+              detail:
+                  'Bakiye yetersiz kaldı; Radar +%${(defaultRadar * 100).round()} ve Sadakat -%12 cezası uygulandı.',
+            );
+            extraMessage += ' Kredi taksiti ödenemedi! Radar & Sadakat cezası.';
+          } else {
+            extraMessage += ' Paylar ödenemedi! Sadakat -%12.';
+          }
         }
       }
 
-      // Bağlı kişilerin haftalık sadakat değişimi
+      if (upkeepPaid && _activeLoan != null && loanPayment > 0) {
+        _activeLoan!.remainingDebt =
+            (_activeLoan!.remainingDebt - loanPayment).clamp(0.0, double.infinity);
+        _activeLoan!.remainingWeeks =
+            (_activeLoan!.remainingWeeks - 1).clamp(0, 999);
+        if (_activeLoan!.remainingDebt <= 0.01 ||
+            _activeLoan!.remainingWeeks <= 0) {
+          final closedTitle = _activeLoan!.title;
+          _activeLoan = null;
+          _recordEvent(
+            category: EventLogCategory.economy,
+            title: 'Kredi Borcu Tamamlandı ($closedTitle)',
+            detail: 'Tüm haftalık taksitler eksiksiz ödendi.',
+          );
+          extraMessage += ' Gölge Banka borcun kapandı!';
+        }
+      }
+
+      // Bağlı kişilerin haftalık sadakat değişimi (Demir Disiplin yeteneği kaybı yarıya indirir)
+      final decayMultiplier =
+          _perkService.contactLoyaltyDecayMultiplier(_activePerks);
       int criticalContacts = 0;
       for (final c in _contacts) {
         if (!c.isRecruited) continue;
         if (!upkeepPaid) {
-          c.loyalty = (c.loyalty - 18.0).clamp(0.0, 100.0);
+          c.loyalty =
+              (c.loyalty - (18.0 * decayMultiplier)).clamp(0.0, 100.0);
         } else {
-          final weeklyDecay = _radar >= 0.60 ? 7.0 : 4.0;
+          final weeklyDecay = (_radar >= 0.60 ? 7.0 : 4.0) * decayMultiplier;
           c.loyalty = (c.loyalty - weeklyDecay).clamp(0.0, 100.0);
         }
         if (c.isCriticalLoyalty) {
@@ -822,7 +1188,15 @@ class _MainGameShellState extends State<MainGameShell> {
           lowRadarWeeks: _achievementState.lowRadarWeeks + 1,
         );
       }
-      if (rivalMove.isHostileAction) {
+      if (didCycleChange) {
+      FloatingFeedbackOverlay.show(
+        context,
+        text: 'YENİ DÖNEM: ${newCycle.shortTag}!',
+        color: newCycle.color,
+        icon: newCycle.icon,
+      );
+    }
+    if (rivalMove.isHostileAction) {
         _rivalHostileMovesCount++;
         _recordEvent(
           category: EventLogCategory.rival,
@@ -849,6 +1223,14 @@ class _MainGameShellState extends State<MainGameShell> {
         text: '-${MoneyFormatter.format(-net)}',
         color: const Color(0xFFFF4D4F),
         icon: Icons.trending_down_rounded,
+      );
+    }
+    if (didCycleChange) {
+      FloatingFeedbackOverlay.show(
+        context,
+        text: 'YENİ DÖNEM: ${newCycle.shortTag}!',
+        color: newCycle.color,
+        icon: newCycle.icon,
       );
     }
     if (rivalMove.isHostileAction) {
@@ -887,6 +1269,7 @@ class _MainGameShellState extends State<MainGameShell> {
         expectedWeeklyIncome: totalIncome,
         assets: _assets,
         gameMode: _gameMode,
+        isSuppressed: nextWeek <= _rivalSuppressedUntilWeek,
       );
     }
 
@@ -917,6 +1300,9 @@ class _MainGameShellState extends State<MainGameShell> {
       synergyBonusIncome: synergyBonus,
       activeSynergies: activeSynergies,
       expectedUpkeep: upkeep,
+      expectedLoanInstallment: _activeLoan?.nextPayment ?? 0.0,
+      activeLoanTitle: _activeLoan?.title,
+      economicCycle: _currentCycle,
       silentPropertiesCount: silentCount,
       silentRadarReduction: silentRadarDrop,
       currentBalance: _balance,
@@ -1055,7 +1441,8 @@ class _MainGameShellState extends State<MainGameShell> {
 
   void _upgradeProperty(RegionModel region, PropertyModel prop) {
     if (!prop.canUpgrade) return;
-    final cost = prop.upgradeCost;
+    final cost = prop.upgradeCost *
+        _perkService.propertyUpgradeCostMultiplier(_activePerks);
     if (_balance < cost) {
       _showToast('Yükseltme için yetersiz bakiye!');
       return;
@@ -1113,7 +1500,7 @@ class _MainGameShellState extends State<MainGameShell> {
     if (!_consumeActionPoint()) return;
     setState(() {
       _balance -= totalCost;
-      asset.ownedQuantity += qty;
+      asset.recordPurchase(qty, unitPrice);
       _economyEngine.applyBuyPressure(asset, isBlackMarket ? 0.02 * qty : 0.015 * qty);
       if (!isBlackMarket) {
         _radar = (_radar + _scaledRadarDelta(0.012 * qty)).clamp(0.0, 1.0);
@@ -1131,36 +1518,47 @@ class _MainGameShellState extends State<MainGameShell> {
     _soundService.playPurchaseOrCash();
     FloatingFeedbackOverlay.show(
       context,
-      text: '-${MoneyFormatter.format(totalCost)}',
+      text: '-${MoneyFormatter.formatTl(totalCost)}',
       color: const Color(0xFFFF4D4F),
       icon: Icons.shopping_bag_outlined,
     );
     _showToast(
-      '$qty ${asset.unit} ${asset.name} alındı (${isBlackMarket ? "Kara Borsa" : "Resmi"}): -${MoneyFormatter.format(totalCost)}',
+      '$qty ${asset.unit} ${asset.name} alındı (${isBlackMarket ? "Kara Borsa" : "Resmi"}): -${MoneyFormatter.formatTl(totalCost)}',
     );
   }
 
   void _sellAsset(AssetModel asset, int qty, bool isBlackMarket) {
-    if (asset.ownedQuantity < qty) return;
+    if (qty <= 0 || asset.ownedQuantity < qty) return;
     if (!_consumeActionPoint()) return;
     final unitPrice = isBlackMarket ? asset.blackMarketPrice : asset.currentPrice;
-    final totalGain = unitPrice * qty;
+    final perkSellMult = _perkService.marketSellMultiplier(_activePerks);
+    final cycleBlackMarketMult =
+        isBlackMarket ? _currentCycle.blackMarketSellMultiplier : 1.0;
+    final totalGain = unitPrice * qty * perkSellMult * cycleBlackMarketMult;
+    final hasBonus = (perkSellMult * cycleBlackMarketMult) > 1.0;
     setState(() {
       _balance += totalGain;
-      asset.ownedQuantity -= qty;
+      asset.recordSale(qty);
     });
     _persistState();
     _soundService.playPurchaseOrCash();
     FloatingFeedbackOverlay.show(
       context,
-      text: '+${MoneyFormatter.format(totalGain)}',
+      text: hasBonus
+          ? '+${MoneyFormatter.formatTl(totalGain)} (+%5)'
+          : '+${MoneyFormatter.formatTl(totalGain)}',
       color: const Color(0xFF4ADE80),
       icon: Icons.monetization_on_outlined,
     );
-    _showToast('$qty ${asset.unit} ${asset.name} satıldı: +${MoneyFormatter.format(totalGain)}');
+    _showToast(
+      '$qty ${asset.unit} ${asset.name} satıldı: +${MoneyFormatter.formatTl(totalGain)}${hasBonus ? " (Karanlık Tüccar +%5)" : ""}',
+    );
   }
 
-  void _handleCrisisChoice(CrisisChoice choice) {
+  void _handleCrisisChoice(
+    CrisisChoice choice, {
+    ContactModel? helperContact,
+  }) {
     final penaltyMult = _gameMode.crisisPenaltyMultiplier;
     final effectiveBalanceDelta = choice.balanceDelta < 0
         ? choice.balanceDelta * penaltyMult
@@ -1175,23 +1573,60 @@ class _MainGameShellState extends State<MainGameShell> {
         : choice.loyaltyDelta;
 
     final activeCard = initialCrisisDeck[_crisisIndex];
+    final isCleanClosure = helperContact != null ||
+        (effectiveRadarDelta <= 0 && effectiveLoyaltyDelta >= 0);
+    final outcomeLabel = helperContact != null
+        ? 'BAĞLANTI ÇÖZDÜ'
+        : (isCleanClosure ? 'DOSYA KAPATILDI' : 'HASAR ALINDI');
+
     setState(() {
       _balance += effectiveBalanceDelta;
       _radar = (_radar + effectiveRadarDelta).clamp(0.0, 1.0);
       _inflation = (_inflation + choice.inflationDelta).clamp(0.0, 1.0);
       _shadowNetwork = (_shadowNetwork + choice.networkDelta).clamp(0.0, 1.0);
       _loyalty = (_loyalty + effectiveLoyaltyDelta).clamp(0.0, 1.0);
+      if (helperContact != null) {
+        helperContact.loyalty = (helperContact.loyalty - 10.0).clamp(0.0, 100.0);
+      }
       _resolvedCrisesCount++;
+      _resolvedCrises = [
+        ResolvedCrisisRecord(
+          week: _week,
+          title: activeCard.title,
+          source: activeCard.source,
+          stampText: choice.stampText,
+          outcomeLabel: outcomeLabel,
+          resultMessage: choice.resultMessage,
+          isCleanClosure: isCleanClosure,
+        ),
+        ..._resolvedCrises,
+      ].take(5).toList();
       _crisisIndex = (_crisisIndex + 1) % initialCrisisDeck.length;
       _recordEvent(
         category: EventLogCategory.crisis,
         title: '[${choice.stampText}] ${activeCard.title}',
-        detail: choice.resultMessage,
+        detail: '$outcomeLabel • ${choice.resultMessage}',
       );
       _syncRankAndRegions();
       _checkEndConditions();
     });
-    _soundService.playAlert();
+    if (isCleanClosure) {
+      _soundService.playReward();
+    } else {
+      _soundService.playAlert();
+    }
+    FloatingFeedbackOverlay.show(
+      context,
+      text: outcomeLabel,
+      color: helperContact != null
+          ? const Color(0xFF38BDF8)
+          : (isCleanClosure
+              ? const Color(0xFF4ADE80)
+              : const Color(0xFFFF4D4F)),
+      icon: isCleanClosure
+          ? Icons.verified_rounded
+          : Icons.warning_amber_rounded,
+    );
     if (effectiveBalanceDelta != 0) {
       final isGain = effectiveBalanceDelta > 0;
       FloatingFeedbackOverlay.show(
@@ -1277,6 +1712,75 @@ class _MainGameShellState extends State<MainGameShell> {
     );
   }
 
+  void _useContactSpecialAction(ContactModel contact) {
+    if (!contact.isRecruited) return;
+    if (!contact.canUseWeeklyAction(_week)) {
+      _showToast('${contact.name} bu hafta özel eylemini zaten kullandı.');
+      return;
+    }
+    if (!_consumeActionPoint()) return;
+
+    final action = _contactActionService.actionForContact(contact);
+    String floatingText = '';
+    String toastMessage = '';
+
+    setState(() {
+      contact.lastActionWeek = _week;
+
+      switch (action.type) {
+        case ContactSpecialActionType.reduceRadar:
+          _radar = (_radar - action.radarReduction).clamp(0.0, 1.0);
+          final pct = (action.radarReduction * 100).round();
+          floatingText = '${contact.name}: Radar -%$pct';
+          toastMessage =
+              '${contact.name} dosyaları temizledi: Devlet Radarı -%$pct.';
+          break;
+
+        case ContactSpecialActionType.marketTip:
+          final targetAsset = _assets[(_week + contact.id.length) % _assets.length];
+          final discountPct = (action.marketDiscountRate * 100).round();
+          targetAsset.currentPrice = (targetAsset.currentPrice *
+                  (1.0 - action.marketDiscountRate))
+              .clamp(targetAsset.basePrice * 0.4, targetAsset.basePrice * 2.5);
+          targetAsset.syncLatestPricePoint(targetAsset.currentPrice);
+          floatingText = 'TÜYO: ${targetAsset.name} -%$discountPct';
+          toastMessage =
+              '${contact.name} tüyosu: ${targetAsset.name} fiyatı %$discountPct düştü (${MoneyFormatter.formatTl(targetAsset.currentPrice)}).';
+          break;
+
+        case ContactSpecialActionType.intelGain:
+          _shadowNetwork =
+              (_shadowNetwork + action.networkBonus).clamp(0.0, 1.0);
+          if (action.radarReduction > 0) {
+            _radar = (_radar - action.radarReduction).clamp(0.0, 1.0);
+          }
+          final netPct = (action.networkBonus * 100).round();
+          final radPct = (action.radarReduction * 100).round();
+          floatingText = radPct > 0
+              ? '+Ağ %$netPct • Radar -%$radPct'
+              : 'İSTİHBARAT: +Ağ %$netPct';
+          toastMessage = radPct > 0
+              ? '${contact.name} brifingi: Gölge Ağı +%$netPct, Radar -%$radPct.'
+              : '${contact.name} sokak istihbaratı getirdi: Gölge Ağı +%$netPct.';
+          break;
+      }
+
+      _refreshAchievements();
+      _syncRankAndRegions();
+      _checkEndConditions();
+    });
+
+    _persistState();
+    _soundService.playReward();
+    FloatingFeedbackOverlay.show(
+      context,
+      text: floatingText,
+      color: action.accentColor,
+      icon: action.icon,
+    );
+    _showToast(toastMessage);
+  }
+
   void _showToast(String msg) {
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1324,6 +1828,10 @@ class _MainGameShellState extends State<MainGameShell> {
       );
     }
 
+    final counterOpReady = _lastCounterOpWeek < _week;
+    final upgradeCostMult =
+        _perkService.propertyUpgradeCostMultiplier(_activePerks);
+
     final screens = [
       MapScreen(
         regions: _regions,
@@ -1331,27 +1839,42 @@ class _MainGameShellState extends State<MainGameShell> {
         radar: _radar,
         inflation: _inflation,
         currentNetwork: _shadowNetwork,
+        upgradeCostMultiplier: upgradeCostMult,
+        counterOpReady: counterOpReady,
         latestRivalMove: _latestRivalMove,
+        economicCycle: _currentCycle,
         onBuyProperty: _buyProperty,
         onUpgradeProperty: _upgradeProperty,
         onTogglePropertySilent: _togglePropertySilent,
+        onOpenRivalOps: _openRivalCounterOps,
       ),
       MarketScreen(
         assets: _assets,
+        economicCycle: _currentCycle,
+        cycleWeeksRemaining: _economyCycleService.weeksRemainingInCycle(_week),
+        hasActiveLoan: _activeLoan != null,
         onBuy: _buyAsset,
         onSell: _sellAsset,
         onNextTurn: _requestNextTurnWithReport,
+        onOpenBank: _openShadowBank,
       ),
       NetworkScreen(
         contacts: _contacts,
         currentNetwork: _shadowNetwork,
+        currentWeek: _week,
+        counterOpReady: counterOpReady,
         onRecruit: _recruitContact,
         onPayHushMoney: _payContactHushMoney,
+        onUseSpecialAction: _useContactSpecialAction,
+        onOpenRivalOps: _openRivalCounterOps,
       ),
       CrisisScreen(
         currentCard: initialCrisisDeck[_crisisIndex],
         cardNumber: _crisisIndex + 1,
         totalCards: initialCrisisDeck.length,
+        gameMode: _gameMode,
+        contacts: _contacts,
+        resolvedCrises: _resolvedCrises,
         onChoose: _handleCrisisChoice,
       ),
       ProfileScreen(
@@ -1360,6 +1883,7 @@ class _MainGameShellState extends State<MainGameShell> {
         achievements: _achievements,
         currentRank: _currentRank,
         rankProgress: _rankProgress,
+        activePerks: _activePerks,
         eventLogs: _eventLogs,
         showEventLog: true,
         selectedGameMode: _gameMode,
@@ -1577,28 +2101,125 @@ class _MainGameShellState extends State<MainGameShell> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: AnimatedBalanceText(
-                  balance: _balance,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 25,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF4ADE80),
-                    letterSpacing: 0.8,
+                child: InkWell(
+                  onTap: _openShadowBank,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: AnimatedBalanceText(
+                          balance: _balance,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF4ADE80),
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (_activeLoan != null
+                                  ? const Color(0xFFFF4D4F)
+                                  : const Color(0xFFD4AF37))
+                              .withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: (_activeLoan != null
+                                    ? const Color(0xFFFF4D4F)
+                                    : const Color(0xFFD4AF37))
+                                .withValues(alpha: 0.65),
+                            width: 0.9,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.account_balance_rounded,
+                              size: 10,
+                              color: _activeLoan != null
+                                  ? const Color(0xFFFF6B6B)
+                                  : const Color(0xFFD4AF37),
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              _activeLoan != null ? 'BORÇ' : 'BANKA',
+                              style: TextStyle(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w900,
+                                color: _activeLoan != null
+                                    ? const Color(0xFFFF6B6B)
+                                    : const Color(0xFFD4AF37),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              if (income > 0 || upkeep > 0) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '${net >= 0 ? '+' : ''}${MoneyFormatter.format(net)}/hf',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: net >= 0 ? const Color(0xFF4ADE80) : const Color(0xFFE74C3C),
-                    fontWeight: FontWeight.w600,
+              const SizedBox(width: 6),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _currentCycle.color.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: _currentCycle.color.withValues(alpha: 0.55),
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _currentCycle.icon,
+                          size: 10,
+                          color: _currentCycle.color,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          _currentCycle.shortTag,
+                          style: TextStyle(
+                            fontSize: 8,
+                            fontWeight: FontWeight.w900,
+                            color: _currentCycle.color,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  if (income > 0 || upkeep > 0 || _activeLoan != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '${(net - (_activeLoan?.nextPayment ?? 0.0)) >= 0 ? '+' : ''}${MoneyFormatter.formatTl(net - (_activeLoan?.nextPayment ?? 0.0))}/hf',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: (net - (_activeLoan?.nextPayment ?? 0.0)) >= 0
+                            ? const Color(0xFF4ADE80)
+                            : const Color(0xFFE74C3C),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 12),

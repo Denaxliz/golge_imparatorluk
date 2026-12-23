@@ -8,6 +8,7 @@ import '../../data/services/save_service.dart';
 import '../../models/achievement_model.dart';
 import '../../models/event_log_model.dart';
 import '../../models/game_mode_model.dart';
+import '../../services/perk_service.dart';
 import '../../services/photo_moderation_service.dart';
 import '../../services/rank_service.dart';
 import '../../widgets/achievements_section.dart';
@@ -22,6 +23,7 @@ class ProfileScreen extends StatefulWidget {
   final List<AchievementModel> achievements;
   final RankInfo? currentRank;
   final double rankProgress;
+  final Set<PlayerPerk> activePerks;
   final List<EventLogModel> eventLogs;
   final bool showEventLog;
   final GameMode selectedGameMode;
@@ -44,6 +46,7 @@ class ProfileScreen extends StatefulWidget {
     this.achievements = const [],
     this.currentRank,
     this.rankProgress = 0.0,
+    this.activePerks = const {},
     this.eventLogs = const [],
     this.showEventLog = false,
     this.selectedGameMode = GameMode.standard,
@@ -700,6 +703,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
             rank.nextRequirementHint,
             style: const TextStyle(fontSize: 10.5, color: Colors.white60),
           ),
+          if (widget.activePerks.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            const Divider(color: Color(0xFF252D3D), height: 1),
+            const SizedBox(height: 8),
+            const Text(
+              'AKTİF RÜTBE YETENEKLERİ',
+              style: TextStyle(
+                fontSize: 9,
+                letterSpacing: 1.0,
+                fontWeight: FontWeight.bold,
+                color: Colors.white54,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: widget.activePerks.map((perk) {
+                final info = PerkService.infoFor(perk);
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: info.color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: info.color.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(info.icon, size: 12, color: info.color),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${info.title} (${info.shortEffect})',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: info.color,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
         ],
       ),
     );

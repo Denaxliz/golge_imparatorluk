@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/asset_model.dart';
 import '../models/contact_model.dart';
+import '../models/crisis_card_model.dart';
 import '../models/player_profile_model.dart';
 import '../models/profile_photo_slot_model.dart';
 import '../models/region_model.dart';
 import '../../models/game_mode_model.dart';
+import '../../models/loan_model.dart';
 
 class SaveService {
   static const String _saveKey = 'golge_imparatorluk_save_v1';
@@ -25,6 +27,10 @@ class SaveService {
     required int highestRankTier,
     required double peakWeeklyIncome,
     required int rivalHostileMovesCount,
+    required int lastCounterOpWeek,
+    required int rivalSuppressedUntilWeek,
+    required ActiveLoanModel? activeLoan,
+    required List<ResolvedCrisisRecord> resolvedCrises,
     required List<AssetModel> assets,
     required List<ContactModel> contacts,
     required List<RegionModel> regions,
@@ -59,6 +65,11 @@ class SaveService {
       'highestRankTier': highestRankTier,
       'peakWeeklyIncome': peakWeeklyIncome,
       'rivalHostileMovesCount': rivalHostileMovesCount,
+      'lastCounterOpWeek': lastCounterOpWeek,
+      'rivalSuppressedUntilWeek': rivalSuppressedUntilWeek,
+      'activeLoan': activeLoan?.toJson(),
+      'resolvedCrises':
+          resolvedCrises.take(5).map((r) => r.toJson()).toList(),
       'ownedProperties': ownedProperties,
       'propertyLevels': propertyLevels,
       'silentProperties': silentProperties,
@@ -70,6 +81,10 @@ class SaveService {
         for (final c in contacts)
           if (c.isRecruited) c.id: c.loyalty.clamp(0.0, 100.0),
       },
+      'contactActionWeeks': {
+        for (final c in contacts)
+          if (c.isRecruited && c.lastActionWeek > 0) c.id: c.lastActionWeek,
+      },
       'assets': {
         for (final a in assets)
           a.id: {
@@ -77,6 +92,8 @@ class SaveService {
             'price': a.currentPrice,
             'prevPrice': a.previousPrice,
             'pressure': a.playerDemandPressure,
+            'avgCost': a.averageCost,
+            'history': a.priceHistory,
           },
       },
     };

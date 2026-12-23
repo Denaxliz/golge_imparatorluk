@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../models/rival_move_model.dart';
+import '../services/economy_cycle_service.dart';
 import '../services/synergy_service.dart';
 
 /// Haftalık İstihbarat Raporu penceresine aktarılan özet veriler.
@@ -11,6 +12,9 @@ class WeeklyReportSummary {
   final double synergyBonusIncome;
   final List<ActiveSynergyResult> activeSynergies;
   final double expectedUpkeep;
+  final double expectedLoanInstallment;
+  final String? activeLoanTitle;
+  final EconomicCycleInfo? economicCycle;
   final int silentPropertiesCount;
   final double silentRadarReduction;
   final double currentBalance;
@@ -37,6 +41,9 @@ class WeeklyReportSummary {
     this.synergyBonusIncome = 0.0,
     this.activeSynergies = const [],
     required this.expectedUpkeep,
+    this.expectedLoanInstallment = 0.0,
+    this.activeLoanTitle,
+    this.economicCycle,
     this.silentPropertiesCount = 0,
     this.silentRadarReduction = 0.0,
     required this.currentBalance,
@@ -61,6 +68,7 @@ class WeeklyReportSummary {
       expectedIncome +
       synergyBonusIncome -
       expectedUpkeep -
+      expectedLoanInstallment -
       rivalMove.incomePenalty;
 }
 
@@ -185,6 +193,16 @@ class WeeklyReportDialog extends StatelessWidget {
                     value: '-${MoneyFormatter.format(summary.expectedUpkeep)}',
                     valueColor: const Color(0xFFE74C3C),
                   ),
+                  if (summary.expectedLoanInstallment > 0) ...[
+                    const SizedBox(height: 6),
+                    _buildMetricRow(
+                      label:
+                          'Kredi Taksiti (${summary.activeLoanTitle ?? "Gölge Banka"})',
+                      value:
+                          '-${MoneyFormatter.formatTl(summary.expectedLoanInstallment)}',
+                      valueColor: const Color(0xFFFF6B6B),
+                    ),
+                  ],
                   if (summary.rivalMove.incomePenalty > 0) ...[
                     const SizedBox(height: 6),
                     _buildMetricRow(
@@ -209,9 +227,11 @@ class WeeklyReportDialog extends StatelessWidget {
                   ),
                   if (willFailUpkeep) ...[
                     const SizedBox(height: 6),
-                    const Text(
-                      'UYARI: Bakiye payları karşılamıyor! Sadakat -%12 düşecek.',
-                      style: TextStyle(
+                    Text(
+                      summary.expectedLoanInstallment > 0
+                          ? 'UYARI: Bakiye taksit/payları karşılamıyor! Radar +%8 ve Sadakat -%12 cezası uygulanacak.'
+                          : 'UYARI: Bakiye payları karşılamıyor! Sadakat -%12 düşecek.',
+                      style: const TextStyle(
                         fontSize: 11,
                         color: Color(0xFFFF4D4F),
                         fontWeight: FontWeight.bold,

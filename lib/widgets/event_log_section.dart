@@ -202,6 +202,8 @@ class EventLogSection extends StatelessWidget {
         return const Color(0xFFC084FC);
       case EventLogCategory.rankUp:
         return const Color(0xFFD4AF37);
+      case EventLogCategory.economy:
+        return const Color(0xFF60A5FA);
     }
   }
 
@@ -221,6 +223,8 @@ class EventLogSection extends StatelessWidget {
         return Icons.visibility_rounded;
       case EventLogCategory.rankUp:
         return Icons.workspace_premium_rounded;
+      case EventLogCategory.economy:
+        return Icons.account_balance_rounded;
     }
   }
 }
