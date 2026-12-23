@@ -1,5 +1,6 @@
 class PropertyModel {
   static const int maxLevel = 3;
+  static const double silentModeRadarReduction = 0.03; // Haftalık -%3 Radar
 
   final String id;
   final String title;
@@ -12,6 +13,7 @@ class PropertyModel {
   final double inflationImpact;
   bool isOwned;
   int level;
+  bool isSilent;
 
   PropertyModel({
     required this.id,
@@ -25,6 +27,7 @@ class PropertyModel {
     this.inflationImpact = 0.01,
     this.isOwned = false,
     int level = 1,
+    this.isSilent = false,
   }) : level = level.clamp(1, maxLevel);
 
   /// Mülk satın alınmışsa ve maksimum seviyede değilse yükseltilebilir.
@@ -45,8 +48,15 @@ class PropertyModel {
     }
   }
 
-  /// Mevcut seviyedeki haftalık pasif gelir.
+  /// Mevcut seviyedeki haftalık pasif gelir (aktifken).
   double get weeklyIncome => price * 0.045 * incomeMultiplierForLevel(level);
+
+  /// Paravan (sessiz) modda gelir %0 olur; aktifken tam haftalık gelir döner.
+  double get effectiveWeeklyIncome => (isOwned && !isSilent) ? weeklyIncome : 0.0;
+
+  /// Paravan modundaki mülkün her hafta Devlet Radarını düşürme miktarı.
+  double get weeklySilentRadarReduction =>
+      (isOwned && isSilent) ? silentModeRadarReduction : 0.0;
 
   /// Bir sonraki seviyedeki haftalık pasif gelir.
   double get nextLevelWeeklyIncome =>

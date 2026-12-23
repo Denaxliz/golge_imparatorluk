@@ -1,13 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../models/rival_move_model.dart';
+import '../services/synergy_service.dart';
 
 /// Haftalık İstihbarat Raporu penceresine aktarılan özet veriler.
 class WeeklyReportSummary {
   final int currentWeek;
   final int nextWeek;
   final double expectedIncome;
+  final double synergyBonusIncome;
+  final List<ActiveSynergyResult> activeSynergies;
   final double expectedUpkeep;
+  final int silentPropertiesCount;
+  final double silentRadarReduction;
   final double currentBalance;
   final double currentRadar;
   final double currentShadowNetwork;
@@ -29,7 +34,11 @@ class WeeklyReportSummary {
     required this.currentWeek,
     required this.nextWeek,
     required this.expectedIncome,
+    this.synergyBonusIncome = 0.0,
+    this.activeSynergies = const [],
     required this.expectedUpkeep,
+    this.silentPropertiesCount = 0,
+    this.silentRadarReduction = 0.0,
     required this.currentBalance,
     required this.currentRadar,
     required this.currentShadowNetwork,
@@ -49,7 +58,10 @@ class WeeklyReportSummary {
   });
 
   double get netCashFlow =>
-      expectedIncome - expectedUpkeep - rivalMove.incomePenalty;
+      expectedIncome +
+      synergyBonusIncome -
+      expectedUpkeep -
+      rivalMove.incomePenalty;
 }
 
 /// "HAFTA ATLA >>" tıklandığında o haftanın gelir, gider, kriz/denetim
@@ -157,6 +169,16 @@ class WeeklyReportDialog extends StatelessWidget {
                     value: '+${MoneyFormatter.format(summary.expectedIncome)}',
                     valueColor: const Color(0xFF4ADE80),
                   ),
+                  if (summary.activeSynergies.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    _buildMetricRow(
+                      label:
+                          'Sinerji Bonusu (${summary.activeSynergies.map((s) => '${s.synergy.title} +%${s.synergy.bonusPercent}').join(', ')})',
+                      value:
+                          '+${MoneyFormatter.format(summary.synergyBonusIncome)}',
+                      valueColor: const Color(0xFFD4AF37),
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   _buildMetricRow(
                     label: 'Bakım & Sessizlik Payları',
@@ -220,6 +242,16 @@ class WeeklyReportDialog extends StatelessWidget {
                         ? const Color(0xFF4ADE80)
                         : const Color(0xFFFF4D4F),
                   ),
+                  if (summary.silentPropertiesCount > 0) ...[
+                    const SizedBox(height: 6),
+                    _buildMetricRow(
+                      label:
+                          'Paravan Modu (${summary.silentPropertiesCount} sessiz mülk)',
+                      value:
+                          '-%${(summary.silentRadarReduction * 100).round()} Radar',
+                      valueColor: const Color(0xFF7DD3FC),
+                    ),
+                  ],
                   if (summary.isAuditNextWeek) ...[
                     const SizedBox(height: 8),
                     Container(

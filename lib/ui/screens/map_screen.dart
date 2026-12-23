@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
 import '../../data/models/region_model.dart';
 import '../../models/rival_move_model.dart';
+import '../../services/synergy_service.dart';
 import '../../widgets/floating_feedback_overlay.dart';
 import '../../widgets/news_ticker.dart';
 
@@ -15,6 +16,8 @@ class MapScreen extends StatefulWidget {
   final void Function(RegionModel region, PropertyModel property) onBuyProperty;
   final void Function(RegionModel region, PropertyModel property)
       onUpgradeProperty;
+  final void Function(RegionModel region, PropertyModel property)
+      onTogglePropertySilent;
 
   const MapScreen({
     super.key,
@@ -26,6 +29,7 @@ class MapScreen extends StatefulWidget {
     this.latestRivalMove,
     required this.onBuyProperty,
     required this.onUpgradeProperty,
+    required this.onTogglePropertySilent,
   });
 
   @override
@@ -33,6 +37,7 @@ class MapScreen extends StatefulWidget {
 }
 
 class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
+  final SynergyService _synergyService = const SynergyService();
   int _selectedRegionIndex = 0;
   late AnimationController _pulseController;
   late AnimationController _unlockBurstController;
@@ -206,7 +211,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     final isMarmara = selectedRegion.id == 'marmara';
 
     return Container(
-      height: 205,
+      height: 195,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFF2B3242)),
@@ -420,6 +425,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   Widget _buildSelectedRegionHeader(RegionModel region, bool isLocked) {
     final pct = (region.controlProgress * 100).round();
     final isFlashingUnlock = _flashingRegionIds.contains(region.id);
+    final activeSynergy = _synergyService.activeSynergyForRegion(region);
 
     return AnimatedBuilder(
       animation: _unlockBurstController,
@@ -437,11 +443,14 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               border: Border.all(
                 color: burst > 0.05
                     ? const Color(0xFF4ADE80)
-                    : (region.isConquered
-                        ? const Color(0xFF4ADE80).withValues(alpha: 0.5)
-                        : (isLocked
-                            ? const Color(0xFF262C3A)
-                            : const Color(0xFFD4AF37).withValues(alpha: 0.5))),
+                    : (activeSynergy != null
+                        ? const Color(0xFFD4AF37).withValues(alpha: 0.8)
+                        : (region.isConquered
+                            ? const Color(0xFF4ADE80).withValues(alpha: 0.5)
+                            : (isLocked
+                                ? const Color(0xFF262C3A)
+                                : const Color(0xFFD4AF37)
+                                    .withValues(alpha: 0.5)))),
                 width: burst > 0.05 ? 1.8 : 1.0,
               ),
               boxShadow: burst > 0.05
@@ -453,64 +462,122 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         spreadRadius: 1.0 * burst,
                       ),
                     ]
-                  : null,
+                  : (activeSynergy != null
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFFD4AF37)
+                                .withValues(alpha: 0.16),
+                            blurRadius: 10,
+                          ),
+                        ]
+                      : null),
             ),
             child: child,
           ),
         );
       },
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                region.stageLabel,
-                style: TextStyle(
-                  fontSize: 9,
-                  letterSpacing: 1.0,
-                  fontWeight: FontWeight.bold,
-                  color: isLocked ? Colors.white38 : const Color(0xFFD4AF37),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      region.stageLabel,
+                      style: TextStyle(
+                        fontSize: 9,
+                        letterSpacing: 1.0,
+                        fontWeight: FontWeight.bold,
+                        color:
+                            isLocked ? Colors.white38 : const Color(0xFFD4AF37),
+                      ),
+                    ),
+                    Text(
+                      region.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                region.name,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+              const SizedBox(width: 8),
+              if (region.isConquered)
+                const Chip(
+                  label: Text(
+                    'KONTROL ALTINDA',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                  ),
+                  backgroundColor: Color(0xFF4ADE80),
+                  visualDensity: VisualDensity.compact,
+                )
+              else if (isLocked)
+                Text(
+                  'AĞ %${(region.requiredNetwork * 100).round()} GEREKLİ',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFE74C3C),
+                  ),
+                )
+              else
+                Text(
+                  'KONTROL: %$pct',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFD4AF37),
+                  ),
                 ),
-              ),
             ],
           ),
-          if (region.isConquered)
-            const Chip(
-              label: Text(
-                'KONTROL ALTINDA',
-                style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.black),
+          if (activeSynergy != null) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFD4AF37).withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(
+                  color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
+                ),
               ),
-              backgroundColor: Color(0xFF4ADE80),
-              visualDensity: VisualDensity.compact,
-            )
-          else if (isLocked)
-            Text(
-              'AĞ %${(region.requiredNetwork * 100).round()} GEREKLİ',
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFFE74C3C),
-              ),
-            )
-          else
-            Text(
-              'KONTROL: %$pct',
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFFD4AF37),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 13,
+                    color: Color(0xFFD4AF37),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      'SİNERJİ: ${activeSynergy.synergy.title} (+%${activeSynergy.synergy.bonusPercent} Gelir)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFF3E5AB),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
+          ],
         ],
       ),
     );
@@ -523,6 +590,8 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   ) {
     final weeklyIncome = prop.weeklyIncome;
     final accent = _accentForIcon(prop.iconKey);
+    final isSilentMode = prop.isOwned && prop.isSilent;
+    final silentBorderColor = const Color(0xFF64748B);
     final levelBadgeColor = prop.level >= 3
         ? const Color(0xFF4ADE80)
         : (prop.level == 2
@@ -539,20 +608,24 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
         return Transform.scale(
           scale: 1.0 + (glow * 0.04),
           child: Container(
-            width: 224,
+            width: 228,
             margin: const EdgeInsets.only(right: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFF161B25),
+              color: isSilentMode
+                  ? const Color(0xFF131822)
+                  : const Color(0xFF161B25),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: glow > 0.05
                     ? levelBadgeColor
-                    : (prop.isOwned
-                        ? levelBadgeColor.withValues(alpha: 0.75)
-                        : (isLocked
-                            ? const Color(0xFF232937)
-                            : accent.withValues(alpha: 0.45))),
-                width: glow > 0.05 ? 2.0 : 1.0,
+                    : (isSilentMode
+                        ? silentBorderColor
+                        : (prop.isOwned
+                            ? levelBadgeColor.withValues(alpha: 0.75)
+                            : (isLocked
+                                ? const Color(0xFF232937)
+                                : accent.withValues(alpha: 0.45)))),
+                width: glow > 0.05 ? 2.0 : (isSilentMode ? 1.4 : 1.0),
               ),
               boxShadow: glow > 0.05
                   ? [
@@ -593,8 +666,11 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Colors.transparent,
-                            const Color(0xFF10141D).withValues(alpha: 0.8),
+                            isSilentMode
+                                ? const Color(0xFF0F172A).withValues(alpha: 0.45)
+                                : Colors.transparent,
+                            const Color(0xFF10141D)
+                                .withValues(alpha: isSilentMode ? 0.88 : 0.8),
                           ],
                         ),
                       ),
@@ -662,29 +738,64 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                       ),
                     ),
                   if (prop.isOwned)
-                    const Positioned(
+                    Positioned(
                       top: 8,
                       right: 8,
-                      child: Chip(
-                        label: Text(
-                          'SENİN',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black,
-                          ),
-                        ),
-                        backgroundColor: Color(0xFF4ADE80),
-                        visualDensity: VisualDensity.compact,
-                      ),
+                      child: isSilentMode
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0F172A)
+                                    .withValues(alpha: 0.9),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: const Color(0xFF7DD3FC),
+                                  width: 1.1,
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.visibility_off_rounded,
+                                    size: 10,
+                                    color: Color(0xFF7DD3FC),
+                                  ),
+                                  SizedBox(width: 3),
+                                  Text(
+                                    'PARAVAN / SESSİZ',
+                                    style: TextStyle(
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFF7DD3FC),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : const Chip(
+                              label: Text(
+                                'SENİN',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black,
+                                ),
+                              ),
+                              backgroundColor: Color(0xFF4ADE80),
+                              visualDensity: VisualDensity.compact,
+                            ),
                     ),
                 ],
               ),
             ),
           ),
-          // Alt bilgi ve satın alma / yükseltme alanı
+          // Alt bilgi ve satın alma / yükseltme / paravan alanı
           Padding(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -695,13 +806,15 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
-                    color: isLocked ? Colors.white38 : Colors.white,
+                    color: isLocked
+                        ? Colors.white38
+                        : (isSilentMode ? Colors.white70 : Colors.white),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   prop.subtitle,
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 10,
@@ -714,37 +827,88 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                   children: [
                     Flexible(
                       child: Text(
-                        '+${MoneyFormatter.format(weeklyIncome)}/hf',
+                        isSilentMode
+                            ? 'Gelir %0 (Paravan)'
+                            : '+${MoneyFormatter.format(weeklyIncome)}/hf',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
-                          color: isLocked ? Colors.white24 : const Color(0xFF4ADE80),
+                          color: isLocked
+                              ? Colors.white24
+                              : (isSilentMode
+                                  ? const Color(0xFF7DD3FC)
+                                  : const Color(0xFF4ADE80)),
                         ),
                       ),
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      prop.canUpgrade
-                          ? 'Sv.${prop.level + 1}: Ağ +${(prop.upgradeNetworkGain * 100).round()}%'
-                          : 'Ağ +${(prop.totalNetworkContribution * 100).round()}%',
+                      isSilentMode
+                          ? 'Radar -%3/hf'
+                          : (prop.canUpgrade
+                              ? 'Sv.${prop.level + 1}: Ağ +${(prop.upgradeNetworkGain * 100).round()}%'
+                              : 'Ağ +${(prop.totalNetworkContribution * 100).round()}%'),
                       style: TextStyle(
                         fontSize: 10,
-                        color: isLocked ? Colors.white24 : const Color(0xFFD4AF37),
+                        color: isLocked
+                            ? Colors.white24
+                            : (isSilentMode
+                                ? const Color(0xFF7DD3FC)
+                                : const Color(0xFFD4AF37)),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 7),
                 SizedBox(
                   width: double.infinity,
+                  height: 32,
                   child: _buildPropertyActionButton(
                     region: region,
                     prop: prop,
                     isLocked: isLocked,
                   ),
                 ),
+                if (prop.isOwned) ...[
+                  const SizedBox(height: 5),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 26,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: isSilentMode
+                            ? const Color(0xFF4ADE80)
+                            : const Color(0xFF94A3B8),
+                        side: BorderSide(
+                          color: isSilentMode
+                              ? const Color(0xFF4ADE80).withValues(alpha: 0.65)
+                              : const Color(0xFF475569),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                      ),
+                      onPressed: () =>
+                          widget.onTogglePropertySilent(region, prop),
+                      icon: Icon(
+                        isSilentMode
+                            ? Icons.play_arrow_rounded
+                            : Icons.visibility_off_outlined,
+                        size: 13,
+                      ),
+                      label: Text(
+                        isSilentMode ? 'Aktif Et' : 'Sessize Al',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

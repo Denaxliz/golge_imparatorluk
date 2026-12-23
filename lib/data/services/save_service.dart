@@ -27,11 +27,15 @@ class SaveService {
 
     final ownedProperties = <String>[];
     final propertyLevels = <String, int>{};
+    final silentProperties = <String>[];
     for (final region in regions) {
       for (final prop in region.properties) {
         if (prop.isOwned) {
           ownedProperties.add(prop.id);
           propertyLevels[prop.id] = prop.level.clamp(1, PropertyModel.maxLevel);
+          if (prop.isSilent) {
+            silentProperties.add(prop.id);
+          }
         }
       }
     }
@@ -46,6 +50,7 @@ class SaveService {
       'loyalty': loyalty,
       'ownedProperties': ownedProperties,
       'propertyLevels': propertyLevels,
+      'silentProperties': silentProperties,
       'recruitedContacts': contacts
           .where((c) => c.isRecruited)
           .map((c) => c.id)

@@ -17,6 +17,7 @@ import 'models/rival_move_model.dart';
 import 'services/achievement_service.dart';
 import 'services/rival_ai_service.dart';
 import 'services/sound_service.dart';
+import 'services/synergy_service.dart';
 import 'ui/screens/crisis_screen.dart';
 import 'ui/screens/end_game_screen.dart';
 import 'ui/screens/map_screen.dart';
@@ -81,6 +82,7 @@ class _MainGameShellState extends State<MainGameShell> {
   final AchievementService _achievementService = AchievementService();
   final RivalAiService _rivalAiService = RivalAiService();
   final SoundService _soundService = SoundService();
+  final SynergyService _synergyService = const SynergyService();
   late List<AssetModel> _assets;
   late List<ContactModel> _contacts;
   late List<RegionModel> _regions;
@@ -208,15 +210,18 @@ class _MainGameShellState extends State<MainGameShell> {
 
         final ownedProps = List<String>.from(data['ownedProperties'] ?? []);
         final savedLevels = data['propertyLevels'] as Map<String, dynamic>?;
+        final silentProps = List<String>.from(data['silentProperties'] ?? []);
         for (final region in _regions) {
           for (final prop in region.properties) {
             prop.isOwned = ownedProps.contains(prop.id);
             if (prop.isOwned) {
-              // Eski kayıtlarla uyumluluk: seviye bilgisi yoksa varsayılan 1 atanır.
+              // Eski kayıtlarla uyumluluk: seviye/paravan bilgisi yoksa varsayılan değerler atanır.
               final rawLevel = (savedLevels?[prop.id] as num?)?.toInt() ?? 1;
               prop.level = rawLevel.clamp(1, PropertyModel.maxLevel);
+              prop.isSilent = silentProps.contains(prop.id);
             } else {
               prop.level = 1;
+              prop.isSilent = false;
             }
           }
         }
@@ -380,17 +385,46 @@ class _MainGameShellState extends State<MainGameShell> {
     );
   }
 
-  /// Sahip olunan mülklerden gelen haftalık pasif kârı seviyeye göre hesaplar
-  double _calculateWeeklyIncome() {
+  /// Aktif (paravan olmayan) mülklerin temel haftalık pasif kârını hesaplar
+  double _calculateBasePropertyIncome() {
     double income = 0.0;
     for (final r in _regions) {
       for (final p in r.properties) {
-        if (p.isOwned) {
-          income += p.weeklyIncome;
-        }
+        income += p.effectiveWeeklyIncome;
       }
     }
     return income;
+  }
+
+  /// Aktif bölgesel sinerjilerden gelen toplam ek haftalık geliri hesaplar
+  double _calculateSynergyBonusIncome() {
+    return _synergyService.totalSynergyBonusIncome(_regions);
+  }
+
+  /// Sinerji bonusu dahil toplam haftalık pasif geliri hesaplar
+  double _calculateWeeklyIncome() {
+    return _calculateBasePropertyIncome() + _calculateSynergyBonusIncome();
+  }
+
+  /// Paravan (sessiz) moddaki mülklerin haftalık toplam radar düşüşünü hesaplar
+  double _calculateSilentRadarReduction() {
+    double reduction = 0.0;
+    for (final r in _regions) {
+      for (final p in r.properties) {
+        reduction += p.weeklySilentRadarReduction;
+      }
+    }
+    return reduction;
+  }
+
+  int _countSilentProperties() {
+    int count = 0;
+    for (final r in _regions) {
+      for (final p in r.properties) {
+        if (p.isOwned && p.isSilent) count++;
+      }
+    }
+    return count;
   }
 
   /// Haftalık bakım ve sessizlik giderini seviyeye göre hesaplar
@@ -452,6 +486,7 @@ class _MainGameShellState extends State<MainGameShell> {
     final nextWeek = _week + 1;
     final income = _calculateWeeklyIncome();
     final upkeep = _calculateWeeklyUpkeep();
+    final silentRadarDrop = _calculateSilentRadarReduction();
     final rivalMove = preRolledRivalMove ??
         _rivalAiService.generateWeeklyMove(
           targetWeek: nextWeek,
@@ -468,6 +503,13 @@ class _MainGameShellState extends State<MainGameShell> {
       _pendingRivalMove = null;
       _latestRivalMove = rivalMove;
       _economyEngine.tickPrices(_assets);
+
+      // Paravan modundaki mülkler haftalık ek radar düşüşü sağlar
+      if (silentRadarDrop > 0) {
+        _radar = (_radar - silentRadarDrop).clamp(0.0, 1.0);
+        extraMessage +=
+            ' Paravan (-%${(silentRadarDrop * 100).round()} Radar).';
+      }
 
       // Rakip Gölge Aile (Kuzgun Ailesi) hamlesini uygula
       if (rivalMove.type == RivalMoveType.marketManipulation &&
@@ -569,8 +611,16 @@ class _MainGameShellState extends State<MainGameShell> {
 
   Future<void> _requestNextTurnWithReport() async {
     final nextWeek = _week + 1;
-    final income = _calculateWeeklyIncome();
+    final baseIncome = _calculateBasePropertyIncome();
+    final activeSynergies = _synergyService.evaluateActiveSynergies(_regions);
+    final synergyBonus = activeSynergies.fold<double>(
+      0.0,
+      (sum, item) => sum + item.bonusIncome,
+    );
+    final totalIncome = baseIncome + synergyBonus;
     final upkeep = _calculateWeeklyUpkeep();
+    final silentCount = _countSilentProperties();
+    final silentRadarDrop = _calculateSilentRadarReduction();
     final activeCrisis = initialCrisisDeck[_crisisIndex];
 
     // Aynı hafta için pencere kapatılıp tekrar açılsa da rakip hamlesi sabit kalır.
@@ -578,7 +628,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _pendingRivalMove = _rivalAiService.generateWeeklyMove(
         targetWeek: nextWeek,
         playerShadowNetwork: _shadowNetwork,
-        expectedWeeklyIncome: income,
+        expectedWeeklyIncome: totalIncome,
         assets: _assets,
       );
     }
@@ -606,8 +656,12 @@ class _MainGameShellState extends State<MainGameShell> {
     final summary = WeeklyReportSummary(
       currentWeek: _week,
       nextWeek: nextWeek,
-      expectedIncome: income,
+      expectedIncome: baseIncome,
+      synergyBonusIncome: synergyBonus,
+      activeSynergies: activeSynergies,
       expectedUpkeep: upkeep,
+      silentPropertiesCount: silentCount,
+      silentRadarReduction: silentRadarDrop,
       currentBalance: _balance,
       currentRadar: _radar,
       currentShadowNetwork: _shadowNetwork,
@@ -639,10 +693,13 @@ class _MainGameShellState extends State<MainGameShell> {
       return;
     }
     if (!_consumeActionPoint()) return;
+    final hadSynergyBefore =
+        _synergyService.activeSynergyForRegion(region) != null;
     setState(() {
       _balance -= prop.price;
       prop.isOwned = true;
       prop.level = 1;
+      prop.isSilent = false;
       _radar = (_radar + prop.radarImpact).clamp(0.0, 1.0);
       _shadowNetwork = (_shadowNetwork + prop.networkGain).clamp(0.0, 1.0);
       _inflation = (_inflation + prop.inflationImpact).clamp(0.0, 1.0);
@@ -650,7 +707,19 @@ class _MainGameShellState extends State<MainGameShell> {
       _checkEndConditions();
     });
     _persistState();
-    _soundService.playPurchaseOrCash();
+    final activatedSynergy = _synergyService.activeSynergyForRegion(region);
+    if (!hadSynergyBefore && activatedSynergy != null) {
+      _soundService.playReward();
+      FloatingFeedbackOverlay.show(
+        context,
+        text:
+            'SİNERJİ: ${activatedSynergy.synergy.title} (+%${activatedSynergy.synergy.bonusPercent})',
+        color: const Color(0xFFD4AF37),
+        icon: Icons.auto_awesome_rounded,
+      );
+    } else {
+      _soundService.playPurchaseOrCash();
+    }
     FloatingFeedbackOverlay.show(
       context,
       text: '-${MoneyFormatter.format(prop.price)}',
@@ -664,6 +733,51 @@ class _MainGameShellState extends State<MainGameShell> {
       icon: Icons.hub_rounded,
     );
     _showToast('${prop.title} satın alındı: -${MoneyFormatter.format(prop.price)}');
+  }
+
+  void _togglePropertySilent(RegionModel region, PropertyModel prop) {
+    if (!prop.isOwned) return;
+    final hadSynergyBefore =
+        _synergyService.activeSynergyForRegion(region) != null;
+
+    setState(() {
+      prop.isSilent = !prop.isSilent;
+    });
+    _persistState();
+
+    if (prop.isSilent) {
+      _soundService.playClick();
+      FloatingFeedbackOverlay.show(
+        context,
+        text: 'PARAVAN MODU: Radar -%3/hf',
+        color: const Color(0xFF7DD3FC),
+        icon: Icons.visibility_off_rounded,
+      );
+      _showToast(
+        '${prop.title} paravan moduna alındı (Gelir %0, Radar -%3/hf).',
+      );
+    } else {
+      final activatedSynergy = _synergyService.activeSynergyForRegion(region);
+      if (!hadSynergyBefore && activatedSynergy != null) {
+        _soundService.playReward();
+        FloatingFeedbackOverlay.show(
+          context,
+          text:
+              'SİNERJİ AKTİF: ${activatedSynergy.synergy.title} (+%${activatedSynergy.synergy.bonusPercent})',
+          color: const Color(0xFFD4AF37),
+          icon: Icons.auto_awesome_rounded,
+        );
+      } else {
+        _soundService.playClick();
+      }
+      FloatingFeedbackOverlay.show(
+        context,
+        text: 'AKTİF: +${MoneyFormatter.format(prop.weeklyIncome)}/hf',
+        color: const Color(0xFF4ADE80),
+        icon: Icons.play_arrow_rounded,
+      );
+      _showToast('${prop.title} tekrar aktifleştirildi.');
+    }
   }
 
   void _upgradeProperty(RegionModel region, PropertyModel prop) {
@@ -890,6 +1004,7 @@ class _MainGameShellState extends State<MainGameShell> {
         latestRivalMove: _latestRivalMove,
         onBuyProperty: _buyProperty,
         onUpgradeProperty: _upgradeProperty,
+        onTogglePropertySilent: _togglePropertySilent,
       ),
       MarketScreen(
         assets: _assets,
