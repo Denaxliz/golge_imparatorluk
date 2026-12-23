@@ -67,53 +67,75 @@ class CrisisScreen extends StatelessWidget {
                 ),
               ],
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  currentCard.title,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFFF3E5AB),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              currentCard.title,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFF3E5AB),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            const Divider(color: Color(0xFF2D3340)),
+                            const SizedBox(height: 12),
+                            Text(
+                              currentCard.description,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                height: 1.5,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 20),
+                            const Text(
+                              'KARARINI DAMGALA:',
+                              style: TextStyle(
+                                fontSize: 10,
+                                letterSpacing: 1.5,
+                                color: Colors.white38,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            // Seçenek A
+                            _buildStampOption(
+                              choice: currentCard.optionA,
+                              accentColor: const Color(0xFFD4AF37),
+                              onTap: () => onChoose(currentCard.optionA),
+                            ),
+                            const SizedBox(height: 10),
+                            // Seçenek B
+                            _buildStampOption(
+                              choice: currentCard.optionB,
+                              accentColor: const Color(0xFFC0392B),
+                              onTap: () => onChoose(currentCard.optionB),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                const Divider(color: Color(0xFF2D3340)),
-                const SizedBox(height: 12),
-                Text(
-                  currentCard.description,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    height: 1.5,
-                    color: Colors.white70,
-                  ),
-                ),
-                const Spacer(),
-                const Text(
-                  'KARARINI DAMGALA:',
-                  style: TextStyle(
-                    fontSize: 10,
-                    letterSpacing: 1.5,
-                    color: Colors.white38,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                // Seçenek A
-                _buildStampOption(
-                  choice: currentCard.optionA,
-                  accentColor: const Color(0xFFD4AF37),
-                  onTap: () => onChoose(currentCard.optionA),
-                ),
-                const SizedBox(height: 10),
-                // Seçenek B
-                _buildStampOption(
-                  choice: currentCard.optionB,
-                  accentColor: const Color(0xFFC0392B),
-                  onTap: () => onChoose(currentCard.optionB),
-                ),
-              ],
+                );
+              },
             ),
           ),
         ),
