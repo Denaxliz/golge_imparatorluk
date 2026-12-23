@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/utils/money_formatter.dart';
 import '../data/models/asset_model.dart';
+import '../models/game_mode_model.dart';
 import '../models/rival_move_model.dart';
 
 /// Rakip gölge oluşum ("Kuzgun Ailesi") için haftalık basit yapay zekâ
@@ -39,9 +40,13 @@ class RivalAiService {
     required double playerShadowNetwork,
     required double expectedWeeklyIncome,
     required List<AssetModel> assets,
+    GameMode gameMode = GameMode.standard,
   }) {
-    // Oyuncu büyüdükçe Kuzgun Ailesi'nin hamle yapma olasılığı %50 -> %72 arası artar.
-    final actionChance = (0.50 + (playerShadowNetwork * 0.25)).clamp(0.50, 0.72);
+    // Oyuncu büyüdükçe ve zorluk arttıkça Kuzgun Ailesi'nin hamle olasılığı yükselir.
+    final actionChance = (0.50 +
+            (playerShadowNetwork * 0.25) +
+            gameMode.rivalActionChanceBonus)
+        .clamp(0.50, 0.88);
     if (_random.nextDouble() > actionChance) {
       return RivalMoveModel(
         week: targetWeek,
@@ -62,11 +67,13 @@ class RivalAiService {
     ];
 
     final chosen = availableTypes[_random.nextInt(availableTypes.length)];
+    final severity = gameMode.rivalSeverityMultiplier;
 
     switch (chosen) {
       case RivalMoveType.radarSabotage:
-        // Radar +%2 ile +%4 arası yükselir
-        final percent = 2 + _random.nextInt(3); // 2, 3 veya 4
+        // Standart: +%2..%4, Zor modda daha sert (+%3..%5)
+        final basePercent = 2 + _random.nextInt(3);
+        final percent = (basePercent * severity).round().clamp(2, 6);
         final delta = percent / 100.0;
         return RivalMoveModel(
           week: targetWeek,
@@ -80,9 +87,9 @@ class RivalAiService {
         );
 
       case RivalMoveType.incomeSkim:
-        // Haftalık mülk gelirinin %10-%16'sı kadar küçük bir kesinti
-        final cutRatio = 0.10 + (_random.nextDouble() * 0.06);
-        final penalty = (expectedWeeklyIncome * cutRatio).clamp(0.50, 2500.0);
+        // Standart: %10-%16, Zor modda daha sert kesinti
+        final cutRatio = (0.10 + (_random.nextDouble() * 0.06)) * severity;
+        final penalty = (expectedWeeklyIncome * cutRatio).clamp(0.50, 3500.0);
         final formatted = MoneyFormatter.format(penalty);
         return RivalMoveModel(
           week: targetWeek,

@@ -65,6 +65,22 @@ class RankService {
 
   const RankService();
 
+  /// Kademe numarasına (0..4) karşılık gelen rütbe bilgisini döner.
+  RankInfo rankByTier(int tier) {
+    switch (tier) {
+      case 1:
+        return neighborhoodBaron;
+      case 2:
+        return regionalNetwork;
+      case 3:
+        return shadowCouncil;
+      case 4:
+        return emperor;
+      default:
+        return citizen;
+    }
+  }
+
   /// Güncel haftalık gelir ve fethedilen bölge sayısına göre rütbeyi döner.
   RankInfo evaluateRank({
     required double weeklyIncome,

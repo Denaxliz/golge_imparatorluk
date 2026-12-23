@@ -7,10 +7,12 @@ import '../../data/models/profile_photo_slot_model.dart';
 import '../../data/services/save_service.dart';
 import '../../models/achievement_model.dart';
 import '../../models/event_log_model.dart';
+import '../../models/game_mode_model.dart';
 import '../../services/photo_moderation_service.dart';
 import '../../services/rank_service.dart';
 import '../../widgets/achievements_section.dart';
 import '../../widgets/event_log_section.dart';
+import '../../widgets/game_mode_selector.dart';
 import '../../widgets/profile_photo_slots_section.dart';
 import '../../widgets/settings_section.dart';
 
@@ -22,6 +24,9 @@ class ProfileScreen extends StatefulWidget {
   final double rankProgress;
   final List<EventLogModel> eventLogs;
   final bool showEventLog;
+  final GameMode selectedGameMode;
+  final ValueChanged<GameMode>? onGameModeChanged;
+  final ValueChanged<GameMode>? onStartNewGameWithMode;
   final bool sfxEnabled;
   final bool musicEnabled;
   final ValueChanged<PlayerProfileModel> onSave;
@@ -41,6 +46,9 @@ class ProfileScreen extends StatefulWidget {
     this.rankProgress = 0.0,
     this.eventLogs = const [],
     this.showEventLog = false,
+    this.selectedGameMode = GameMode.standard,
+    this.onGameModeChanged,
+    this.onStartNewGameWithMode,
     this.sfxEnabled = true,
     this.musicEnabled = true,
     required this.onSave,
@@ -85,6 +93,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       const PhotoModerationService();
 
   late List<ProfilePhotoSlotModel> _photoSlots;
+  late GameMode _selectedMode;
   bool _isPhotoBusy = false;
 
   @override
@@ -97,6 +106,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       text: widget.initialProfile?.codename ?? '',
     );
     _selectedAvatar = widget.initialProfile?.avatarIndex ?? 0;
+    _selectedMode = widget.selectedGameMode;
     _photoSlots = widget.initialPhotoSlots != null
         ? List<ProfilePhotoSlotModel>.from(widget.initialPhotoSlots!)
         : ProfilePhotoSlotModel.createEmptySlots();
@@ -112,6 +122,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (widget.initialPhotoSlots != null &&
         widget.initialPhotoSlots != oldWidget.initialPhotoSlots) {
       _photoSlots = List<ProfilePhotoSlotModel>.from(widget.initialPhotoSlots!);
+    }
+    if (widget.selectedGameMode != oldWidget.selectedGameMode) {
+      _selectedMode = widget.selectedGameMode;
     }
   }
 
@@ -454,6 +467,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
+          if (!widget.isEditing) ...[
+            const SizedBox(height: 18),
+            GameModeSelector(
+              selectedMode: _selectedMode,
+              onModeSelected: (mode) {
+                setState(() => _selectedMode = mode);
+                widget.onGameModeChanged?.call(mode);
+              },
+            ),
+          ],
           const SizedBox(height: 22),
           ElevatedButton(
             onPressed: _submit,
@@ -473,10 +496,120 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
+          if (widget.isEditing && widget.onStartNewGameWithMode != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFE74C3C),
+                side: BorderSide(
+                  color: const Color(0xFFE74C3C).withValues(alpha: 0.6),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: _showNewGameModeDialog,
+              icon: const Icon(Icons.restart_alt_rounded, size: 18),
+              label: Text(
+                'YENİ OYUN / MOD DEĞİŞTİR (${widget.selectedGameMode.shortTag})',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
         ],
       ),
     );
+  }
+
+  Future<void> _showNewGameModeDialog() async {
+    GameMode chosen = widget.selectedGameMode;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Dialog(
+          backgroundColor: const Color(0xFF121620),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: Color(0xFF2B3242)),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Yeni Oyun Başlat',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Mevcut ilerleme sıfırlanacak (profiliniz ve fotoğraflarınız korunur). Yeni oyun modunu seçin:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.white60,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  GameModeSelector(
+                    selectedMode: chosen,
+                    headerTitle: 'OYUN MODU',
+                    onModeSelected: (mode) =>
+                        setDialogState(() => chosen = mode),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white70,
+                            side: const BorderSide(color: Color(0xFF333C4F)),
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: const Text('Vazgeç'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFE74C3C),
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          child: const Text(
+                            'Sıfırla & Başla',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (confirmed == true) {
+      widget.onStartNewGameWithMode?.call(chosen);
+    }
   }
 
   Widget _buildRankBadgeCard(RankInfo rank) {

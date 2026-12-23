@@ -5,6 +5,7 @@ import '../models/contact_model.dart';
 import '../models/player_profile_model.dart';
 import '../models/profile_photo_slot_model.dart';
 import '../models/region_model.dart';
+import '../../models/game_mode_model.dart';
 
 class SaveService {
   static const String _saveKey = 'golge_imparatorluk_save_v1';
@@ -19,6 +20,11 @@ class SaveService {
     required double inflation,
     required double shadowNetwork,
     required double loyalty,
+    required GameMode gameMode,
+    required int resolvedCrisesCount,
+    required int highestRankTier,
+    required double peakWeeklyIncome,
+    required int rivalHostileMovesCount,
     required List<AssetModel> assets,
     required List<ContactModel> contacts,
     required List<RegionModel> regions,
@@ -48,6 +54,11 @@ class SaveService {
       'inflation': inflation,
       'shadowNetwork': shadowNetwork,
       'loyalty': loyalty,
+      'gameMode': gameMode.storageKey,
+      'resolvedCrisesCount': resolvedCrisesCount,
+      'highestRankTier': highestRankTier,
+      'peakWeeklyIncome': peakWeeklyIncome,
+      'rivalHostileMovesCount': rivalHostileMovesCount,
       'ownedProperties': ownedProperties,
       'propertyLevels': propertyLevels,
       'silentProperties': silentProperties,

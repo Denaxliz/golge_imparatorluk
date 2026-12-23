@@ -13,7 +13,9 @@ import 'data/seed/region_seed.dart';
 import 'data/services/save_service.dart';
 import 'logic/economy_engine.dart';
 import 'models/achievement_model.dart';
+import 'models/end_game_stats_model.dart';
 import 'models/event_log_model.dart';
+import 'models/game_mode_model.dart';
 import 'models/rival_move_model.dart';
 import 'services/achievement_service.dart';
 import 'services/event_log_service.dart';
@@ -80,6 +82,12 @@ class _MainGameShellState extends State<MainGameShell> {
   double _inflation = 0.12;
   double _shadowNetwork = 0.10;
   double _loyalty = 0.75;
+  GameMode _gameMode = GameMode.standard;
+  int _resolvedCrisesCount = 0;
+  int _highestRankTier = 0;
+  double _peakWeeklyIncome = 0.0;
+  int _rivalHostileMovesCount = 0;
+  bool _endlessConquestAnnounced = false;
 
   final EconomyEngine _economyEngine = EconomyEngine();
   final SaveService _saveService = SaveService();
@@ -161,16 +169,23 @@ class _MainGameShellState extends State<MainGameShell> {
     super.dispose();
   }
 
-  void _initGame() {
+  void _initGame({GameMode? mode}) {
+    final targetMode = mode ?? _gameMode;
+    _gameMode = targetMode;
     _selectedIndex = 0;
     _week = 1;
     _crisisIndex = 0;
     _actionPoints = _maxActionPoints;
-    _balance = 100000.00;
-    _radar = 0.08;
+    _balance = targetMode.startingBalance;
+    _radar = targetMode.startingRadar;
     _inflation = 0.12;
     _shadowNetwork = 0.10;
     _loyalty = 0.75;
+    _resolvedCrisesCount = 0;
+    _highestRankTier = 0;
+    _peakWeeklyIncome = 0.0;
+    _rivalHostileMovesCount = 0;
+    _endlessConquestAnnounced = false;
     _isGameOver = false;
     _isVictory = false;
     _assets = _economyEngine.createInitialAssets();
@@ -193,6 +208,19 @@ class _MainGameShellState extends State<MainGameShell> {
         .map((r) => r.id)
         .toSet();
     _syncRankAndRegions(notifyAndLog: false);
+  }
+
+  void _startFreshGame(GameMode mode) {
+    _saveService.clearSave();
+    _achievementService.clearState();
+    _rivalAiService.clearLastMove();
+    _eventLogService.clearLogs();
+    setState(() {
+      _initGame(mode: mode);
+    });
+    _persistState();
+    _soundService.playWeekTransition();
+    _showToast('Yeni oyun başladı: ${mode.title}');
   }
 
   Future<void> _loadInitialData() async {
@@ -224,6 +252,17 @@ class _MainGameShellState extends State<MainGameShell> {
         _inflation = (data['inflation'] as num?)?.toDouble() ?? 0.12;
         _shadowNetwork = (data['shadowNetwork'] as num?)?.toDouble() ?? 0.10;
         _loyalty = (data['loyalty'] as num?)?.toDouble() ?? 0.75;
+        // Eski kayıtlarla uyumluluk: mod/istatistik alanları yoksa varsayılan değerler yüklenir.
+        _gameMode = GameModeExtension.fromStorageKey(
+          data['gameMode'] as String?,
+        );
+        _resolvedCrisesCount =
+            (data['resolvedCrisesCount'] as num?)?.toInt() ?? 0;
+        _highestRankTier = (data['highestRankTier'] as num?)?.toInt() ?? 0;
+        _peakWeeklyIncome =
+            (data['peakWeeklyIncome'] as num?)?.toDouble() ?? 0.0;
+        _rivalHostileMovesCount =
+            (data['rivalHostileMovesCount'] as num?)?.toInt() ?? 0;
         _actionPoints = _maxActionPoints;
 
         final ownedProps = List<String>.from(data['ownedProperties'] ?? []);
@@ -321,6 +360,12 @@ class _MainGameShellState extends State<MainGameShell> {
     final didRankUp = notifyAndLog && newRank.tier > _currentRank.tier;
     _currentRank = newRank;
     _rankProgress = newProgress;
+    if (newRank.tier > _highestRankTier) {
+      _highestRankTier = newRank.tier;
+    }
+    if (weeklyIncome > _peakWeeklyIncome) {
+      _peakWeeklyIncome = weeklyIncome;
+    }
 
     if (didRankUp) {
       _recordEvent(
@@ -482,6 +527,11 @@ class _MainGameShellState extends State<MainGameShell> {
       inflation: _inflation,
       shadowNetwork: _shadowNetwork,
       loyalty: _loyalty,
+      gameMode: _gameMode,
+      resolvedCrisesCount: _resolvedCrisesCount,
+      highestRankTier: _highestRankTier,
+      peakWeeklyIncome: _peakWeeklyIncome,
+      rivalHostileMovesCount: _rivalHostileMovesCount,
       assets: _assets,
       contacts: _contacts,
       regions: _regions,
@@ -557,6 +607,55 @@ class _MainGameShellState extends State<MainGameShell> {
     return true;
   }
 
+  /// Pozitif radar artışlarını seçili zorluk moduna göre ölçekler.
+  double _scaledRadarDelta(double rawDelta) {
+    if (rawDelta > 0) {
+      return rawDelta * _gameMode.radarGainMultiplier;
+    }
+    return rawDelta;
+  }
+
+  EndGameStatsModel _buildEndGameStats() {
+    int ownedProps = 0;
+    int totalProps = 0;
+    int totalUpgrades = 0;
+    for (final r in _regions) {
+      for (final p in r.properties) {
+        totalProps++;
+        if (p.isOwned) {
+          ownedProps++;
+          totalUpgrades += (p.level - 1).clamp(0, PropertyModel.maxLevel - 1);
+        }
+      }
+    }
+    final recruitedCount = _contacts.where((c) => c.isRecruited).length;
+    final conqueredCount = _regions.where((r) => r.isConquered).length;
+    final highestRankTier = _highestRankTier > _currentRank.tier
+        ? _highestRankTier
+        : _currentRank.tier;
+    final currentIncome = _calculateWeeklyIncome();
+    final peakIncome = currentIncome > _peakWeeklyIncome
+        ? currentIncome
+        : _peakWeeklyIncome;
+
+    return EndGameStatsModel(
+      weeksSurvived: _week,
+      finalBalance: _balance,
+      highestRank: _rankService.rankByTier(highestRankTier),
+      peakWeeklyIncome: peakIncome,
+      ownedPropertiesCount: ownedProps,
+      totalPropertiesCount: totalProps,
+      totalUpgradesCount: totalUpgrades,
+      recruitedContactsCount: recruitedCount,
+      totalContactsCount: _contacts.length,
+      resolvedCrisesCount: _resolvedCrisesCount,
+      conqueredRegionsCount: conqueredCount,
+      totalRegionsCount: _regions.length,
+      rivalHostileMovesCount: _rivalHostileMovesCount,
+      gameMode: _gameMode,
+    );
+  }
+
   void _checkEndConditions() {
     if (_radar >= 1.0) {
       _isGameOver = true;
@@ -577,11 +676,29 @@ class _MainGameShellState extends State<MainGameShell> {
       _endDescription =
           'Sadakat sıfıra düştü. Güvendiğin kuklalardan biri seni savcılığa ihbar etti.';
     } else if (_regions.every((r) => r.isConquered)) {
-      _isGameOver = true;
-      _isVictory = true;
-      _endTitle = 'Gölge İmparator!';
-      _endDescription =
-          'Mahalleden ülkeye kadar tüm ekonomiyi ve hükümeti sessizce ele geçirdin. Artık yeni kuralları sen yazıyorsun.';
+      if (_gameMode.allowsClassicVictory) {
+        _isGameOver = true;
+        _isVictory = true;
+        _endTitle = 'Gölge İmparator!';
+        _endDescription =
+            'Mahalleden ülkeye kadar tüm ekonomiyi ve hükümeti sessizce ele geçirdin. Artık yeni kuralları sen yazıyorsun.';
+      } else if (!_endlessConquestAnnounced) {
+        _endlessConquestAnnounced = true;
+        _recordEvent(
+          category: EventLogCategory.rankUp,
+          title: 'Sonsuz Mod: Tam Hâkimiyet!',
+          detail:
+              'Tüm 7 bölge kontrol altında! Sonsuz Modda hayatta kalma ve servet rekoru sürmeye devam ediyor.',
+        );
+        if (mounted) {
+          FloatingFeedbackOverlay.show(
+            context,
+            text: 'SONSUZ MOD: TÜM BÖLGELER SENİN! REKORA DEVAM!',
+            color: const Color(0xFF38BDF8),
+            icon: Icons.all_inclusive_rounded,
+          );
+        }
+      }
     }
   }
 
@@ -596,6 +713,7 @@ class _MainGameShellState extends State<MainGameShell> {
           playerShadowNetwork: _shadowNetwork,
           expectedWeeklyIncome: income,
           assets: _assets,
+          gameMode: _gameMode,
         );
     final net = income - upkeep - rivalMove.incomePenalty;
     String extraMessage = '';
@@ -676,8 +794,9 @@ class _MainGameShellState extends State<MainGameShell> {
 
       // Radar baskısı: %50 üstündeyse kartopu etkisiyle artar, altındaysa hafif soğur
       if (_radar >= 0.50) {
-        _radar = (_radar + 0.03).clamp(0.0, 1.0);
-        extraMessage += ' Yüksek şüphe (+%3 Radar).';
+        final heatDelta = _scaledRadarDelta(0.03);
+        _radar = (_radar + heatDelta).clamp(0.0, 1.0);
+        extraMessage += ' Yüksek şüphe (+%${(heatDelta * 100).round()} Radar).';
       } else {
         _radar = (_radar - 0.01).clamp(0.0, 1.0);
       }
@@ -686,9 +805,11 @@ class _MainGameShellState extends State<MainGameShell> {
       if (_week % 4 == 0) {
         final requiredNetwork = (_week / 40.0).clamp(0.15, 0.75);
         if (_shadowNetwork < requiredNetwork) {
-          _radar = (_radar + 0.08).clamp(0.0, 1.0);
+          final auditRadarDelta = _scaledRadarDelta(0.08);
+          _radar = (_radar + auditRadarDelta).clamp(0.0, 1.0);
           _loyalty = (_loyalty - 0.05).clamp(0.0, 1.0);
-          extraMessage += ' [DENETİM] Ağ yetersiz! Radar +%8.';
+          extraMessage +=
+              ' [DENETİM] Ağ yetersiz! Radar +%${(auditRadarDelta * 100).round()}.';
         } else {
           _radar = (_radar - 0.02).clamp(0.0, 1.0);
           extraMessage += ' [DENETİM] Dosyan sümen altı edildi.';
@@ -702,6 +823,7 @@ class _MainGameShellState extends State<MainGameShell> {
         );
       }
       if (rivalMove.isHostileAction) {
+        _rivalHostileMovesCount++;
         _recordEvent(
           category: EventLogCategory.rival,
           title: '${rivalMove.familyName}: ${rivalMove.title}',
@@ -764,6 +886,7 @@ class _MainGameShellState extends State<MainGameShell> {
         playerShadowNetwork: _shadowNetwork,
         expectedWeeklyIncome: totalIncome,
         assets: _assets,
+        gameMode: _gameMode,
       );
     }
 
@@ -834,7 +957,7 @@ class _MainGameShellState extends State<MainGameShell> {
       prop.isOwned = true;
       prop.level = 1;
       prop.isSilent = false;
-      _radar = (_radar + prop.radarImpact).clamp(0.0, 1.0);
+      _radar = (_radar + _scaledRadarDelta(prop.radarImpact)).clamp(0.0, 1.0);
       _shadowNetwork = (_shadowNetwork + prop.networkGain).clamp(0.0, 1.0);
       _inflation = (_inflation + prop.inflationImpact).clamp(0.0, 1.0);
       _recordEvent(
@@ -947,7 +1070,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _balance -= cost;
       prop.level = (prop.level + 1).clamp(1, PropertyModel.maxLevel);
       _shadowNetwork = (_shadowNetwork + networkBonus).clamp(0.0, 1.0);
-      _radar = (_radar + radarDelta).clamp(0.0, 1.0);
+      _radar = (_radar + _scaledRadarDelta(radarDelta)).clamp(0.0, 1.0);
       _inflation = (_inflation + inflationDelta).clamp(0.0, 1.0);
       _recordEvent(
         category: EventLogCategory.upgrade,
@@ -993,7 +1116,7 @@ class _MainGameShellState extends State<MainGameShell> {
       asset.ownedQuantity += qty;
       _economyEngine.applyBuyPressure(asset, isBlackMarket ? 0.02 * qty : 0.015 * qty);
       if (!isBlackMarket) {
-        _radar = (_radar + (0.012 * qty)).clamp(0.0, 1.0);
+        _radar = (_radar + _scaledRadarDelta(0.012 * qty)).clamp(0.0, 1.0);
       } else {
         _shadowNetwork = (_shadowNetwork + 0.004 * qty).clamp(0.0, 1.0);
       }
@@ -1038,17 +1161,27 @@ class _MainGameShellState extends State<MainGameShell> {
   }
 
   void _handleCrisisChoice(CrisisChoice choice) {
-    if (_balance + choice.balanceDelta < 0) {
+    final penaltyMult = _gameMode.crisisPenaltyMultiplier;
+    final effectiveBalanceDelta = choice.balanceDelta < 0
+        ? choice.balanceDelta * penaltyMult
+        : choice.balanceDelta;
+    if (_balance + effectiveBalanceDelta < 0) {
       _showToast('Bu hamle için yetersiz bakiye!');
       return;
     }
+    final effectiveRadarDelta = _scaledRadarDelta(choice.radarDelta);
+    final effectiveLoyaltyDelta = choice.loyaltyDelta < 0
+        ? choice.loyaltyDelta * penaltyMult
+        : choice.loyaltyDelta;
+
     final activeCard = initialCrisisDeck[_crisisIndex];
     setState(() {
-      _balance += choice.balanceDelta;
-      _radar = (_radar + choice.radarDelta).clamp(0.0, 1.0);
+      _balance += effectiveBalanceDelta;
+      _radar = (_radar + effectiveRadarDelta).clamp(0.0, 1.0);
       _inflation = (_inflation + choice.inflationDelta).clamp(0.0, 1.0);
       _shadowNetwork = (_shadowNetwork + choice.networkDelta).clamp(0.0, 1.0);
-      _loyalty = (_loyalty + choice.loyaltyDelta).clamp(0.0, 1.0);
+      _loyalty = (_loyalty + effectiveLoyaltyDelta).clamp(0.0, 1.0);
+      _resolvedCrisesCount++;
       _crisisIndex = (_crisisIndex + 1) % initialCrisisDeck.length;
       _recordEvent(
         category: EventLogCategory.crisis,
@@ -1059,12 +1192,12 @@ class _MainGameShellState extends State<MainGameShell> {
       _checkEndConditions();
     });
     _soundService.playAlert();
-    if (choice.balanceDelta != 0) {
-      final isGain = choice.balanceDelta > 0;
+    if (effectiveBalanceDelta != 0) {
+      final isGain = effectiveBalanceDelta > 0;
       FloatingFeedbackOverlay.show(
         context,
         text:
-            '${isGain ? '+' : '-'}${MoneyFormatter.format(choice.balanceDelta.abs())}',
+            '${isGain ? '+' : '-'}${MoneyFormatter.format(effectiveBalanceDelta.abs())}',
         color: isGain ? const Color(0xFF4ADE80) : const Color(0xFFFF4D4F),
         icon: Icons.gavel_rounded,
       );
@@ -1169,9 +1302,14 @@ class _MainGameShellState extends State<MainGameShell> {
     if (_profile == null) {
       return ProfileScreen(
         initialPhotoSlots: _photoSlots,
+        selectedGameMode: _gameMode,
+        onGameModeChanged: (mode) {
+          setState(() => _initGame(mode: mode));
+        },
         onPhotoSlotsChanged: _handlePhotoSlotsChanged,
         onSave: (profile) async {
           await _saveProfile(profile);
+          _persistState();
         },
       );
     }
@@ -1181,15 +1319,8 @@ class _MainGameShellState extends State<MainGameShell> {
         isVictory: _isVictory,
         title: _endTitle,
         description: _endDescription,
-        weeksSurvived: _week,
-        finalBalance: _balance,
-        onRestart: () {
-          _saveService.clearSave();
-          _achievementService.clearState();
-          _rivalAiService.clearLastMove();
-          _eventLogService.clearLogs();
-          setState(_initGame);
-        },
+        stats: _buildEndGameStats(),
+        onRestart: _startFreshGame,
       );
     }
 
@@ -1231,6 +1362,8 @@ class _MainGameShellState extends State<MainGameShell> {
         rankProgress: _rankProgress,
         eventLogs: _eventLogs,
         showEventLog: true,
+        selectedGameMode: _gameMode,
+        onStartNewGameWithMode: _startFreshGame,
         sfxEnabled: _sfxEnabled,
         musicEnabled: _musicEnabled,
         isEditing: true,
@@ -1383,6 +1516,33 @@ class _MainGameShellState extends State<MainGameShell> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                        if (_gameMode != GameMode.standard) ...[
+                          const SizedBox(width: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _gameMode.accentColor
+                                  .withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: _gameMode.accentColor
+                                    .withValues(alpha: 0.6),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Text(
+                              _gameMode.shortTag,
+                              style: TextStyle(
+                                fontSize: 8,
+                                fontWeight: FontWeight.w900,
+                                color: _gameMode.accentColor,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
