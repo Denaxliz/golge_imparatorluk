@@ -9,14 +9,19 @@ import '../../models/achievement_model.dart';
 import '../../services/photo_moderation_service.dart';
 import '../../widgets/achievements_section.dart';
 import '../../widgets/profile_photo_slots_section.dart';
+import '../../widgets/settings_section.dart';
 
 class ProfileScreen extends StatefulWidget {
   final PlayerProfileModel? initialProfile;
   final List<ProfilePhotoSlotModel>? initialPhotoSlots;
   final List<AchievementModel> achievements;
+  final bool sfxEnabled;
+  final bool musicEnabled;
   final ValueChanged<PlayerProfileModel> onSave;
   final ValueChanged<List<ProfilePhotoSlotModel>>? onPhotoSlotsChanged;
   final void Function(AchievementModel achievement)? onClaimAchievement;
+  final ValueChanged<bool>? onSfxChanged;
+  final ValueChanged<bool>? onMusicChanged;
   final bool isEditing;
   final bool isEmbedded;
 
@@ -25,9 +30,13 @@ class ProfileScreen extends StatefulWidget {
     this.initialProfile,
     this.initialPhotoSlots,
     this.achievements = const [],
+    this.sfxEnabled = true,
+    this.musicEnabled = true,
     required this.onSave,
     this.onPhotoSlotsChanged,
     this.onClaimAchievement,
+    this.onSfxChanged,
+    this.onMusicChanged,
     this.isEditing = false,
     this.isEmbedded = false,
   });
@@ -381,6 +390,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             AchievementsSection(
               achievements: widget.achievements,
               onClaimReward: widget.onClaimAchievement!,
+            ),
+          ],
+          if (widget.onSfxChanged != null && widget.onMusicChanged != null) ...[
+            const SizedBox(height: 18),
+            SettingsSection(
+              sfxEnabled: widget.sfxEnabled,
+              musicEnabled: widget.musicEnabled,
+              onSfxChanged: widget.onSfxChanged!,
+              onMusicChanged: widget.onMusicChanged!,
             ),
           ],
           const SizedBox(height: 20),

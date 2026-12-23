@@ -16,6 +16,7 @@ import 'models/achievement_model.dart';
 import 'models/rival_move_model.dart';
 import 'services/achievement_service.dart';
 import 'services/rival_ai_service.dart';
+import 'services/sound_service.dart';
 import 'ui/screens/crisis_screen.dart';
 import 'ui/screens/end_game_screen.dart';
 import 'ui/screens/map_screen.dart';
@@ -79,6 +80,7 @@ class _MainGameShellState extends State<MainGameShell> {
   final SaveService _saveService = SaveService();
   final AchievementService _achievementService = AchievementService();
   final RivalAiService _rivalAiService = RivalAiService();
+  final SoundService _soundService = SoundService();
   late List<AssetModel> _assets;
   late List<ContactModel> _contacts;
   late List<RegionModel> _regions;
@@ -87,6 +89,8 @@ class _MainGameShellState extends State<MainGameShell> {
   List<AchievementModel> _achievements = const [];
   RivalMoveModel? _latestRivalMove;
   RivalMoveModel? _pendingRivalMove;
+  bool _sfxEnabled = true;
+  bool _musicEnabled = true;
 
   PlayerProfileModel? _profile;
   List<ProfilePhotoSlotModel> _photoSlots =
@@ -139,6 +143,12 @@ class _MainGameShellState extends State<MainGameShell> {
     _loadInitialData();
   }
 
+  @override
+  void dispose() {
+    _soundService.dispose();
+    super.dispose();
+  }
+
   void _initGame() {
     _selectedIndex = 0;
     _week = 1;
@@ -168,6 +178,7 @@ class _MainGameShellState extends State<MainGameShell> {
   }
 
   Future<void> _loadInitialData() async {
+    await _soundService.init();
     final profile = await _saveService.loadProfile();
     final photoSlots = await _saveService.loadPhotoSlots();
     final data = await _saveService.loadGame();
@@ -175,6 +186,8 @@ class _MainGameShellState extends State<MainGameShell> {
     final savedRivalMove = await _rivalAiService.loadLastMove();
     if (!mounted) return;
     setState(() {
+      _sfxEnabled = _soundService.isSfxEnabled;
+      _musicEnabled = _soundService.isMusicEnabled;
       _profile = profile;
       _photoSlots = photoSlots;
       _topAvatarPhotoBytes = _extractPrimaryPhotoBytes(photoSlots);
@@ -272,6 +285,16 @@ class _MainGameShellState extends State<MainGameShell> {
     }
   }
 
+  Future<void> _handleSfxChanged(bool enabled) async {
+    setState(() => _sfxEnabled = enabled);
+    await _soundService.setSfxEnabled(enabled);
+  }
+
+  Future<void> _handleMusicChanged(bool enabled) async {
+    setState(() => _musicEnabled = enabled);
+    await _soundService.setMusicEnabled(enabled);
+  }
+
   void _claimAchievementReward(AchievementModel achievement) {
     if (!achievement.canClaim) return;
 
@@ -286,6 +309,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _checkEndConditions();
     });
     _persistState();
+    _soundService.playReward();
 
     FloatingFeedbackOverlay.show(
       context,
@@ -530,12 +554,15 @@ class _MainGameShellState extends State<MainGameShell> {
       );
     }
     if (rivalMove.isHostileAction) {
+      _soundService.playAlert();
       FloatingFeedbackOverlay.show(
         context,
         text: '${rivalMove.familyName.toUpperCase()}: ${rivalMove.title}',
         color: const Color(0xFFC084FC),
         icon: Icons.visibility_rounded,
       );
+    } else {
+      _soundService.playWeekTransition();
     }
     _showToast('Hafta $_week.$extraMessage');
   }
@@ -623,6 +650,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _checkEndConditions();
     });
     _persistState();
+    _soundService.playPurchaseOrCash();
     FloatingFeedbackOverlay.show(
       context,
       text: '-${MoneyFormatter.format(prop.price)}',
@@ -661,6 +689,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _checkEndConditions();
     });
     _persistState();
+    _soundService.playUpgrade();
     FloatingFeedbackOverlay.show(
       context,
       text: 'Sv.${prop.level}! (+${MoneyFormatter.format(prop.weeklyIncome)}/hf)',
@@ -705,6 +734,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _checkEndConditions();
     });
     _persistState();
+    _soundService.playPurchaseOrCash();
     FloatingFeedbackOverlay.show(
       context,
       text: '-${MoneyFormatter.format(totalCost)}',
@@ -726,6 +756,7 @@ class _MainGameShellState extends State<MainGameShell> {
       asset.ownedQuantity -= qty;
     });
     _persistState();
+    _soundService.playPurchaseOrCash();
     FloatingFeedbackOverlay.show(
       context,
       text: '+${MoneyFormatter.format(totalGain)}',
@@ -749,6 +780,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _crisisIndex = (_crisisIndex + 1) % initialCrisisDeck.length;
       _checkEndConditions();
     });
+    _soundService.playAlert();
     if (choice.balanceDelta != 0) {
       final isGain = choice.balanceDelta > 0;
       FloatingFeedbackOverlay.show(
@@ -783,6 +815,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _checkEndConditions();
     });
     _persistState();
+    _soundService.playPurchaseOrCash();
     FloatingFeedbackOverlay.show(
       context,
       text: '-${MoneyFormatter.format(contact.bribeCost)}',
@@ -879,10 +912,14 @@ class _MainGameShellState extends State<MainGameShell> {
         initialProfile: _profile,
         initialPhotoSlots: _photoSlots,
         achievements: _achievements,
+        sfxEnabled: _sfxEnabled,
+        musicEnabled: _musicEnabled,
         isEditing: true,
         isEmbedded: true,
         onPhotoSlotsChanged: _handlePhotoSlotsChanged,
         onClaimAchievement: _claimAchievementReward,
+        onSfxChanged: _handleSfxChanged,
+        onMusicChanged: _handleMusicChanged,
         onSave: (updated) async {
           await _saveProfile(updated);
           _showToast('Profil güncellendi: ${updated.codename}');
@@ -907,7 +944,16 @@ class _MainGameShellState extends State<MainGameShell> {
       bottomNavigationBar: NavigationMenu(
         items: _navItems,
         selectedIndex: _selectedIndex,
-        onItemSelected: (index) => setState(() => _selectedIndex = index),
+        onItemSelected: (index) {
+          if (index != _selectedIndex) {
+            if (index == 3) {
+              _soundService.playAlert();
+            } else {
+              _soundService.playClick();
+            }
+          }
+          setState(() => _selectedIndex = index);
+        },
       ),
     );
   }

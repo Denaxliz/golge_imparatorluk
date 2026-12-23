@@ -1,0 +1,12 @@
+Gölge İmparatorluk - İsteğe Bağlı Ses Dosyaları
+================================================
+Bu klasöre aşağıdaki adlarla .mp3 veya .wav dosyalarını ekleyip
+uygulamayı yeniden derlediğinizde SoundService otomatik olarak oynatır:
+
+- sfx_cash.mp3        (Mülk satın alma, piyasa al-sat, kişi bağlama)
+- sfx_upgrade.mp3     (Mülk yükseltme - Sv.2 / Sv.3)
+- sfx_week.mp3        (Hafta atlama geçişi)
+- sfx_alert.mp3       (Kriz ekranı / rakip aile uyarısı)
+- sfx_reward.mp3      (Görev ödülü alma)
+- sfx_click.mp3       (Menü geçişi / genel tıklama)
+- music_ambient.mp3   (Arka plan atmosfer müziği - döngü)
