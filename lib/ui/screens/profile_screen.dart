@@ -1,16 +1,29 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../data/models/player_profile_model.dart';
+import '../../data/models/profile_photo_slot_model.dart';
+import '../../data/services/save_service.dart';
+import '../../services/photo_moderation_service.dart';
+import '../../widgets/profile_photo_slots_section.dart';
 
 class ProfileScreen extends StatefulWidget {
   final PlayerProfileModel? initialProfile;
+  final List<ProfilePhotoSlotModel>? initialPhotoSlots;
   final ValueChanged<PlayerProfileModel> onSave;
+  final ValueChanged<List<ProfilePhotoSlotModel>>? onPhotoSlotsChanged;
   final bool isEditing;
+  final bool isEmbedded;
 
   const ProfileScreen({
     super.key,
     this.initialProfile,
+    this.initialPhotoSlots,
     required this.onSave,
+    this.onPhotoSlotsChanged,
     this.isEditing = false,
+    this.isEmbedded = false,
   });
 
   static const List<IconData> avatarIcons = [
@@ -40,6 +53,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final TextEditingController _codenameController;
   late int _selectedAvatar;
 
+  final ImagePicker _imagePicker = ImagePicker();
+  final SaveService _saveService = SaveService();
+  final PhotoModerationService _moderationService =
+      const PhotoModerationService();
+
+  late List<ProfilePhotoSlotModel> _photoSlots;
+  bool _isPhotoBusy = false;
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +71,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
       text: widget.initialProfile?.codename ?? '',
     );
     _selectedAvatar = widget.initialProfile?.avatarIndex ?? 0;
+    _photoSlots = widget.initialPhotoSlots != null
+        ? List<ProfilePhotoSlotModel>.from(widget.initialPhotoSlots!)
+        : ProfilePhotoSlotModel.createEmptySlots();
+
+    if (widget.initialPhotoSlots == null) {
+      _loadPhotoSlots();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialPhotoSlots != null &&
+        widget.initialPhotoSlots != oldWidget.initialPhotoSlots) {
+      _photoSlots = List<ProfilePhotoSlotModel>.from(widget.initialPhotoSlots!);
+    }
   }
 
   @override
@@ -57,6 +94,142 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _fullNameController.dispose();
     _codenameController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadPhotoSlots() async {
+    final loaded = await _saveService.loadPhotoSlots();
+    if (!mounted) return;
+    setState(() {
+      _photoSlots = loaded;
+    });
+  }
+
+  Future<void> _pickPhotoForSlot(int slotIndex) async {
+    if (_isPhotoBusy) return;
+    if (slotIndex < 0 || slotIndex >= _photoSlots.length) return;
+
+    final currentSlot = _photoSlots[slotIndex].clearExpiredLock();
+    if (currentSlot.isLocked) {
+      _showFeedback(
+        '${slotIndex + 1}. slot kilitli. Yeni fotoğraf için 24 saatlik sürenin dolmasını bekleyin.',
+      );
+      return;
+    }
+
+    setState(() => _isPhotoBusy = true);
+
+    try {
+      // Web (Chrome) ve mobil uyumlu galeri/dosya seçimi
+      final pickedFile = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 75,
+      );
+
+      if (pickedFile == null) {
+        return;
+      }
+
+      final bytes = await pickedFile.readAsBytes();
+      final moderationResult = await _moderationService.submitPhoto(
+        slotIndex: slotIndex,
+        imageBytes: bytes,
+        fileName: pickedFile.name,
+      );
+
+      if (moderationResult.status == PhotoModerationStatus.rejected) {
+        _showFeedback(moderationResult.message);
+        return;
+      }
+
+      final updatedSlot = ProfilePhotoSlotModel(
+        slotIndex: slotIndex,
+        imageBase64: base64Encode(bytes),
+        moderationStatus: moderationResult.status,
+        moderationNote: moderationResult.message,
+        uploadedAt: moderationResult.checkedAt,
+        lockedUntil: null,
+      );
+
+      final updatedSlots = List<ProfilePhotoSlotModel>.from(_photoSlots);
+      updatedSlots[slotIndex] = updatedSlot;
+
+      await _saveService.savePhotoSlots(updatedSlots);
+      if (!mounted) return;
+
+      setState(() {
+        _photoSlots = updatedSlots;
+      });
+      widget.onPhotoSlotsChanged?.call(List.unmodifiable(updatedSlots));
+      _showFeedback(
+        '${slotIndex + 1}. slota fotoğraf yüklendi (${moderationResult.status.labelTr}).',
+      );
+    } catch (_) {
+      _showFeedback('Fotoğraf seçilirken bir hata oluştu. Lütfen tekrar deneyin.');
+    } finally {
+      if (mounted) {
+        setState(() => _isPhotoBusy = false);
+      }
+    }
+  }
+
+  Future<void> _deletePhotoFromSlot(int slotIndex) async {
+    if (_isPhotoBusy) return;
+    if (slotIndex < 0 || slotIndex >= _photoSlots.length) return;
+
+    final updatedSlots = List<ProfilePhotoSlotModel>.from(_photoSlots);
+    updatedSlots[slotIndex] = updatedSlots[slotIndex].deletedWithCooldown();
+
+    await _saveService.savePhotoSlots(updatedSlots);
+    if (!mounted) return;
+
+    setState(() {
+      _photoSlots = updatedSlots;
+    });
+    widget.onPhotoSlotsChanged?.call(List.unmodifiable(updatedSlots));
+    _showFeedback(
+      '${slotIndex + 1}. slottaki fotoğraf silindi. Slot 24 saatliğine kilitlendi.',
+    );
+  }
+
+  Future<void> _handleLockExpired() async {
+    final now = DateTime.now();
+    final updatedSlots =
+        _photoSlots.map((slot) => slot.clearExpiredLock(now: now)).toList();
+
+    await _saveService.savePhotoSlots(updatedSlots);
+    if (!mounted) return;
+
+    setState(() {
+      _photoSlots = updatedSlots;
+    });
+    widget.onPhotoSlotsChanged?.call(List.unmodifiable(updatedSlots));
+  }
+
+  void _showFeedback(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFF1F2430),
+        duration: const Duration(seconds: 2),
+        content: Text(
+          message,
+          style: const TextStyle(color: Color(0xFFD4AF37), fontSize: 12),
+        ),
+      ),
+    );
+  }
+
+  Uint8List? _primaryPhotoBytes() {
+    for (final slot in _photoSlots) {
+      if (slot.hasPhoto) {
+        final bytes = slot.decodeBytes();
+        if (bytes != null) return bytes;
+      }
+    }
+    return null;
   }
 
   void _submit() {
@@ -76,12 +249,190 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildBodyContent() {
     final selectedIcon = ProfileScreen.avatarIcons[
         _selectedAvatar.clamp(0, ProfileScreen.avatarIcons.length - 1)];
     final selectedColor = ProfileScreen.avatarColors[
         _selectedAvatar.clamp(0, ProfileScreen.avatarColors.length - 1)];
+    final primaryPhoto = _primaryPhotoBytes();
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(widget.isEmbedded ? 6 : 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!widget.isEditing) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'GÖLGE İMPARATORLUK',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                letterSpacing: 2.0,
+                color: Color(0xFFD4AF37),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Kimliğini Oluştur',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Resmi kayıtlarda sıradan biri, yeraltında ise yeni bir isim.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: Colors.white54),
+            ),
+            const SizedBox(height: 22),
+          ] else if (widget.isEmbedded) ...[
+            const Text(
+              'OYUNCU PROFİLİ & KİMLİK',
+              style: TextStyle(
+                fontSize: 12,
+                letterSpacing: 1.2,
+                color: Color(0xFFD4AF37),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          Center(
+            child: Container(
+              width: 86,
+              height: 86,
+              decoration: BoxDecoration(
+                color: selectedColor.withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+                border: Border.all(color: selectedColor, width: 2),
+              ),
+              child: ClipOval(
+                child: primaryPhoto != null
+                    ? Image.memory(
+                        primaryPhoto,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                      )
+                    : Icon(selectedIcon, size: 42, color: selectedColor),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Yedek Simge Avatarı Seç',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: Colors.white70),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 10,
+            children: List.generate(ProfileScreen.avatarIcons.length, (i) {
+              final isSelected = i == _selectedAvatar;
+              final color = ProfileScreen.avatarColors[i];
+              return GestureDetector(
+                onTap: () => setState(() => _selectedAvatar = i),
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? color.withValues(alpha: 0.25)
+                        : const Color(0xFF161A22),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isSelected ? color : const Color(0xFF262C3A),
+                      width: isSelected ? 2 : 1,
+                    ),
+                  ),
+                  child: Icon(
+                    ProfileScreen.avatarIcons[i],
+                    size: 20,
+                    color: isSelected ? color : Colors.white54,
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 20),
+          // 3 Slotlu Profil Fotoğrafı & 24 Saat Bekleme Bileşeni
+          ProfilePhotoSlotsSection(
+            slots: _photoSlots,
+            isBusy: _isPhotoBusy,
+            onPickPhoto: _pickPhotoForSlot,
+            onDeletePhoto: _deletePhotoFromSlot,
+            onLockExpired: _handleLockExpired,
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _fullNameController,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              labelText: 'Ad Soyad (Resmi Kimlik)',
+              hintText: 'Örn: Ahmet Yılmaz',
+              prefixIcon:
+                  const Icon(Icons.badge_outlined, color: Color(0xFFD4AF37)),
+              filled: true,
+              fillColor: const Color(0xFF161A22),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFF262C3A)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _codenameController,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              labelText: 'Takma Ad / Kod Adı (Yeraltı)',
+              hintText: 'Örn: KARA ŞAHİN',
+              prefixIcon:
+                  const Icon(Icons.masks_outlined, color: Color(0xFFC0392B)),
+              filled: true,
+              fillColor: const Color(0xFF161A22),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFF262C3A)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+          ElevatedButton(
+            onPressed: _submit,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFD4AF37),
+              foregroundColor: Colors.black,
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: Text(
+              widget.isEditing ? 'PROFİLİ KAYDET' : 'OYUNA BAŞLA',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.0,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.isEmbedded) {
+      return _buildBodyContent();
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFF0D0F14),
@@ -95,141 +446,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             )
           : null,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!widget.isEditing) ...[
-                const SizedBox(height: 16),
-                const Text(
-                  'GÖLGE İMPARATORLUK',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    letterSpacing: 2.0,
-                    color: Color(0xFFD4AF37),
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Kimliğini Oluştur',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Resmi kayıtlarda sıradan biri, yeraltında ise yeni bir isim.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.white54),
-                ),
-                const SizedBox(height: 24),
-              ],
-              Center(
-                child: Container(
-                  width: 84,
-                  height: 84,
-                  decoration: BoxDecoration(
-                    color: selectedColor.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: selectedColor, width: 2),
-                  ),
-                  child: Icon(selectedIcon, size: 42, color: selectedColor),
-                ),
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'Avatar Seç',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: Colors.white70),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(ProfileScreen.avatarIcons.length, (i) {
-                  final isSelected = i == _selectedAvatar;
-                  final color = ProfileScreen.avatarColors[i];
-                  return GestureDetector(
-                    onTap: () => setState(() => _selectedAvatar = i),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 5),
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? color.withValues(alpha: 0.25)
-                            : const Color(0xFF161A22),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: isSelected ? color : const Color(0xFF262C3A),
-                          width: isSelected ? 2 : 1,
-                        ),
-                      ),
-                      child: Icon(
-                        ProfileScreen.avatarIcons[i],
-                        size: 20,
-                        color: isSelected ? color : Colors.white54,
-                      ),
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 28),
-              TextField(
-                controller: _fullNameController,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'Ad Soyad (Resmi Kimlik)',
-                  hintText: 'Örn: Ahmet Yılmaz',
-                  prefixIcon: const Icon(Icons.badge_outlined, color: Color(0xFFD4AF37)),
-                  filled: true,
-                  fillColor: const Color(0xFF161A22),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFF262C3A)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _codenameController,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'Takma Ad / Kod Adı (Yeraltı)',
-                  hintText: 'Örn: KARA ŞAHİN',
-                  prefixIcon: const Icon(Icons.masks_outlined, color: Color(0xFFC0392B)),
-                  filled: true,
-                  fillColor: const Color(0xFF161A22),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFF262C3A)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 28),
-              ElevatedButton(
-                onPressed: _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFD4AF37),
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: Text(
-                  widget.isEditing ? 'PROFİLİ KAYDET' : 'OYUNA BAŞLA',
-                  style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.0),
-                ),
-              ),
-            ],
-          ),
-        ),
+        child: _buildBodyContent(),
       ),
     );
   }

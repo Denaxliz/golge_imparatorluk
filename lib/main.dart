@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'dart:typed_data';
+import 'package:material_ui/material_ui.dart';
 import 'core/utils/money_formatter.dart';
 import 'data/models/asset_model.dart';
 import 'data/models/contact_model.dart';
 import 'data/models/crisis_card_model.dart';
 import 'data/models/player_profile_model.dart';
+import 'data/models/profile_photo_slot_model.dart';
 import 'data/models/region_model.dart';
 import 'data/seed/crisis_seed.dart';
 import 'data/seed/network_seed.dart';
@@ -16,6 +18,7 @@ import 'ui/screens/map_screen.dart';
 import 'ui/screens/market_screen.dart';
 import 'ui/screens/network_screen.dart';
 import 'ui/screens/profile_screen.dart';
+import 'widgets/navigation_menu.dart';
 
 void main() {
   runApp(const GolgeImparatorlukApp());
@@ -72,7 +75,43 @@ class _MainGameShellState extends State<MainGameShell> {
   late List<RegionModel> _regions;
 
   PlayerProfileModel? _profile;
+  List<ProfilePhotoSlotModel> _photoSlots =
+      ProfilePhotoSlotModel.createEmptySlots();
+  Uint8List? _topAvatarPhotoBytes;
   bool _isProfileLoaded = false;
+
+  static const List<NavigationMenuItem> _navItems = [
+    NavigationMenuItem(
+      label: 'Harita',
+      imagePath: 'assets/images/menu_map.png',
+      fallbackIcon: Icons.map_rounded,
+      neonColor: Color(0xFFD4AF37),
+    ),
+    NavigationMenuItem(
+      label: 'Piyasa',
+      imagePath: 'assets/images/menu_market.png',
+      fallbackIcon: Icons.candlestick_chart_rounded,
+      neonColor: Color(0xFF4ADE80),
+    ),
+    NavigationMenuItem(
+      label: 'Ağ',
+      imagePath: 'assets/images/menu_network.png',
+      fallbackIcon: Icons.groups_rounded,
+      neonColor: Color(0xFFC084FC),
+    ),
+    NavigationMenuItem(
+      label: 'Kriz',
+      imagePath: 'assets/images/menu_crisis.png',
+      fallbackIcon: Icons.gavel_rounded,
+      neonColor: Color(0xFFFF4D4F),
+    ),
+    NavigationMenuItem(
+      label: 'Profil',
+      imagePath: 'assets/images/menu_profile.png',
+      fallbackIcon: Icons.person_rounded,
+      neonColor: Color(0xFF38BDF8),
+    ),
+  ];
 
   bool _isGameOver = false;
   bool _isVictory = false;
@@ -105,10 +144,13 @@ class _MainGameShellState extends State<MainGameShell> {
 
   Future<void> _loadInitialData() async {
     final profile = await _saveService.loadProfile();
+    final photoSlots = await _saveService.loadPhotoSlots();
     final data = await _saveService.loadGame();
     if (!mounted) return;
     setState(() {
       _profile = profile;
+      _photoSlots = photoSlots;
+      _topAvatarPhotoBytes = _extractPrimaryPhotoBytes(photoSlots);
       _isProfileLoaded = true;
 
       if (data != null) {
@@ -150,6 +192,23 @@ class _MainGameShellState extends State<MainGameShell> {
     });
   }
 
+  Uint8List? _extractPrimaryPhotoBytes(List<ProfilePhotoSlotModel> slots) {
+    for (final slot in slots) {
+      if (slot.hasPhoto) {
+        final bytes = slot.decodeBytes();
+        if (bytes != null) return bytes;
+      }
+    }
+    return null;
+  }
+
+  void _handlePhotoSlotsChanged(List<ProfilePhotoSlotModel> updatedSlots) {
+    setState(() {
+      _photoSlots = updatedSlots;
+      _topAvatarPhotoBytes = _extractPrimaryPhotoBytes(updatedSlots);
+    });
+  }
+
   Future<void> _saveProfile(PlayerProfileModel profile) async {
     await _saveService.saveProfile(profile);
     if (!mounted) return;
@@ -159,21 +218,9 @@ class _MainGameShellState extends State<MainGameShell> {
   }
 
   void _openEditProfile() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (ctx) => ProfileScreen(
-          initialProfile: _profile,
-          isEditing: true,
-          onSave: (updated) async {
-            await _saveProfile(updated);
-            if (ctx.mounted) {
-              Navigator.of(ctx).pop();
-            }
-            _showToast('Profil güncellendi: ${updated.codename}');
-          },
-        ),
-      ),
-    );
+    setState(() {
+      _selectedIndex = 4;
+    });
   }
 
   void _persistState() {
@@ -440,6 +487,8 @@ class _MainGameShellState extends State<MainGameShell> {
 
     if (_profile == null) {
       return ProfileScreen(
+        initialPhotoSlots: _photoSlots,
+        onPhotoSlotsChanged: _handlePhotoSlotsChanged,
         onSave: (profile) async {
           await _saveProfile(profile);
         },
@@ -466,22 +515,33 @@ class _MainGameShellState extends State<MainGameShell> {
         currentNetwork: _shadowNetwork,
         onBuyProperty: _buyProperty,
       ),
-      NetworkScreen(
-        contacts: _contacts,
-        currentNetwork: _shadowNetwork,
-        onRecruit: _recruitContact,
-      ),
       MarketScreen(
         assets: _assets,
         onBuy: _buyAsset,
         onSell: _sellAsset,
         onNextTurn: _nextTurn,
       ),
+      NetworkScreen(
+        contacts: _contacts,
+        currentNetwork: _shadowNetwork,
+        onRecruit: _recruitContact,
+      ),
       CrisisScreen(
         currentCard: initialCrisisDeck[_crisisIndex],
         cardNumber: _crisisIndex + 1,
         totalCards: initialCrisisDeck.length,
         onChoose: _handleCrisisChoice,
+      ),
+      ProfileScreen(
+        initialProfile: _profile,
+        initialPhotoSlots: _photoSlots,
+        isEditing: true,
+        isEmbedded: true,
+        onPhotoSlotsChanged: _handlePhotoSlotsChanged,
+        onSave: (updated) async {
+          await _saveProfile(updated);
+          _showToast('Profil güncellendi: ${updated.codename}');
+        },
       ),
     ];
 
@@ -499,33 +559,10 @@ class _MainGameShellState extends State<MainGameShell> {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: const Color(0xFF12151C),
-        indicatorColor: const Color(0xFFD4AF37).withValues(alpha: 0.2),
+      bottomNavigationBar: NavigationMenu(
+        items: _navItems,
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) => setState(() => _selectedIndex = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.map_outlined),
-            selectedIcon: Icon(Icons.map, color: Color(0xFFD4AF37)),
-            label: 'Harita',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.groups_outlined),
-            selectedIcon: Icon(Icons.groups, color: Color(0xFFD4AF37)),
-            label: 'Meclis',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.candlestick_chart_outlined),
-            selectedIcon: Icon(Icons.candlestick_chart, color: Color(0xFFD4AF37)),
-            label: 'Piyasa',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.article_outlined),
-            selectedIcon: Icon(Icons.article, color: Color(0xFFC0392B)),
-            label: 'Kriz',
-          ),
-        ],
+        onItemSelected: (index) => setState(() => _selectedIndex = index),
       ),
     );
   }
@@ -562,7 +599,12 @@ class _MainGameShellState extends State<MainGameShell> {
                       CircleAvatar(
                         radius: 12,
                         backgroundColor: avatarColor.withValues(alpha: 0.2),
-                        child: Icon(avatarIcon, size: 14, color: avatarColor),
+                        backgroundImage: _topAvatarPhotoBytes != null
+                            ? MemoryImage(_topAvatarPhotoBytes!)
+                            : null,
+                        child: _topAvatarPhotoBytes == null
+                            ? Icon(avatarIcon, size: 14, color: avatarColor)
+                            : null,
                       ),
                       const SizedBox(width: 6),
                       Text(

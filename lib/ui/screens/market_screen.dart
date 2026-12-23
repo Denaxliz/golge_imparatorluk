@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
 import '../../data/models/asset_model.dart';
 
@@ -58,6 +58,23 @@ class _MarketScreenState extends State<MarketScreen> {
                     }
                     return const Color(0xFF161A22);
                   }),
+                  foregroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return Colors.white;
+                    }
+                    return Colors.white70;
+                  }),
+                  iconColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return _isBlackMarket
+                          ? const Color(0xFFD8B4FE)
+                          : const Color(0xFF4ADE80);
+                    }
+                    return Colors.white70;
+                  }),
+                  side: WidgetStateProperty.all(
+                    const BorderSide(color: Color(0xFF323A4B)),
+                  ),
                 ),
               ),
             ),
@@ -111,22 +128,30 @@ class _MarketScreenState extends State<MarketScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${asset.name} (${asset.unit})',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${asset.name} (${asset.unit})',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                '${asset.category} • Elde: ${asset.ownedQuantity.toStringAsFixed(0)}',
-                                style: const TextStyle(fontSize: 11, color: Colors.white54),
-                              ),
-                            ],
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${asset.category} • Elde: ${asset.ownedQuantity.toStringAsFixed(0)}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
@@ -156,6 +181,11 @@ class _MarketScreenState extends State<MarketScreen> {
                         children: [
                           Expanded(
                             child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                disabledForegroundColor: Colors.white38,
+                                side: const BorderSide(color: Color(0xFF3A4356)),
+                              ),
                               onPressed: asset.ownedQuantity >= 1
                                   ? () => widget.onSell(asset, 1, _isBlackMarket)
                                   : null,

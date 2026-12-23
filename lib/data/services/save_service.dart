@@ -3,11 +3,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/asset_model.dart';
 import '../models/contact_model.dart';
 import '../models/player_profile_model.dart';
+import '../models/profile_photo_slot_model.dart';
 import '../models/region_model.dart';
 
 class SaveService {
   static const String _saveKey = 'golge_imparatorluk_save_v1';
   static const String _profileKey = 'golge_imparatorluk_profile_v1';
+  static const String _photoSlotsKey = 'golge_imparatorluk_photo_slots_v1';
 
   Future<void> saveGame({
     required int week,
@@ -87,6 +89,40 @@ class SaveService {
       return PlayerProfileModel.fromJson(json);
     } catch (_) {
       return null;
+    }
+  }
+
+  /// 3 profil fotoğrafı slotunu ve 24 saatlik kilit sürelerini kaydeder.
+  Future<void> savePhotoSlots(List<ProfilePhotoSlotModel> slots) async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = jsonEncode(slots.map((s) => s.toJson()).toList());
+    await prefs.setString(_photoSlotsKey, encoded);
+  }
+
+  /// Kayıtlı profil fotoğrafı slotlarını yükler; eksik varsa 3 slota tamamlar.
+  Future<List<ProfilePhotoSlotModel>> loadPhotoSlots() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_photoSlotsKey);
+    if (raw == null || raw.isEmpty) {
+      return ProfilePhotoSlotModel.createEmptySlots();
+    }
+
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      final now = DateTime.now();
+      final result = ProfilePhotoSlotModel.createEmptySlots();
+
+      for (int i = 0; i < decoded.length && i < ProfilePhotoSlotModel.totalSlots; i++) {
+        final item = decoded[i];
+        if (item is Map<String, dynamic>) {
+          final parsed = ProfilePhotoSlotModel.fromJson(item, i).clearExpiredLock(now: now);
+          final targetIndex = parsed.slotIndex.clamp(0, ProfilePhotoSlotModel.totalSlots - 1);
+          result[targetIndex] = parsed;
+        }
+      }
+      return result;
+    } catch (_) {
+      return ProfilePhotoSlotModel.createEmptySlots();
     }
   }
 }

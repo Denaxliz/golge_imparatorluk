@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
 import '../../data/models/region_model.dart';
 
@@ -49,25 +49,28 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
     final selectedRegion = widget.regions[safeIndex];
     final isLocked = widget.currentNetwork < selectedRegion.requiredNetwork;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _buildInteractiveTurkeyMap(safeIndex, selectedRegion),
-        const SizedBox(height: 12),
-        _buildSelectedRegionHeader(selectedRegion, isLocked),
-        const SizedBox(height: 10),
-        Expanded(
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: selectedRegion.properties.length,
-            itemBuilder: (context, index) {
-              final prop = selectedRegion.properties[index];
-              return _buildVisualPropertyCard(selectedRegion, prop, isLocked);
-            },
+    return Material(
+      color: Colors.transparent,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildInteractiveTurkeyMap(safeIndex, selectedRegion),
+          const SizedBox(height: 12),
+          _buildSelectedRegionHeader(selectedRegion, isLocked),
+          const SizedBox(height: 10),
+          Expanded(
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: selectedRegion.properties.length,
+              itemBuilder: (context, index) {
+                final prop = selectedRegion.properties[index];
+                return _buildVisualPropertyCard(selectedRegion, prop, isLocked);
+              },
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-      ],
+          const SizedBox(height: 6),
+        ],
+      ),
     );
   }
 
@@ -92,7 +95,7 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
                   child: Image.asset(
                     'assets/images/turkey_map.jpeg',
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Center(
+                    errorBuilder: (_, _, _) => const Center(
                       child: Text(
                         'turkey_map.jpg yüklenemedi',
                         style: TextStyle(color: Colors.white38, fontSize: 11),
@@ -133,7 +136,7 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
                           Image.asset(
                             'assets/images/istanbul_map.png',
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF141820)),
+                            errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF141820)),
                           ),
                           Positioned(
                             left: 4,
@@ -352,7 +355,7 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
                     Image.asset(
                       prop.imagePath,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _buildFallbackArtwork(prop, accent, isLocked),
+                      errorBuilder: (_, _, _) => _buildFallbackArtwork(prop, accent, isLocked),
                     )
                   else
                     _buildFallbackArtwork(prop, accent, isLocked),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
 import '../../data/models/contact_model.dart';
 
@@ -80,22 +80,30 @@ class NetworkScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                contact.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  contact.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                contact.role,
-                                style: const TextStyle(fontSize: 12, color: Colors.white70),
-                              ),
-                            ],
+                                const SizedBox(height: 2),
+                                Text(
+                                  contact.role,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
@@ -117,7 +125,7 @@ class NetworkScreen extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(
                         contact.perk,
-                        style: const TextStyle(fontSize: 12, color: Colors.white54),
+                        style: const TextStyle(fontSize: 12, color: Colors.white70),
                       ),
                       const SizedBox(height: 10),
                       Row(

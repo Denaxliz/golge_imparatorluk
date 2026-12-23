@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../data/models/crisis_card_model.dart';
 
 class CrisisScreen extends StatelessWidget {
@@ -148,43 +148,47 @@ class CrisisScreen extends StatelessWidget {
     required Color accentColor,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
+    return Material(
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0xFF12151C),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: accentColor.withValues(alpha: 0.6)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                choice.label,
-                style: const TextStyle(fontSize: 13, color: Colors.white),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                border: Border.all(color: accentColor, width: 1.8),
-                borderRadius: BorderRadius.circular(6),
-                color: accentColor.withValues(alpha: 0.12),
-              ),
-              child: Text(
-                choice.stampText,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.0,
-                  color: accentColor,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Ink(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF12151C),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: accentColor.withValues(alpha: 0.6)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  choice.label,
+                  style: const TextStyle(fontSize: 13, color: Colors.white),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  border: Border.all(color: accentColor, width: 1.8),
+                  borderRadius: BorderRadius.circular(6),
+                  color: accentColor.withValues(alpha: 0.12),
+                ),
+                child: Text(
+                  choice.stampText,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.0,
+                    color: accentColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
