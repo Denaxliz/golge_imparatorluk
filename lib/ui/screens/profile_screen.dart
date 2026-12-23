@@ -6,8 +6,11 @@ import '../../data/models/player_profile_model.dart';
 import '../../data/models/profile_photo_slot_model.dart';
 import '../../data/services/save_service.dart';
 import '../../models/achievement_model.dart';
+import '../../models/event_log_model.dart';
 import '../../services/photo_moderation_service.dart';
+import '../../services/rank_service.dart';
 import '../../widgets/achievements_section.dart';
+import '../../widgets/event_log_section.dart';
 import '../../widgets/profile_photo_slots_section.dart';
 import '../../widgets/settings_section.dart';
 
@@ -15,6 +18,10 @@ class ProfileScreen extends StatefulWidget {
   final PlayerProfileModel? initialProfile;
   final List<ProfilePhotoSlotModel>? initialPhotoSlots;
   final List<AchievementModel> achievements;
+  final RankInfo? currentRank;
+  final double rankProgress;
+  final List<EventLogModel> eventLogs;
+  final bool showEventLog;
   final bool sfxEnabled;
   final bool musicEnabled;
   final ValueChanged<PlayerProfileModel> onSave;
@@ -30,6 +37,10 @@ class ProfileScreen extends StatefulWidget {
     this.initialProfile,
     this.initialPhotoSlots,
     this.achievements = const [],
+    this.currentRank,
+    this.rankProgress = 0.0,
+    this.eventLogs = const [],
+    this.showEventLog = false,
     this.sfxEnabled = true,
     this.musicEnabled = true,
     required this.onSave,
@@ -337,6 +348,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
+          if (widget.currentRank != null) ...[
+            const SizedBox(height: 14),
+            _buildRankBadgeCard(widget.currentRank!),
+          ],
           const SizedBox(height: 14),
           const Text(
             'Yedek Simge Avatarı Seç',
@@ -391,6 +406,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               achievements: widget.achievements,
               onClaimReward: widget.onClaimAchievement!,
             ),
+          ],
+          if (widget.showEventLog) ...[
+            const SizedBox(height: 18),
+            EventLogSection(events: widget.eventLogs),
           ],
           if (widget.onSfxChanged != null && widget.onMusicChanged != null) ...[
             const SizedBox(height: 18),
@@ -455,6 +474,99 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           const SizedBox(height: 10),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRankBadgeCard(RankInfo rank) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141820),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: rank.color.withValues(alpha: 0.65),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: rank.color.withValues(alpha: 0.16),
+            blurRadius: 12,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: rank.color.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(rank.icon, size: 18, color: rank.color),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'GÜNCEL RÜTBE / UNVAN',
+                      style: TextStyle(
+                        fontSize: 9,
+                        letterSpacing: 1.1,
+                        color: Colors.white54,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      rank.title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: rank.color,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: rank.color.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: rank.color.withValues(alpha: 0.55)),
+                ),
+                child: Text(
+                  'Kademe ${rank.tier + 1}/5',
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                    color: rank.color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: widget.rankProgress.clamp(0.0, 1.0),
+              minHeight: 5,
+              backgroundColor: const Color(0xFF232937),
+              valueColor: AlwaysStoppedAnimation<Color>(rank.color),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            rank.nextRequirementHint,
+            style: const TextStyle(fontSize: 10.5, color: Colors.white60),
+          ),
         ],
       ),
     );

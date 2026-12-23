@@ -13,8 +13,11 @@ import 'data/seed/region_seed.dart';
 import 'data/services/save_service.dart';
 import 'logic/economy_engine.dart';
 import 'models/achievement_model.dart';
+import 'models/event_log_model.dart';
 import 'models/rival_move_model.dart';
 import 'services/achievement_service.dart';
+import 'services/event_log_service.dart';
+import 'services/rank_service.dart';
 import 'services/rival_ai_service.dart';
 import 'services/sound_service.dart';
 import 'services/synergy_service.dart';
@@ -25,6 +28,7 @@ import 'ui/screens/market_screen.dart';
 import 'ui/screens/network_screen.dart';
 import 'ui/screens/profile_screen.dart';
 import 'widgets/animated_balance_text.dart';
+import 'widgets/danger_vignette_overlay.dart';
 import 'widgets/floating_feedback_overlay.dart';
 import 'widgets/navigation_menu.dart';
 import 'widgets/weekly_report_dialog.dart';
@@ -83,6 +87,8 @@ class _MainGameShellState extends State<MainGameShell> {
   final RivalAiService _rivalAiService = RivalAiService();
   final SoundService _soundService = SoundService();
   final SynergyService _synergyService = const SynergyService();
+  final RankService _rankService = const RankService();
+  final EventLogService _eventLogService = EventLogService();
   late List<AssetModel> _assets;
   late List<ContactModel> _contacts;
   late List<RegionModel> _regions;
@@ -91,6 +97,10 @@ class _MainGameShellState extends State<MainGameShell> {
   List<AchievementModel> _achievements = const [];
   RivalMoveModel? _latestRivalMove;
   RivalMoveModel? _pendingRivalMove;
+  RankInfo _currentRank = RankService.citizen;
+  double _rankProgress = 0.0;
+  List<EventLogModel> _eventLogs = const [];
+  Set<String> _knownUnlockedRegionIds = {};
   bool _sfxEnabled = true;
   bool _musicEnabled = true;
 
@@ -169,6 +179,7 @@ class _MainGameShellState extends State<MainGameShell> {
     _achievementState = const AchievementProgressState();
     _latestRivalMove = null;
     _pendingRivalMove = null;
+    _eventLogs = const [];
     final eval = _achievementService.evaluate(
       state: _achievementState,
       regions: _regions,
@@ -177,6 +188,11 @@ class _MainGameShellState extends State<MainGameShell> {
     );
     _achievements = eval.achievements;
     _achievementState = eval.updatedState;
+    _knownUnlockedRegionIds = _regions
+        .where((r) => _shadowNetwork >= r.requiredNetwork)
+        .map((r) => r.id)
+        .toSet();
+    _syncRankAndRegions(notifyAndLog: false);
   }
 
   Future<void> _loadInitialData() async {
@@ -186,6 +202,7 @@ class _MainGameShellState extends State<MainGameShell> {
     final data = await _saveService.loadGame();
     final savedAchievements = await _achievementService.loadState();
     final savedRivalMove = await _rivalAiService.loadLastMove();
+    final savedEventLogs = await _eventLogService.loadLogs();
     if (!mounted) return;
     setState(() {
       _sfxEnabled = _soundService.isSfxEnabled;
@@ -196,6 +213,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _achievementState = savedAchievements;
       _latestRivalMove = savedRivalMove;
       _pendingRivalMove = null;
+      _eventLogs = savedEventLogs;
       _isProfileLoaded = true;
 
       if (data != null) {
@@ -227,8 +245,19 @@ class _MainGameShellState extends State<MainGameShell> {
         }
 
         final recruited = List<String>.from(data['recruitedContacts'] ?? []);
+        final savedContactLoyalties =
+            data['contactLoyalties'] as Map<String, dynamic>?;
         for (final c in _contacts) {
           c.isRecruited = recruited.contains(c.id);
+          if (c.isRecruited) {
+            // Eski kayıtlarla uyumluluk: kişi sadakati yoksa varsayılan 80 atanır.
+            final rawLoyalty =
+                (savedContactLoyalties?[c.id] as num?)?.toDouble() ??
+                    ContactModel.defaultLoyalty;
+            c.loyalty = rawLoyalty.clamp(0.0, 100.0);
+          } else {
+            c.loyalty = ContactModel.defaultLoyalty;
+          }
         }
 
         final savedAssets = data['assets'] as Map<String, dynamic>?;
@@ -254,7 +283,80 @@ class _MainGameShellState extends State<MainGameShell> {
       );
       _achievements = eval.achievements;
       _achievementState = eval.updatedState;
+      _knownUnlockedRegionIds = _regions
+          .where((r) => _shadowNetwork >= r.requiredNetwork)
+          .map((r) => r.id)
+          .toSet();
+      _syncRankAndRegions(notifyAndLog: false);
     });
+  }
+
+  void _recordEvent({
+    required EventLogCategory category,
+    required String title,
+    required String detail,
+  }) {
+    _eventLogs = _eventLogService.prependEvent(
+      _eventLogs,
+      week: _week,
+      category: category,
+      title: title,
+      detail: detail,
+    );
+    _eventLogService.saveLogs(_eventLogs);
+  }
+
+  void _syncRankAndRegions({bool notifyAndLog = true}) {
+    final weeklyIncome = _calculateWeeklyIncome();
+    final conqueredCount = _regions.where((r) => r.isConquered).length;
+    final newRank = _rankService.evaluateRank(
+      weeklyIncome: weeklyIncome,
+      conqueredRegionsCount: conqueredCount,
+    );
+    final newProgress = _rankService.progressToNextRank(
+      weeklyIncome: weeklyIncome,
+      conqueredRegionsCount: conqueredCount,
+    );
+
+    final didRankUp = notifyAndLog && newRank.tier > _currentRank.tier;
+    _currentRank = newRank;
+    _rankProgress = newProgress;
+
+    if (didRankUp) {
+      _recordEvent(
+        category: EventLogCategory.rankUp,
+        title: 'Yeni Rütbe: ${newRank.title}',
+        detail:
+            'Haftalık gelir (${MoneyFormatter.format(weeklyIncome)}) ve bölge kontrolünle ${newRank.title} unvanına yükseldin.',
+      );
+      _soundService.playReward();
+      if (mounted) {
+        FloatingFeedbackOverlay.show(
+          context,
+          text: 'YENİ RÜTBE: ${newRank.title.toUpperCase()}!',
+          color: newRank.color,
+          icon: newRank.icon,
+        );
+      }
+    }
+
+    // Yeni kilidi açılan bölgeleri İstihbarat Arşivi'ne kaydet
+    for (final region in _regions) {
+      final isUnlocked = _shadowNetwork >= region.requiredNetwork;
+      if (isUnlocked && !_knownUnlockedRegionIds.contains(region.id)) {
+        _knownUnlockedRegionIds.add(region.id);
+        if (notifyAndLog) {
+          _recordEvent(
+            category: EventLogCategory.regionUnlock,
+            title: '${region.name} Kilidi Açıldı',
+            detail:
+                'Gölge Ağın %${(_shadowNetwork * 100).round()} seviyesine ulaştı; ${region.name} artık operasyonlara açık.',
+          );
+        }
+      } else if (!isUnlocked) {
+        _knownUnlockedRegionIds.remove(region.id);
+      }
+    }
   }
 
   void _refreshAchievements({
@@ -311,6 +413,7 @@ class _MainGameShellState extends State<MainGameShell> {
         claimedIds: {..._achievementState.claimedIds, achievement.id},
       );
       _refreshAchievements(persist: true, notifyNewCompletion: false);
+      _syncRankAndRegions();
       _checkEndConditions();
     });
     _persistState();
@@ -432,7 +535,7 @@ class _MainGameShellState extends State<MainGameShell> {
     double upkeep = 0.0;
     for (final c in _contacts) {
       if (c.isRecruited) {
-        upkeep += (c.bribeCost * 0.05).clamp(0.05, 50.0);
+        upkeep += c.upkeep;
       }
     }
     for (final r in _regions) {
@@ -533,6 +636,7 @@ class _MainGameShellState extends State<MainGameShell> {
       }
 
       // Haftalık net kâr / gider hesabı
+      bool upkeepPaid = true;
       if (net >= 0) {
         _balance += net;
         extraMessage += ' Haftalık net kâr: +${MoneyFormatter.format(net)}.';
@@ -542,10 +646,32 @@ class _MainGameShellState extends State<MainGameShell> {
           _balance -= loss;
           extraMessage += ' Haftalık net gider: -${MoneyFormatter.format(loss)}.';
         } else {
+          upkeepPaid = false;
           _balance = 0;
           _loyalty = (_loyalty - 0.12).clamp(0.0, 1.0);
           extraMessage += ' Paylar ödenemedi! Sadakat -%12.';
         }
+      }
+
+      // Bağlı kişilerin haftalık sadakat değişimi
+      int criticalContacts = 0;
+      for (final c in _contacts) {
+        if (!c.isRecruited) continue;
+        if (!upkeepPaid) {
+          c.loyalty = (c.loyalty - 18.0).clamp(0.0, 100.0);
+        } else {
+          final weeklyDecay = _radar >= 0.60 ? 7.0 : 4.0;
+          c.loyalty = (c.loyalty - weeklyDecay).clamp(0.0, 100.0);
+        }
+        if (c.isCriticalLoyalty) {
+          criticalContacts++;
+        }
+      }
+      if (criticalContacts > 0) {
+        _radar = (_radar + (0.02 * criticalContacts)).clamp(0.0, 1.0);
+        _loyalty = (_loyalty - (0.02 * criticalContacts)).clamp(0.0, 1.0);
+        extraMessage +=
+            ' [AĞ] $criticalContacts kişinin sadakati kritik (Radar +%${criticalContacts * 2}).';
       }
 
       // Radar baskısı: %50 üstündeyse kartopu etkisiyle artar, altındaysa hafif soğur
@@ -575,7 +701,15 @@ class _MainGameShellState extends State<MainGameShell> {
           lowRadarWeeks: _achievementState.lowRadarWeeks + 1,
         );
       }
+      if (rivalMove.isHostileAction) {
+        _recordEvent(
+          category: EventLogCategory.rival,
+          title: '${rivalMove.familyName}: ${rivalMove.title}',
+          detail: rivalMove.description,
+        );
+      }
       _refreshAchievements();
+      _syncRankAndRegions();
       _checkEndConditions();
     });
     _rivalAiService.saveLastMove(rivalMove);
@@ -703,7 +837,13 @@ class _MainGameShellState extends State<MainGameShell> {
       _radar = (_radar + prop.radarImpact).clamp(0.0, 1.0);
       _shadowNetwork = (_shadowNetwork + prop.networkGain).clamp(0.0, 1.0);
       _inflation = (_inflation + prop.inflationImpact).clamp(0.0, 1.0);
+      _recordEvent(
+        category: EventLogCategory.property,
+        title: '${prop.title} Satın Alındı',
+        detail: '${region.name} • -${MoneyFormatter.format(prop.price)}',
+      );
       _refreshAchievements();
+      _syncRankAndRegions();
       _checkEndConditions();
     });
     _persistState();
@@ -742,6 +882,16 @@ class _MainGameShellState extends State<MainGameShell> {
 
     setState(() {
       prop.isSilent = !prop.isSilent;
+      _recordEvent(
+        category: EventLogCategory.silent,
+        title: prop.isSilent
+            ? '${prop.title} Paravan Modunda'
+            : '${prop.title} Aktifleştirildi',
+        detail: prop.isSilent
+            ? 'Gelir %0 • Haftalık Radar -%3'
+            : 'Haftalık gelir akışı (+${MoneyFormatter.format(prop.weeklyIncome)}/hf) yeniden başladı.',
+      );
+      _syncRankAndRegions();
     });
     _persistState();
 
@@ -799,7 +949,14 @@ class _MainGameShellState extends State<MainGameShell> {
       _shadowNetwork = (_shadowNetwork + networkBonus).clamp(0.0, 1.0);
       _radar = (_radar + radarDelta).clamp(0.0, 1.0);
       _inflation = (_inflation + inflationDelta).clamp(0.0, 1.0);
+      _recordEvent(
+        category: EventLogCategory.upgrade,
+        title: '${prop.title} Sv.${prop.level} Oldu',
+        detail:
+            'Maliyet: -${MoneyFormatter.format(cost)} • Yeni gelir: +${MoneyFormatter.format(prop.weeklyIncome)}/hf',
+      );
       _refreshAchievements();
+      _syncRankAndRegions();
       _checkEndConditions();
     });
     _persistState();
@@ -885,6 +1042,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _showToast('Bu hamle için yetersiz bakiye!');
       return;
     }
+    final activeCard = initialCrisisDeck[_crisisIndex];
     setState(() {
       _balance += choice.balanceDelta;
       _radar = (_radar + choice.radarDelta).clamp(0.0, 1.0);
@@ -892,6 +1050,12 @@ class _MainGameShellState extends State<MainGameShell> {
       _shadowNetwork = (_shadowNetwork + choice.networkDelta).clamp(0.0, 1.0);
       _loyalty = (_loyalty + choice.loyaltyDelta).clamp(0.0, 1.0);
       _crisisIndex = (_crisisIndex + 1) % initialCrisisDeck.length;
+      _recordEvent(
+        category: EventLogCategory.crisis,
+        title: '[${choice.stampText}] ${activeCard.title}',
+        detail: choice.resultMessage,
+      );
+      _syncRankAndRegions();
       _checkEndConditions();
     });
     _soundService.playAlert();
@@ -923,9 +1087,11 @@ class _MainGameShellState extends State<MainGameShell> {
     setState(() {
       _balance -= contact.bribeCost;
       contact.isRecruited = true;
+      contact.loyalty = ContactModel.defaultLoyalty;
       _radar = (_radar + contact.radarImpact).clamp(0.0, 1.0);
       _shadowNetwork = (_shadowNetwork + contact.networkGain).clamp(0.0, 1.0);
       _refreshAchievements();
+      _syncRankAndRegions();
       _checkEndConditions();
     });
     _persistState();
@@ -944,6 +1110,38 @@ class _MainGameShellState extends State<MainGameShell> {
     );
     final actionText = contact.layer == ContactLayer.boss ? 'devralındı' : 'ağa bağlandı';
     _showToast('${contact.name} $actionText!');
+  }
+
+  void _payContactHushMoney(ContactModel contact) {
+    if (!contact.isRecruited || contact.loyalty >= 99.5) return;
+    final cost = contact.hushMoneyCost;
+    if (_balance < cost) {
+      _showToast('Sus payı için yetersiz bakiye!');
+      return;
+    }
+
+    setState(() {
+      _balance -= cost;
+      contact.loyalty = (contact.loyalty + 28.0).clamp(0.0, 100.0);
+      _loyalty = (_loyalty + 0.02).clamp(0.0, 1.0);
+    });
+    _persistState();
+    _soundService.playPurchaseOrCash();
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '-${MoneyFormatter.format(cost)}',
+      color: const Color(0xFFFF4D4F),
+      icon: Icons.payments_outlined,
+    );
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '${contact.name}: Sadakat %${contact.loyalty.round()}',
+      color: const Color(0xFF4ADE80),
+      icon: Icons.verified_user_outlined,
+    );
+    _showToast(
+      '${contact.name} sus payını aldı (Sadakat: %${contact.loyalty.round()}).',
+    );
   }
 
   void _showToast(String msg) {
@@ -989,6 +1187,7 @@ class _MainGameShellState extends State<MainGameShell> {
           _saveService.clearSave();
           _achievementService.clearState();
           _rivalAiService.clearLastMove();
+          _eventLogService.clearLogs();
           setState(_initGame);
         },
       );
@@ -1016,6 +1215,7 @@ class _MainGameShellState extends State<MainGameShell> {
         contacts: _contacts,
         currentNetwork: _shadowNetwork,
         onRecruit: _recruitContact,
+        onPayHushMoney: _payContactHushMoney,
       ),
       CrisisScreen(
         currentCard: initialCrisisDeck[_crisisIndex],
@@ -1027,6 +1227,10 @@ class _MainGameShellState extends State<MainGameShell> {
         initialProfile: _profile,
         initialPhotoSlots: _photoSlots,
         achievements: _achievements,
+        currentRank: _currentRank,
+        rankProgress: _rankProgress,
+        eventLogs: _eventLogs,
+        showEventLog: true,
         sfxEnabled: _sfxEnabled,
         musicEnabled: _musicEnabled,
         isEditing: true,
@@ -1042,34 +1246,43 @@ class _MainGameShellState extends State<MainGameShell> {
       ),
     ];
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildTopStatusPanel(),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: screens[_selectedIndex],
-              ),
+    return Stack(
+      children: [
+        Scaffold(
+          body: SafeArea(
+            child: Column(
+              children: [
+                _buildTopStatusPanel(),
+                Expanded(
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: screens[_selectedIndex],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
+          bottomNavigationBar: NavigationMenu(
+            items: _navItems,
+            selectedIndex: _selectedIndex,
+            onItemSelected: (index) {
+              if (index != _selectedIndex) {
+                if (index == 3) {
+                  _soundService.playAlert();
+                } else {
+                  _soundService.playClick();
+                }
+              }
+              setState(() => _selectedIndex = index);
+            },
+          ),
         ),
-      ),
-      bottomNavigationBar: NavigationMenu(
-        items: _navItems,
-        selectedIndex: _selectedIndex,
-        onItemSelected: (index) {
-          if (index != _selectedIndex) {
-            if (index == 3) {
-              _soundService.playAlert();
-            } else {
-              _soundService.playClick();
-            }
-          }
-          setState(() => _selectedIndex = index);
-        },
-      ),
+        DangerVignetteOverlay(
+          isHighRadar: _radar >= 0.70,
+          isCrisisActive: _selectedIndex == 3,
+        ),
+      ],
     );
   }
 
@@ -1094,45 +1307,84 @@ class _MainGameShellState extends State<MainGameShell> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              InkWell(
-                onTap: _openEditProfile,
-                borderRadius: BorderRadius.circular(20),
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 8, top: 2, bottom: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircleAvatar(
-                        radius: 12,
-                        backgroundColor: avatarColor.withValues(alpha: 0.2),
-                        backgroundImage: _topAvatarPhotoBytes != null
-                            ? MemoryImage(_topAvatarPhotoBytes!)
-                            : null,
-                        child: _topAvatarPhotoBytes == null
-                            ? Icon(avatarIcon, size: 14, color: avatarColor)
-                            : null,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        (_profile?.codename ?? 'GÖLGE').toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 10,
-                          letterSpacing: 1.0,
-                          color: avatarColor,
-                          fontWeight: FontWeight.bold,
+              Expanded(
+                child: InkWell(
+                  onTap: _openEditProfile,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8, top: 2, bottom: 2),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 12,
+                          backgroundColor: avatarColor.withValues(alpha: 0.2),
+                          backgroundImage: _topAvatarPhotoBytes != null
+                              ? MemoryImage(_topAvatarPhotoBytes!)
+                              : null,
+                          child: _topAvatarPhotoBytes == null
+                              ? Icon(avatarIcon, size: 14, color: avatarColor)
+                              : null,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '• HF $_week • AP $_actionPoints/$_maxActionPoints',
-                        style: const TextStyle(
-                          fontSize: 10,
-                          letterSpacing: 0.8,
-                          color: Colors.white60,
-                          fontWeight: FontWeight.w600,
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            (_profile?.codename ?? 'GÖLGE').toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              letterSpacing: 0.9,
+                              color: avatarColor,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _currentRank.color.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: _currentRank.color.withValues(alpha: 0.6),
+                              width: 0.9,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _currentRank.icon,
+                                size: 10,
+                                color: _currentRank.color,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                _currentRank.title,
+                                style: TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: _currentRank.color,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '• HF $_week • AP $_actionPoints/$_maxActionPoints',
+                          style: const TextStyle(
+                            fontSize: 9.5,
+                            letterSpacing: 0.6,
+                            color: Colors.white60,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

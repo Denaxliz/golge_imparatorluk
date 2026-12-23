@@ -55,6 +55,10 @@ class SaveService {
           .where((c) => c.isRecruited)
           .map((c) => c.id)
           .toList(),
+      'contactLoyalties': {
+        for (final c in contacts)
+          if (c.isRecruited) c.id: c.loyalty.clamp(0.0, 100.0),
+      },
       'assets': {
         for (final a in assets)
           a.id: {
