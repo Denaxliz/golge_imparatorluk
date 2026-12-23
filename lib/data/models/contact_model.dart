@@ -47,6 +47,9 @@ class ContactModel {
   /// Tek seferlik sus payı bedeli.
   double get hushMoneyCost => (upkeep * 2.5).clamp(0.25, 180.0);
 
+  /// İhanet riskini sıfırlayan Köstebek / Güvenlik Taraması bedeli.
+  double get securityScanCost => (upkeep * 1.8).clamp(0.50, 120.0);
+
   /// İlgili haftada özel eylem henüz kullanılmadıysa true döner.
   bool canUseWeeklyAction(int currentWeek) =>
       isRecruited && lastActionWeek < currentWeek;

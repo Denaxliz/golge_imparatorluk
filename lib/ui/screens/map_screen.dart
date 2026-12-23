@@ -15,6 +15,7 @@ class MapScreen extends StatefulWidget {
   final double currentNetwork;
   final double upgradeCostMultiplier;
   final bool counterOpReady;
+  final int truceWeeksRemaining;
   final RivalMoveModel? latestRivalMove;
   final EconomicCycleInfo? economicCycle;
   final void Function(RegionModel region, PropertyModel property) onBuyProperty;
@@ -33,6 +34,7 @@ class MapScreen extends StatefulWidget {
     required this.currentNetwork,
     this.upgradeCostMultiplier = 1.0,
     this.counterOpReady = true,
+    this.truceWeeksRemaining = 0,
     this.latestRivalMove,
     this.economicCycle,
     required this.onBuyProperty,
@@ -200,6 +202,39 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                   economicCycle: widget.economicCycle,
                 ),
               ),
+              if (widget.truceWeeksRemaining > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  height: 30,
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: const Color(0xFF2DD4BF).withValues(alpha: 0.75),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.handshake_rounded,
+                        size: 12,
+                        color: Color(0xFF2DD4BF),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${widget.truceWeeksRemaining}hf',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF2DD4BF),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (widget.onOpenRivalOps != null) ...[
                 const SizedBox(width: 6),
                 SizedBox(

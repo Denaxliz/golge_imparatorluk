@@ -29,6 +29,8 @@ class SaveService {
     required int rivalHostileMovesCount,
     required int lastCounterOpWeek,
     required int rivalSuppressedUntilWeek,
+    required int rivalTruceUntilWeek,
+    required int intelFiles,
     required ActiveLoanModel? activeLoan,
     required List<ResolvedCrisisRecord> resolvedCrises,
     required List<AssetModel> assets,
@@ -67,6 +69,8 @@ class SaveService {
       'rivalHostileMovesCount': rivalHostileMovesCount,
       'lastCounterOpWeek': lastCounterOpWeek,
       'rivalSuppressedUntilWeek': rivalSuppressedUntilWeek,
+      'rivalTruceUntilWeek': rivalTruceUntilWeek,
+      'intelFiles': intelFiles,
       'activeLoan': activeLoan?.toJson(),
       'resolvedCrises':
           resolvedCrises.take(5).map((r) => r.toJson()).toList(),

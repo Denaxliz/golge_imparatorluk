@@ -102,7 +102,7 @@ class ContactActionService {
         return const ContactSpecialActionInfo(
           type: ContactSpecialActionType.intelGain,
           label: 'İstihbarat Al',
-          effectHint: '1 AP • Ağ +%3',
+          effectHint: '1 AP • Ağ +%3 • +1 Şantaj Dosyası',
           networkBonus: 0.03,
           icon: Icons.travel_explore_rounded,
           accentColor: Color(0xFFC084FC),
@@ -114,7 +114,7 @@ class ContactActionService {
           return const ContactSpecialActionInfo(
             type: ContactSpecialActionType.intelGain,
             label: 'İstihbarat Al',
-            effectHint: '1 AP • Ağ +%4 & Radar -%3',
+            effectHint: '1 AP • Ağ +%4 • Radar -%3 • +1 Şantaj Dosyası',
             networkBonus: 0.04,
             radarReduction: 0.03,
             icon: Icons.psychology_alt_rounded,
@@ -124,7 +124,7 @@ class ContactActionService {
         return const ContactSpecialActionInfo(
           type: ContactSpecialActionType.intelGain,
           label: 'İstihbarat Al',
-          effectHint: '1 AP • Ağ +%2',
+          effectHint: '1 AP • Ağ +%2 • +1 Şantaj Dosyası',
           networkBonus: 0.02,
           icon: Icons.travel_explore_rounded,
           accentColor: Color(0xFFC084FC),

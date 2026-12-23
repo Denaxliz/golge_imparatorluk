@@ -13,8 +13,12 @@ class CrisisScreen extends StatefulWidget {
   final GameMode gameMode;
   final List<ContactModel> contacts;
   final List<ResolvedCrisisRecord> resolvedCrises;
-  final void Function(CrisisChoice choice, {ContactModel? helperContact})
-      onChoose;
+  final int intelFiles;
+  final void Function(
+    CrisisChoice choice, {
+    ContactModel? helperContact,
+    bool usedIntelFile,
+  }) onChoose;
 
   const CrisisScreen({
     super.key,
@@ -24,6 +28,7 @@ class CrisisScreen extends StatefulWidget {
     required this.gameMode,
     required this.contacts,
     required this.resolvedCrises,
+    this.intelFiles = 0,
     required this.onChoose,
   });
 
@@ -111,9 +116,24 @@ class _CrisisScreenState extends State<CrisisScreen>
     );
   }
 
+  CrisisChoice _buildIntelFileChoice() {
+    return const CrisisChoice(
+      label:
+          'Dosyayı Masaya Koy (1 Dosya) — Para ve Radar cezası olmadan krizi anında kapat.',
+      stampText: 'ŞANTAJ',
+      resultMessage:
+          'Şantaj dosyasını masaya koydun; karşı taraf tek kelime etmeden geri çekildi.',
+      balanceDelta: 0.0,
+      radarDelta: 0.0,
+      networkDelta: 0.0,
+      loyaltyDelta: 0.0,
+    );
+  }
+
   Future<void> _triggerChoice(
     CrisisChoice choice, {
     ContactModel? helperContact,
+    bool usedIntelFile = false,
   }) async {
     if (_isStamping) return;
 
@@ -124,12 +144,16 @@ class _CrisisScreenState extends State<CrisisScreen>
         ? choice.loyaltyDelta * widget.gameMode.crisisPenaltyMultiplier
         : choice.loyaltyDelta;
 
-    final bool isClean =
-        helperContact != null || (effectiveRadar <= 0 && effectiveLoyalty >= 0);
+    final bool isClean = usedIntelFile ||
+        helperContact != null ||
+        (effectiveRadar <= 0 && effectiveLoyalty >= 0);
 
     setState(() {
       _isStamping = true;
-      if (helperContact != null) {
+      if (usedIntelFile) {
+        _activeStampLabel = 'ŞANTAJLA KAPATILDI';
+        _activeStampColor = const Color(0xFFD4AF37);
+      } else if (helperContact != null) {
         _activeStampLabel = 'BAĞLANTI ÇÖZDÜ';
         _activeStampColor = const Color(0xFF38BDF8);
       } else if (isClean) {
@@ -145,7 +169,11 @@ class _CrisisScreenState extends State<CrisisScreen>
     if (!mounted) return;
 
     setState(() => _isStamping = false);
-    widget.onChoose(choice, helperContact: helperContact);
+    widget.onChoose(
+      choice,
+      helperContact: helperContact,
+      usedIntelFile: usedIntelFile,
+    );
   }
 
   @override
@@ -179,6 +207,45 @@ class _CrisisScreenState extends State<CrisisScreen>
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD4AF37).withValues(
+                        alpha: widget.intelFiles > 0 ? 0.18 : 0.06,
+                      ),
+                      border: Border.all(
+                        color: const Color(0xFFD4AF37).withValues(
+                          alpha: widget.intelFiles > 0 ? 0.8 : 0.3,
+                        ),
+                      ),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.folder_special_rounded,
+                          size: 11,
+                          color: widget.intelFiles > 0
+                              ? const Color(0xFFD4AF37)
+                              : Colors.white38,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'ŞANTAJ: ${widget.intelFiles}',
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            color: widget.intelFiles > 0
+                                ? const Color(0xFFD4AF37)
+                                : Colors.white38,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -346,6 +413,26 @@ class _CrisisScreenState extends State<CrisisScreen>
                         ),
                       ),
                     ],
+                    // Şantaj Dosyası Özel Butonu (Elde en az 1 dosya varsa)
+                    if (widget.intelFiles >= 1) ...[
+                      const SizedBox(height: 10),
+                      _buildStampOption(
+                        choice: _buildIntelFileChoice(),
+                        accentColor: const Color(0xFFD4AF37),
+                        helperTag:
+                            'ŞANTAJ DOSYASI • ELDE: ${widget.intelFiles} DOSYA',
+                        extraPositiveBadges: const [
+                          'Bakiye 0 TL',
+                          'Radar %0',
+                          'Anında Temiz Kapanış',
+                        ],
+                        extraNegativeBadge: '-1 Şantaj Dosyası',
+                        onTap: () => _triggerChoice(
+                          _buildIntelFileChoice(),
+                          usedIntelFile: true,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -427,10 +514,12 @@ class _CrisisScreenState extends State<CrisisScreen>
     required Color accentColor,
     required VoidCallback onTap,
     String? helperTag,
+    List<String> extraPositiveBadges = const [],
     String? extraNegativeBadge,
   }) {
     final impactBadges = _buildImpactBadges(
       choice,
+      extraPositiveBadges: extraPositiveBadges,
       extraNegativeBadge: extraNegativeBadge,
     );
 
@@ -523,11 +612,16 @@ class _CrisisScreenState extends State<CrisisScreen>
 
   List<Widget> _buildImpactBadges(
     CrisisChoice choice, {
+    List<String> extraPositiveBadges = const [],
     String? extraNegativeBadge,
   }) {
     final badges = <Widget>[];
     final penaltyMult = widget.gameMode.crisisPenaltyMultiplier;
     final radarMult = widget.gameMode.radarGainMultiplier;
+
+    for (final text in extraPositiveBadges) {
+      badges.add(_impactChip(text: text, isPositive: true));
+    }
 
     if (choice.balanceDelta != 0) {
       final effectiveBal = choice.balanceDelta < 0

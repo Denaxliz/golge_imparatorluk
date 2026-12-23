@@ -96,6 +96,8 @@ class _MainGameShellState extends State<MainGameShell> {
   int _rivalHostileMovesCount = 0;
   int _lastCounterOpWeek = 0;
   int _rivalSuppressedUntilWeek = 0;
+  int _rivalTruceUntilWeek = 0;
+  int _intelFiles = 0;
   bool _endlessConquestAnnounced = false;
   bool _isPerkDialogOpen = false;
 
@@ -204,6 +206,8 @@ class _MainGameShellState extends State<MainGameShell> {
     _rivalHostileMovesCount = 0;
     _lastCounterOpWeek = 0;
     _rivalSuppressedUntilWeek = 0;
+    _rivalTruceUntilWeek = 0;
+    _intelFiles = 0;
     _endlessConquestAnnounced = false;
     _isGameOver = false;
     _isVictory = false;
@@ -292,6 +296,9 @@ class _MainGameShellState extends State<MainGameShell> {
             (data['lastCounterOpWeek'] as num?)?.toInt() ?? 0;
         _rivalSuppressedUntilWeek =
             (data['rivalSuppressedUntilWeek'] as num?)?.toInt() ?? 0;
+        _rivalTruceUntilWeek =
+            (data['rivalTruceUntilWeek'] as num?)?.toInt() ?? 0;
+        _intelFiles = (data['intelFiles'] as num?)?.toInt() ?? 0;
         final rawActiveLoan = data['activeLoan'];
         if (rawActiveLoan is Map<String, dynamic>) {
           final parsedLoan = ActiveLoanModel.fromJson(rawActiveLoan);
@@ -517,6 +524,8 @@ class _MainGameShellState extends State<MainGameShell> {
     _showToast('${info.title} yeteneği aktif edildi (${info.shortEffect})!');
   }
 
+  int get _truceWeeksRemaining => (_rivalTruceUntilWeek - _week).clamp(0, 99);
+
   Future<void> _openRivalCounterOps() async {
     final usedThisWeek = _lastCounterOpWeek >= _week;
     final suppressedRemaining =
@@ -529,6 +538,7 @@ class _MainGameShellState extends State<MainGameShell> {
       currentBalance: _balance,
       usedThisWeek: usedThisWeek,
       suppressedWeeksRemaining: suppressedRemaining,
+      truceWeeksRemaining: _truceWeeksRemaining,
     );
     if (selectedOp == null || !mounted) return;
     _executeRivalCounterOp(selectedOp);
@@ -537,6 +547,10 @@ class _MainGameShellState extends State<MainGameShell> {
   void _executeRivalCounterOp(RivalCounterOpSpec spec) {
     if (_lastCounterOpWeek >= _week) {
       _showToast('Bu hafta karşı operasyon hakkını zaten kullandın.');
+      return;
+    }
+    if (spec.type == RivalCounterOpType.signTruce && _truceWeeksRemaining > 0) {
+      _showToast('Kuzgun Ailesi ile ateşkes zaten yürürlükte.');
       return;
     }
     if (_balance < spec.cost) {
@@ -557,13 +571,14 @@ class _MainGameShellState extends State<MainGameShell> {
       switch (spec.type) {
         case RivalCounterOpType.mediaLeak:
           _rivalSuppressedUntilWeek = _week + 2;
+          _intelFiles++;
           _shadowNetwork = (_shadowNetwork + 0.02).clamp(0.0, 1.0);
           _radar = (_radar + _scaledRadarDelta(0.01)).clamp(0.0, 1.0);
           headline =
               'KARŞI OPERASYON: Kuzgun Ailesi\'ne ait belgeler sızdı; rakip örgüt 2 hafta savunmaya çekildi.';
           logDetail =
-              'Maliyet: -${MoneyFormatter.formatTl(spec.cost)} • Rakip 2 hafta bastırıldı, Ağ +%2.';
-          floatText = 'KUZGUN BASTIRILDI (2 HF)!';
+              'Maliyet: -${MoneyFormatter.formatTl(spec.cost)} • Rakip 2 hafta bastırıldı, +1 Şantaj Dosyası, Ağ +%2.';
+          floatText = 'KUZGUN BASTIRILDI • +1 ŞANTAJ DOSYASI';
           break;
 
         case RivalCounterOpType.marketCounter:
@@ -585,6 +600,7 @@ class _MainGameShellState extends State<MainGameShell> {
         case RivalCounterOpType.poachAgent:
           const reward = 3800.0;
           _balance += reward;
+          _intelFiles++;
           _rivalSuppressedUntilWeek = _week + 2;
           _shadowNetwork = (_shadowNetwork + 0.08).clamp(0.0, 1.0);
           _radar = (_radar + _scaledRadarDelta(0.10)).clamp(0.0, 1.0);
@@ -592,8 +608,17 @@ class _MainGameShellState extends State<MainGameShell> {
           headline =
               'SON DAKİKA: Kuzgun Ailesi\'nin kilit ismi taraf değiştirdi; yeraltında güç dengesi değişti!';
           logDetail =
-              'Net +1.600,00 TL ganimet • Ağ +%8 • Rakip 2 hafta bastırıldı • Radar +%10.';
-          floatText = 'AJAN AYARTILDI! +Ağ %8';
+              'Net +1.600,00 TL • +1 Şantaj Dosyası • Ağ +%8 • Rakip 2 hafta bastırıldı • Radar +%10.';
+          floatText = 'AJAN AYARTILDI • +1 ŞANTAJ DOSYASI';
+          break;
+
+        case RivalCounterOpType.signTruce:
+          _rivalTruceUntilWeek = _week + 5;
+          headline =
+              'ATEŞKES İMZALANDI: Kuzgun Ailesi ile 5 haftalık geçici ateşkes yürürlüğe girdi.';
+          logDetail =
+              'Maliyet: -${MoneyFormatter.formatTl(spec.cost)} • 5 hafta boyunca rakip aile hamle yapmayacak.';
+          floatText = '5 HAFTALIK ATEŞKES İMZALANDI!';
           break;
       }
 
@@ -763,6 +788,8 @@ class _MainGameShellState extends State<MainGameShell> {
       rivalHostileMovesCount: _rivalHostileMovesCount,
       lastCounterOpWeek: _lastCounterOpWeek,
       rivalSuppressedUntilWeek: _rivalSuppressedUntilWeek,
+      rivalTruceUntilWeek: _rivalTruceUntilWeek,
+      intelFiles: _intelFiles,
       activeLoan: _activeLoan,
       resolvedCrises: _resolvedCrises,
       assets: _assets,
@@ -1031,6 +1058,7 @@ class _MainGameShellState extends State<MainGameShell> {
           assets: _assets,
           gameMode: _gameMode,
           isSuppressed: nextWeek <= _rivalSuppressedUntilWeek,
+          isTruceActive: nextWeek <= _rivalTruceUntilWeek,
         );
     final net = income - upkeep - loanPayment - rivalMove.incomePenalty;
     String extraMessage = '';
@@ -1270,6 +1298,7 @@ class _MainGameShellState extends State<MainGameShell> {
         assets: _assets,
         gameMode: _gameMode,
         isSuppressed: nextWeek <= _rivalSuppressedUntilWeek,
+        isTruceActive: nextWeek <= _rivalTruceUntilWeek,
       );
     }
 
@@ -1558,35 +1587,54 @@ class _MainGameShellState extends State<MainGameShell> {
   void _handleCrisisChoice(
     CrisisChoice choice, {
     ContactModel? helperContact,
+    bool usedIntelFile = false,
   }) {
+    if (usedIntelFile && _intelFiles <= 0) {
+      _showToast('Elde Şantaj Dosyası bulunmuyor!');
+      return;
+    }
+
     final penaltyMult = _gameMode.crisisPenaltyMultiplier;
-    final effectiveBalanceDelta = choice.balanceDelta < 0
-        ? choice.balanceDelta * penaltyMult
-        : choice.balanceDelta;
+    final effectiveBalanceDelta = usedIntelFile
+        ? 0.0
+        : (choice.balanceDelta < 0
+            ? choice.balanceDelta * penaltyMult
+            : choice.balanceDelta);
     if (_balance + effectiveBalanceDelta < 0) {
       _showToast('Bu hamle için yetersiz bakiye!');
       return;
     }
-    final effectiveRadarDelta = _scaledRadarDelta(choice.radarDelta);
-    final effectiveLoyaltyDelta = choice.loyaltyDelta < 0
-        ? choice.loyaltyDelta * penaltyMult
-        : choice.loyaltyDelta;
+    final effectiveRadarDelta =
+        usedIntelFile ? 0.0 : _scaledRadarDelta(choice.radarDelta);
+    final effectiveLoyaltyDelta = usedIntelFile
+        ? 0.0
+        : (choice.loyaltyDelta < 0
+            ? choice.loyaltyDelta * penaltyMult
+            : choice.loyaltyDelta);
 
     final activeCard = initialCrisisDeck[_crisisIndex];
-    final isCleanClosure = helperContact != null ||
+    final isCleanClosure = usedIntelFile ||
+        helperContact != null ||
         (effectiveRadarDelta <= 0 && effectiveLoyaltyDelta >= 0);
-    final outcomeLabel = helperContact != null
-        ? 'BAĞLANTI ÇÖZDÜ'
-        : (isCleanClosure ? 'DOSYA KAPATILDI' : 'HASAR ALINDI');
+    final outcomeLabel = usedIntelFile
+        ? 'ŞANTAJLA KAPATILDI'
+        : (helperContact != null
+            ? 'BAĞLANTI ÇÖZDÜ'
+            : (isCleanClosure ? 'DOSYA KAPATILDI' : 'HASAR ALINDI'));
 
     setState(() {
-      _balance += effectiveBalanceDelta;
-      _radar = (_radar + effectiveRadarDelta).clamp(0.0, 1.0);
-      _inflation = (_inflation + choice.inflationDelta).clamp(0.0, 1.0);
-      _shadowNetwork = (_shadowNetwork + choice.networkDelta).clamp(0.0, 1.0);
-      _loyalty = (_loyalty + effectiveLoyaltyDelta).clamp(0.0, 1.0);
-      if (helperContact != null) {
-        helperContact.loyalty = (helperContact.loyalty - 10.0).clamp(0.0, 100.0);
+      if (usedIntelFile) {
+        _intelFiles = (_intelFiles - 1).clamp(0, 999);
+      } else {
+        _balance += effectiveBalanceDelta;
+        _radar = (_radar + effectiveRadarDelta).clamp(0.0, 1.0);
+        _inflation = (_inflation + choice.inflationDelta).clamp(0.0, 1.0);
+        _shadowNetwork = (_shadowNetwork + choice.networkDelta).clamp(0.0, 1.0);
+        _loyalty = (_loyalty + effectiveLoyaltyDelta).clamp(0.0, 1.0);
+        if (helperContact != null) {
+          helperContact.loyalty =
+              (helperContact.loyalty - 10.0).clamp(0.0, 100.0);
+        }
       }
       _resolvedCrisesCount++;
       _resolvedCrises = [
@@ -1605,7 +1653,9 @@ class _MainGameShellState extends State<MainGameShell> {
       _recordEvent(
         category: EventLogCategory.crisis,
         title: '[${choice.stampText}] ${activeCard.title}',
-        detail: '$outcomeLabel • ${choice.resultMessage}',
+        detail: usedIntelFile
+            ? 'Şantaj Dosyası kullanıldı — Para ve Radar cezası olmadan dosya kapatıldı.'
+            : '$outcomeLabel • ${choice.resultMessage}',
       );
       _syncRankAndRegions();
       _checkEndConditions();
@@ -1617,15 +1667,19 @@ class _MainGameShellState extends State<MainGameShell> {
     }
     FloatingFeedbackOverlay.show(
       context,
-      text: outcomeLabel,
-      color: helperContact != null
-          ? const Color(0xFF38BDF8)
+      text: usedIntelFile ? 'ŞANTAJLA KAPATILDI (-1 Dosya)' : outcomeLabel,
+      color: usedIntelFile
+          ? const Color(0xFFD4AF37)
+          : (helperContact != null
+              ? const Color(0xFF38BDF8)
+              : (isCleanClosure
+                  ? const Color(0xFF4ADE80)
+                  : const Color(0xFFFF4D4F))),
+      icon: usedIntelFile
+          ? Icons.folder_special_rounded
           : (isCleanClosure
-              ? const Color(0xFF4ADE80)
-              : const Color(0xFFFF4D4F)),
-      icon: isCleanClosure
-          ? Icons.verified_rounded
-          : Icons.warning_amber_rounded,
+              ? Icons.verified_rounded
+              : Icons.warning_amber_rounded),
     );
     if (effectiveBalanceDelta != 0) {
       final isGain = effectiveBalanceDelta > 0;
@@ -1749,6 +1803,7 @@ class _MainGameShellState extends State<MainGameShell> {
           break;
 
         case ContactSpecialActionType.intelGain:
+          _intelFiles++;
           _shadowNetwork =
               (_shadowNetwork + action.networkBonus).clamp(0.0, 1.0);
           if (action.radarReduction > 0) {
@@ -1757,11 +1812,11 @@ class _MainGameShellState extends State<MainGameShell> {
           final netPct = (action.networkBonus * 100).round();
           final radPct = (action.radarReduction * 100).round();
           floatingText = radPct > 0
-              ? '+Ağ %$netPct • Radar -%$radPct'
-              : 'İSTİHBARAT: +Ağ %$netPct';
+              ? '+1 Şantaj Dosyası • +Ağ %$netPct'
+              : '+1 Şantaj Dosyası • +Ağ %$netPct';
           toastMessage = radPct > 0
-              ? '${contact.name} brifingi: Gölge Ağı +%$netPct, Radar -%$radPct.'
-              : '${contact.name} sokak istihbaratı getirdi: Gölge Ağı +%$netPct.';
+              ? '${contact.name} brifingi: +1 Şantaj Dosyası, Ağ +%$netPct, Radar -%$radPct.'
+              : '${contact.name} gizli dosya getirdi: +1 Şantaj Dosyası, Ağ +%$netPct.';
           break;
       }
 
@@ -1779,6 +1834,46 @@ class _MainGameShellState extends State<MainGameShell> {
       icon: action.icon,
     );
     _showToast(toastMessage);
+  }
+
+  void _runSecurityScan(ContactModel contact) {
+    if (!contact.isRecruited || !contact.isLowLoyalty) return;
+    final cost = contact.securityScanCost;
+    if (_balance < cost) {
+      _showToast('Güvenlik taraması için yetersiz bakiye!');
+      return;
+    }
+    if (!_consumeActionPoint()) return;
+
+    setState(() {
+      _balance -= cost;
+      contact.loyalty = 85.0;
+      _loyalty = (_loyalty + 0.03).clamp(0.0, 1.0);
+      _radar = (_radar - 0.02).clamp(0.0, 1.0);
+      _recordEvent(
+        category: EventLogCategory.silent,
+        title: 'Güvenlik Taraması: ${contact.name}',
+        detail:
+            'Köstebek riski temizlendi; sadakat %85 seviyesine çıktı ve Radar -%2 düştü.',
+      );
+    });
+    _persistState();
+    _soundService.playReward();
+    FloatingFeedbackOverlay.show(
+      context,
+      text: 'TARAMA TEMİZ: ${contact.name} (%85)',
+      color: const Color(0xFF2DD4BF),
+      icon: Icons.radar_rounded,
+    );
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '-${MoneyFormatter.formatTl(cost)}',
+      color: const Color(0xFFFF4D4F),
+      icon: Icons.payments_outlined,
+    );
+    _showToast(
+      '${contact.name} güvenlik taramasından geçti: İhanet riski sıfırlandı (%85).',
+    );
   }
 
   void _showToast(String msg) {
@@ -1841,6 +1936,7 @@ class _MainGameShellState extends State<MainGameShell> {
         currentNetwork: _shadowNetwork,
         upgradeCostMultiplier: upgradeCostMult,
         counterOpReady: counterOpReady,
+        truceWeeksRemaining: _truceWeeksRemaining,
         latestRivalMove: _latestRivalMove,
         economicCycle: _currentCycle,
         onBuyProperty: _buyProperty,
@@ -1862,10 +1958,13 @@ class _MainGameShellState extends State<MainGameShell> {
         contacts: _contacts,
         currentNetwork: _shadowNetwork,
         currentWeek: _week,
+        intelFiles: _intelFiles,
+        truceWeeksRemaining: _truceWeeksRemaining,
         counterOpReady: counterOpReady,
         onRecruit: _recruitContact,
         onPayHushMoney: _payContactHushMoney,
         onUseSpecialAction: _useContactSpecialAction,
+        onSecurityScan: _runSecurityScan,
         onOpenRivalOps: _openRivalCounterOps,
       ),
       CrisisScreen(
@@ -1875,6 +1974,7 @@ class _MainGameShellState extends State<MainGameShell> {
         gameMode: _gameMode,
         contacts: _contacts,
         resolvedCrises: _resolvedCrises,
+        intelFiles: _intelFiles,
         onChoose: _handleCrisisChoice,
       ),
       ProfileScreen(

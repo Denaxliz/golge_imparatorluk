@@ -42,7 +42,20 @@ class RivalAiService {
     required List<AssetModel> assets,
     GameMode gameMode = GameMode.standard,
     bool isSuppressed = false,
+    bool isTruceActive = false,
   }) {
+    if (isTruceActive) {
+      return RivalMoveModel(
+        week: targetWeek,
+        type: RivalMoveType.none,
+        title: 'Ateşkes Yürürlükte',
+        description:
+            'Kuzgun Ailesi ile imzalanan geçici ateşkes nedeniyle bu hafta hiçbir rakip hamlesi yapılmadı.',
+        tickerHeadline:
+            'ATEŞKES YÜRÜRLÜKTE: Kuzgun Ailesi ile yapılan anlaşma gereği bölgede çatışma durdu.',
+      );
+    }
+
     // Karşı operasyonla bastırılmışsa hamle olasılığı ve şiddeti ciddi oranda düşer.
     final suppressionPenalty = isSuppressed ? -0.35 : 0.0;
     final actionChance = (0.50 +

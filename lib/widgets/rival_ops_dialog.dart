@@ -6,6 +6,7 @@ enum RivalCounterOpType {
   mediaLeak,
   marketCounter,
   poachAgent,
+  signTruce,
 }
 
 class RivalCounterOpSpec {
@@ -37,8 +38,9 @@ class RivalCounterOpSpec {
       riskColor: Color(0xFF4ADE80),
       cost: 350.0,
       summary:
-          'Kuzgun Ailesi\'nin paravan hesaplarını basına sızdırarak 2 hafta boyunca etkilerini zayıflat.',
-      effectBadges: '1 AP • Rakip Baskısı ↓ (2 Hf) • Ağ +%2 • Radar +%1',
+          'Kuzgun Ailesi\'nin paravan hesaplarını basına sızdır; 2 hafta baskılarını zayıflat ve gizli belge elde et.',
+      effectBadges:
+          '1 AP • Rakip ↓ (2 Hf) • +1 Şantaj Dosyası • Ağ +%2 • Radar +%1',
       icon: Icons.newspaper_rounded,
     ),
     RivalCounterOpSpec(
@@ -59,10 +61,21 @@ class RivalCounterOpSpec {
       riskColor: Color(0xFFFF4D4F),
       cost: 2200.0,
       summary:
-          'Kuzgun Ailesi\'nin kilit bir yöneticisini tarafına çek; yüksek ganimet ve büyük ağ sıçraması elde et.',
+          'Kuzgun Ailesi\'nin kilit bir yöneticisini tarafına çek; yüksek ganimet, şantaj dosyası ve ağ sıçraması kazan.',
       effectBadges:
-          '1 AP • +3.800 TL • Ağ +%8 • Rakip ↓ (2 Hf) • Radar +%10',
+          '1 AP • +3.800 TL • +1 Şantaj Dosyası • Ağ +%8 • Radar +%10',
       icon: Icons.psychology_alt_rounded,
+    ),
+    RivalCounterOpSpec(
+      type: RivalCounterOpType.signTruce,
+      title: 'Ateşkes İmzala (5 Hafta)',
+      riskTag: 'ANLAŞMA',
+      riskColor: Color(0xFF2DD4BF),
+      cost: 3000.0,
+      summary:
+          'Kuzgun Ailesi ile 5 haftalık geçici ateşkes imzala. Süre boyunca rakip aile hiçbir sabotaj hamlesi yapamaz.',
+      effectBadges: '1 AP • 5 Hafta Sıfır Rakip Hamlesi • Radar Artışı Yok',
+      icon: Icons.handshake_rounded,
     ),
   ];
 }
@@ -74,6 +87,7 @@ class RivalOpsDialog extends StatelessWidget {
   final double currentBalance;
   final bool usedThisWeek;
   final int suppressedWeeksRemaining;
+  final int truceWeeksRemaining;
 
   const RivalOpsDialog({
     super.key,
@@ -82,6 +96,7 @@ class RivalOpsDialog extends StatelessWidget {
     required this.currentBalance,
     required this.usedThisWeek,
     required this.suppressedWeeksRemaining,
+    required this.truceWeeksRemaining,
   });
 
   static Future<RivalCounterOpSpec?> show(
@@ -91,6 +106,7 @@ class RivalOpsDialog extends StatelessWidget {
     required double currentBalance,
     required bool usedThisWeek,
     required int suppressedWeeksRemaining,
+    required int truceWeeksRemaining,
   }) {
     return showDialog<RivalCounterOpSpec>(
       context: context,
@@ -100,6 +116,7 @@ class RivalOpsDialog extends StatelessWidget {
         currentBalance: currentBalance,
         usedThisWeek: usedThisWeek,
         suppressedWeeksRemaining: suppressedWeeksRemaining,
+        truceWeeksRemaining: truceWeeksRemaining,
       ),
     );
   }
@@ -165,7 +182,42 @@ class RivalOpsDialog extends StatelessWidget {
                   ),
                 ],
               ),
-              if (suppressedWeeksRemaining > 0) ...[
+              if (truceWeeksRemaining > 0) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2DD4BF).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: const Color(0xFF2DD4BF).withValues(alpha: 0.65),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.handshake_rounded,
+                        size: 15,
+                        color: Color(0xFF2DD4BF),
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          'ATEŞKES AKTİF • Kalan süre: $truceWeeksRemaining hafta (Kuzgun Ailesi hamle yapamaz).',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF2DD4BF),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else if (suppressedWeeksRemaining > 0) ...[
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -217,7 +269,23 @@ class RivalOpsDialog extends StatelessWidget {
 
   Widget _buildOpCard(BuildContext context, RivalCounterOpSpec spec) {
     final canAfford = currentBalance >= spec.cost;
-    final canExecute = !usedThisWeek && actionPoints > 0 && canAfford;
+    final isDuplicateTruce =
+        spec.type == RivalCounterOpType.signTruce && truceWeeksRemaining > 0;
+    final canExecute =
+        !usedThisWeek && !isDuplicateTruce && actionPoints > 0 && canAfford;
+
+    String buttonLabel;
+    if (isDuplicateTruce) {
+      buttonLabel = 'Ateşkes Zaten Aktif ($truceWeeksRemaining hf)';
+    } else if (usedThisWeek) {
+      buttonLabel = 'Bu Hafta Kullanıldı';
+    } else if (actionPoints <= 0) {
+      buttonLabel = 'AP Yetersiz';
+    } else if (!canAfford) {
+      buttonLabel = 'Yetersiz Bakiye (${MoneyFormatter.formatTl(spec.cost)})';
+    } else {
+      buttonLabel = 'BAŞLAT • ${MoneyFormatter.formatTl(spec.cost)}';
+    }
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -298,13 +366,7 @@ class RivalOpsDialog extends StatelessWidget {
               onPressed:
                   canExecute ? () => Navigator.of(context).pop(spec) : null,
               child: Text(
-                usedThisWeek
-                    ? 'Bu Hafta Kullanıldı'
-                    : (actionPoints <= 0
-                        ? 'AP Yetersiz'
-                        : (!canAfford
-                            ? 'Yetersiz Bakiye (${MoneyFormatter.formatTl(spec.cost)})'
-                            : 'BAŞLAT • ${MoneyFormatter.formatTl(spec.cost)}')),
+                buttonLabel,
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w900,

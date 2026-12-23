@@ -9,10 +9,13 @@ class NetworkScreen extends StatefulWidget {
   final List<ContactModel> contacts;
   final double currentNetwork;
   final int currentWeek;
+  final int intelFiles;
+  final int truceWeeksRemaining;
   final bool counterOpReady;
   final void Function(ContactModel contact) onRecruit;
   final void Function(ContactModel contact) onPayHushMoney;
   final void Function(ContactModel contact) onUseSpecialAction;
+  final void Function(ContactModel contact) onSecurityScan;
   final VoidCallback onOpenRivalOps;
 
   const NetworkScreen({
@@ -20,10 +23,13 @@ class NetworkScreen extends StatefulWidget {
     required this.contacts,
     required this.currentNetwork,
     required this.currentWeek,
+    this.intelFiles = 0,
+    this.truceWeeksRemaining = 0,
     required this.counterOpReady,
     required this.onRecruit,
     required this.onPayHushMoney,
     required this.onUseSpecialAction,
+    required this.onSecurityScan,
     required this.onOpenRivalOps,
   });
 
@@ -90,6 +96,27 @@ class _NetworkScreenState extends State<NetworkScreen> {
                 ),
               ),
             ),
+            if (widget.truceWeeksRemaining > 0) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: const Color(0xFF2DD4BF).withValues(alpha: 0.75),
+                  ),
+                ),
+                child: Text(
+                  'Ateşkes ${widget.truceWeeksRemaining}hf',
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF2DD4BF),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
             if (betrayalRiskCount > 0) ...[
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -264,6 +291,14 @@ class _NetworkScreenState extends State<NetworkScreen> {
               label: 'ORT. SADAKAT',
               value: recruitedCount == 0 ? '—' : '%${avgLoyalty.round()}',
               valueColor: avgColor,
+            ),
+          ),
+          Container(width: 1, height: 24, color: const Color(0xFF252D3D)),
+          Expanded(
+            child: _buildSummaryStat(
+              label: 'ŞANTAJ',
+              value: '${widget.intelFiles} Dosya',
+              valueColor: const Color(0xFFF3E5AB),
             ),
           ),
         ],
@@ -684,6 +719,38 @@ class _NetworkScreenState extends State<NetworkScreen> {
               ),
             ],
           ),
+          if (hasBetrayalRisk) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 30,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF2DD4BF),
+                  backgroundColor:
+                      const Color(0xFF2DD4BF).withValues(alpha: 0.12),
+                  side: BorderSide(
+                    color: const Color(0xFF2DD4BF).withValues(alpha: 0.75),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                ),
+                onPressed: () => widget.onSecurityScan(contact),
+                icon: const Icon(Icons.radar_rounded, size: 13),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Güvenlik Taraması (1 AP • ${MoneyFormatter.formatTl(contact.securityScanCost)}) — İhaneti Sıfırla',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
           if (canUseAction) ...[
             const SizedBox(height: 5),
             Text(
