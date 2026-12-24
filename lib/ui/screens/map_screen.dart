@@ -187,119 +187,145 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
 
     return Material(
       color: Colors.transparent,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final mapHeight = (constraints.maxHeight * 0.33).clamp(140.0, 182.0);
+          final useScrollFallback = constraints.maxHeight < 500;
+
+          final propertyStrip = ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: selectedRegion.properties.length,
+            itemBuilder: (context, index) {
+              final prop = selectedRegion.properties[index];
+              return _buildVisualPropertyCard(selectedRegion, prop, isLocked);
+            },
+          );
+
+          final content = Column(
+            mainAxisSize:
+                useScrollFallback ? MainAxisSize.min : MainAxisSize.max,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: NewsTicker(
-                  week: widget.week,
-                  radar: widget.radar,
-                  inflation: widget.inflation,
-                  shadowNetwork: widget.currentNetwork,
-                  ownedPropertiesCount: ownedPropertiesCount,
-                  conqueredRegionsCount: conqueredRegionsCount,
-                  latestRivalMove: widget.latestRivalMove,
-                  economicCycle: widget.economicCycle,
-                  latestTabloidHeadline: widget.latestTabloidHeadline,
-                ),
-              ),
-              if (widget.truceWeeksRemaining > 0) ...[
-                const SizedBox(width: 6),
-                Container(
-                  height: 30,
-                  padding: const EdgeInsets.symmetric(horizontal: 7),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: const Color(0xFF2DD4BF).withValues(alpha: 0.75),
+              Row(
+                children: [
+                  Expanded(
+                    child: NewsTicker(
+                      week: widget.week,
+                      radar: widget.radar,
+                      inflation: widget.inflation,
+                      shadowNetwork: widget.currentNetwork,
+                      ownedPropertiesCount: ownedPropertiesCount,
+                      conqueredRegionsCount: conqueredRegionsCount,
+                      latestRivalMove: widget.latestRivalMove,
+                      economicCycle: widget.economicCycle,
+                      latestTabloidHeadline: widget.latestTabloidHeadline,
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.handshake_rounded,
-                        size: 12,
-                        color: Color(0xFF2DD4BF),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${widget.truceWeeksRemaining}hf',
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF2DD4BF),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (widget.onOpenRivalOps != null) ...[
-                const SizedBox(width: 6),
-                SizedBox(
-                  height: 30,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: widget.counterOpReady
-                          ? const Color(0xFFE9D5FF)
-                          : Colors.white54,
-                      backgroundColor: const Color(0xFFC084FC).withValues(
-                        alpha: widget.counterOpReady ? 0.18 : 0.06,
-                      ),
-                      side: BorderSide(
-                        color: const Color(0xFFC084FC).withValues(
-                          alpha: widget.counterOpReady ? 0.8 : 0.35,
-                        ),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      shape: RoundedRectangleBorder(
+                  if (widget.truceWeeksRemaining > 0) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      height: 30,
+                      padding: const EdgeInsets.symmetric(horizontal: 7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color:
+                              const Color(0xFF2DD4BF).withValues(alpha: 0.75),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.handshake_rounded,
+                            size: 12,
+                            color: Color(0xFF2DD4BF),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${widget.truceWeeksRemaining}hf',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF2DD4BF),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    onPressed: widget.onOpenRivalOps,
-                    icon: const Icon(Icons.visibility_rounded, size: 12),
-                    label: Text(
-                      widget.counterOpReady ? 'Karşı Op' : 'Op ✓',
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
+                  ],
+                  if (widget.onOpenRivalOps != null) ...[
+                    const SizedBox(width: 6),
+                    SizedBox(
+                      height: 30,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: widget.counterOpReady
+                              ? const Color(0xFFE9D5FF)
+                              : Colors.white54,
+                          backgroundColor: const Color(0xFFC084FC).withValues(
+                            alpha: widget.counterOpReady ? 0.18 : 0.06,
+                          ),
+                          side: BorderSide(
+                            color: const Color(0xFFC084FC).withValues(
+                              alpha: widget.counterOpReady ? 0.8 : 0.35,
+                            ),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        onPressed: widget.onOpenRivalOps,
+                        icon: const Icon(Icons.visibility_rounded, size: 12),
+                        label: Text(
+                          widget.counterOpReady ? 'Karşı Op' : 'Op ✓',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ],
+                  ],
+                ],
+              ),
+              const SizedBox(height: 6),
+              _buildInteractiveTurkeyMap(
+                safeIndex,
+                selectedRegion,
+                height: mapHeight,
+              ),
+              const SizedBox(height: 7),
+              _buildSelectedRegionHeader(selectedRegion, isLocked),
+              const SizedBox(height: 6),
+              if (useScrollFallback)
+                SizedBox(height: 226, child: propertyStrip)
+              else
+                Expanded(child: propertyStrip),
+              const SizedBox(height: 2),
             ],
-          ),
-          const SizedBox(height: 8),
-          _buildInteractiveTurkeyMap(safeIndex, selectedRegion),
-          const SizedBox(height: 10),
-          _buildSelectedRegionHeader(selectedRegion, isLocked),
-          const SizedBox(height: 8),
-          Expanded(
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: selectedRegion.properties.length,
-              itemBuilder: (context, index) {
-                final prop = selectedRegion.properties[index];
-                return _buildVisualPropertyCard(selectedRegion, prop, isLocked);
-              },
-            ),
-          ),
-          const SizedBox(height: 4),
-        ],
+          );
+
+          if (useScrollFallback) {
+            return SingleChildScrollView(child: content);
+          }
+          return content;
+        },
       ),
     );
   }
 
-  Widget _buildInteractiveTurkeyMap(int selectedIndex, RegionModel selectedRegion) {
+  Widget _buildInteractiveTurkeyMap(
+    int selectedIndex,
+    RegionModel selectedRegion, {
+    double height = 175,
+  }) {
     final isMarmara = selectedRegion.id == 'marmara';
 
     return Container(
-      height: 195,
+      height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFF2B3242)),
@@ -883,8 +909,9 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
           ),
           // Alt bilgi ve satın alma / yükseltme / paravan alanı
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            padding: const EdgeInsets.fromLTRB(9, 6, 9, 7),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
@@ -892,24 +919,24 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                     color: isLocked
                         ? Colors.white38
                         : (isSilentMode ? Colors.white70 : Colors.white),
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 1),
                 Text(
                   prop.subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 9.8,
                     color: isLocked ? Colors.white24 : Colors.white60,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -921,7 +948,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 9.8,
                           fontWeight: FontWeight.w600,
                           color: isLocked
                               ? Colors.white24
@@ -931,28 +958,32 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      isSilentMode
-                          ? 'Radar -%3/hf'
-                          : (prop.canUpgrade
-                              ? 'Sv.${prop.level + 1}: Ağ +${(prop.upgradeNetworkGain * 100).round()}%'
-                              : 'Ağ +${(prop.totalNetworkContribution * 100).round()}%'),
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: isLocked
-                            ? Colors.white24
-                            : (isSilentMode
-                                ? const Color(0xFF7DD3FC)
-                                : const Color(0xFFD4AF37)),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        isSilentMode
+                            ? 'Radar -%3/hf'
+                            : (prop.canUpgrade
+                                ? 'Sv.${prop.level + 1}: Ağ +${(prop.upgradeNetworkGain * 100).round()}%'
+                                : 'Ağ +${(prop.totalNetworkContribution * 100).round()}%'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 9.8,
+                          color: isLocked
+                              ? Colors.white24
+                              : (isSilentMode
+                                  ? const Color(0xFF7DD3FC)
+                                  : const Color(0xFFD4AF37)),
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 7),
+                const SizedBox(height: 5),
                 SizedBox(
                   width: double.infinity,
-                  height: 32,
+                  height: 30,
                   child: _buildPropertyActionButton(
                     region: region,
                     prop: prop,
@@ -960,10 +991,10 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                   ),
                 ),
                 if (prop.isOwned) ...[
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 4),
                   SizedBox(
                     width: double.infinity,
-                    height: 26,
+                    height: 25,
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: isSilentMode
@@ -974,7 +1005,10 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                               ? const Color(0xFF4ADE80).withValues(alpha: 0.65)
                               : const Color(0xFF475569),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 0,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(7),
                         ),
@@ -985,12 +1019,12 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         isSilentMode
                             ? Icons.play_arrow_rounded
                             : Icons.visibility_off_outlined,
-                        size: 13,
+                        size: 12,
                       ),
                       label: Text(
                         isSilentMode ? 'Aktif Et' : 'Sessize Al',
                         style: const TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -1017,7 +1051,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
           backgroundColor: const Color(0xFF1E3A5F),
           foregroundColor: const Color(0xFF38BDF8),
           side: const BorderSide(color: Color(0xFF38BDF8), width: 1.0),
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
           ),
@@ -1040,7 +1074,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
           foregroundColor: const Color(0xFF4ADE80),
           disabledBackgroundColor: const Color(0xFF1E3A2F),
           disabledForegroundColor: const Color(0xFF4ADE80),
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
           ),
@@ -1057,7 +1091,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       style: ElevatedButton.styleFrom(
         backgroundColor: isLocked ? Colors.grey.shade800 : const Color(0xFFD4AF37),
         foregroundColor: Colors.black,
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
         ),

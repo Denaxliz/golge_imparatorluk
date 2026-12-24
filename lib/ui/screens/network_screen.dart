@@ -21,6 +21,9 @@ class NetworkScreen extends StatefulWidget {
   final void Function(ContactModel contact) onSecurityScan;
   final void Function(SecurityUnitModel unit) onToggleSecurityUnit;
   final VoidCallback onOpenRivalOps;
+  final VoidCallback? onOpenPolitics;
+  final VoidCallback? onOpenSabotage;
+  final VoidCallback? onOpenAdvisors;
 
   const NetworkScreen({
     super.key,
@@ -37,6 +40,9 @@ class NetworkScreen extends StatefulWidget {
     required this.onSecurityScan,
     required this.onToggleSecurityUnit,
     required this.onOpenRivalOps,
+    this.onOpenPolitics,
+    this.onOpenSabotage,
+    this.onOpenAdvisors,
   });
 
   @override
@@ -87,108 +93,99 @@ class _NetworkScreenState extends State<NetworkScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Üst Başlık ve İhanet Riski Rozeti
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        // Üst Başlık ve İhanet Riski / Strateji Butonları
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 6,
           children: [
-            const Expanded(
-              child: Text(
-                'GÖLGE MECLİSİ & AĞ',
-                style: TextStyle(
-                  fontSize: 12,
-                  letterSpacing: 1.2,
-                  color: Color(0xFFD4AF37),
-                  fontWeight: FontWeight.bold,
-                ),
+            const Text(
+              'GÖLGE MECLİSİ & AĞ',
+              style: TextStyle(
+                fontSize: 12,
+                letterSpacing: 1.2,
+                color: Color(0xFFD4AF37),
+                fontWeight: FontWeight.bold,
               ),
             ),
-            if (widget.truceWeeksRemaining > 0) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: const Color(0xFF2DD4BF).withValues(alpha: 0.75),
-                  ),
-                ),
-                child: Text(
-                  'Ateşkes ${widget.truceWeeksRemaining}hf',
-                  style: const TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF2DD4BF),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
-            if (betrayalRiskCount > 0) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFF6B4A).withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.8),
-                  ),
-                ),
-                child: Text(
-                  '$betrayalRiskCount İHANET RİSKİ!',
-                  style: const TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFFFBBF24),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
-            Material(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
-              child: InkWell(
-                onTap: widget.onOpenRivalOps,
-                borderRadius: BorderRadius.circular(8),
-                child: Ink(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFC084FC).withValues(
-                      alpha: widget.counterOpReady ? 0.20 : 0.08,
+            Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (widget.truceWeeksRemaining > 0)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: const Color(0xFF2DD4BF).withValues(alpha: 0.75),
+                      ),
                     ),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: const Color(0xFFC084FC).withValues(
-                        alpha: widget.counterOpReady ? 0.85 : 0.35,
+                    child: Text(
+                      'Ateşkes ${widget.truceWeeksRemaining}hf',
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF2DD4BF),
                       ),
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.visibility_rounded,
-                        size: 12,
-                        color: widget.counterOpReady
-                            ? const Color(0xFFE9D5FF)
-                            : Colors.white54,
+                if (betrayalRiskCount > 0)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF6B4A).withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: const Color(0xFFF59E0B).withValues(alpha: 0.8),
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        widget.counterOpReady ? 'Karşı Op' : 'Karşı Op ✓',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: widget.counterOpReady
-                              ? const Color(0xFFE9D5FF)
-                              : Colors.white54,
-                        ),
+                    ),
+                    child: Text(
+                      '$betrayalRiskCount İHANET!',
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFFBBF24),
                       ),
-                    ],
+                    ),
                   ),
+                if (widget.onOpenAdvisors != null)
+                  _headerActionChip(
+                    label: 'Kurmaylar',
+                    icon: Icons.military_tech_rounded,
+                    color: const Color(0xFF4ADE80),
+                    active: true,
+                    onTap: widget.onOpenAdvisors!,
+                  ),
+                if (widget.onOpenPolitics != null)
+                  _headerActionChip(
+                    label: 'Siyaset',
+                    icon: Icons.how_to_vote_rounded,
+                    color: const Color(0xFFD4AF37),
+                    active: true,
+                    onTap: widget.onOpenPolitics!,
+                  ),
+                if (widget.onOpenSabotage != null)
+                  _headerActionChip(
+                    label: 'Sabotaj',
+                    icon: Icons.local_fire_department_rounded,
+                    color: const Color(0xFFFF6B6B),
+                    active: true,
+                    onTap: widget.onOpenSabotage!,
+                  ),
+                _headerActionChip(
+                  label: widget.counterOpReady ? 'Karşı Op' : 'Karşı Op ✓',
+                  icon: Icons.visibility_rounded,
+                  color: const Color(0xFFC084FC),
+                  active: widget.counterOpReady,
+                  onTap: widget.onOpenRivalOps,
                 ),
-              ),
+              ],
             ),
           ],
         ),
@@ -255,6 +252,48 @@ class _NetworkScreenState extends State<NetworkScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _headerActionChip({
+    required String label,
+    required IconData icon,
+    required Color color,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: active ? 0.18 : 0.07),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: color.withValues(alpha: active ? 0.8 : 0.35),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 11.5, color: active ? color : Colors.white54),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 9.8,
+                  fontWeight: FontWeight.w800,
+                  color: active ? Colors.white : Colors.white54,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

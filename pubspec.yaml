@@ -26,4 +26,9 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/feat_auction.jpg
+    - assets/images/feat_politics.jpg
+    - assets/images/feat_legacy.jpg
+    - assets/images/feat_sabotage.jpg
+    - assets/images/feat_event_container.jpg
     - assets/sounds/

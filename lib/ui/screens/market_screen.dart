@@ -9,10 +9,14 @@ class MarketScreen extends StatefulWidget {
   final EconomicCycleInfo economicCycle;
   final int cycleWeeksRemaining;
   final bool hasActiveLoan;
+  final bool isAuctionOpen;
+  final int weeksUntilAuction;
   final void Function(AssetModel asset, int qty, bool isBlackMarket) onBuy;
   final void Function(AssetModel asset, int qty, bool isBlackMarket) onSell;
   final VoidCallback onNextTurn;
   final VoidCallback onOpenBank;
+  final VoidCallback? onOpenAuction;
+  final VoidCallback? onOpenTenders;
 
   const MarketScreen({
     super.key,
@@ -20,10 +24,14 @@ class MarketScreen extends StatefulWidget {
     required this.economicCycle,
     required this.cycleWeeksRemaining,
     required this.hasActiveLoan,
+    this.isAuctionOpen = false,
+    this.weeksUntilAuction = 4,
     required this.onBuy,
     required this.onSell,
     required this.onNextTurn,
     required this.onOpenBank,
+    this.onOpenAuction,
+    this.onOpenTenders,
   });
 
   @override
@@ -126,44 +134,41 @@ class _MarketScreenState extends State<MarketScreen> {
         ),
         const SizedBox(height: 8),
 
-        // Ekonomik Dönem Rozeti & Gölge Banka Erişim Satırı
-        Row(
+        // Ekonomik Dönem Rozeti & Banka / Müzayede / İhaleler Şeridi
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                decoration: BoxDecoration(
-                  color: widget.economicCycle.color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(
-                    color: widget.economicCycle.color.withValues(alpha: 0.55),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      widget.economicCycle.icon,
-                      size: 14,
-                      color: widget.economicCycle.color,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        '${widget.economicCycle.title} (${widget.cycleWeeksRemaining} hf) • ${widget.economicCycle.effectSummary}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: widget.economicCycle.color,
-                        ),
-                      ),
-                    ),
-                  ],
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              decoration: BoxDecoration(
+                color: widget.economicCycle.color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  color: widget.economicCycle.color.withValues(alpha: 0.55),
                 ),
               ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    widget.economicCycle.icon,
+                    size: 13,
+                    color: widget.economicCycle.color,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    '${widget.economicCycle.title} (${widget.cycleWeeksRemaining} hf)',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: widget.economicCycle.color,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(width: 6),
             SizedBox(
               height: 30,
               child: OutlinedButton.icon(
@@ -189,7 +194,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 onPressed: widget.onOpenBank,
                 icon: const Icon(Icons.account_balance_rounded, size: 13),
                 label: Text(
-                  widget.hasActiveLoan ? 'Banka (Borç)' : 'Gölge Banka',
+                  widget.hasActiveLoan ? 'Banka (Borç)' : 'Banka',
                   style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
@@ -197,6 +202,67 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
               ),
             ),
+            if (widget.onOpenAuction != null)
+              SizedBox(
+                height: 30,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: widget.isAuctionOpen
+                        ? Colors.black
+                        : const Color(0xFFD4AF37),
+                    backgroundColor: widget.isAuctionOpen
+                        ? const Color(0xFFD4AF37)
+                        : const Color(0xFFD4AF37).withValues(alpha: 0.12),
+                    side: BorderSide(
+                      color: const Color(0xFFD4AF37).withValues(
+                        alpha: widget.isAuctionOpen ? 1.0 : 0.5,
+                      ),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                  ),
+                  onPressed: widget.onOpenAuction,
+                  icon: const Icon(Icons.gavel_rounded, size: 13),
+                  label: Text(
+                    widget.isAuctionOpen
+                        ? 'Müzayede!'
+                        : 'Müzayede (${widget.weeksUntilAuction}hf)',
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+            if (widget.onOpenTenders != null)
+              SizedBox(
+                height: 30,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF4ADE80),
+                    backgroundColor:
+                        const Color(0xFF4ADE80).withValues(alpha: 0.12),
+                    side: BorderSide(
+                      color: const Color(0xFF4ADE80).withValues(alpha: 0.65),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                  ),
+                  onPressed: widget.onOpenTenders,
+                  icon: const Icon(Icons.domain_verification_rounded, size: 13),
+                  label: const Text(
+                    'İhaleler',
+                    style: TextStyle(
+                      fontSize: 9.8,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
         const SizedBox(height: 8),

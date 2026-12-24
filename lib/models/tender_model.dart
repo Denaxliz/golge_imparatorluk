@@ -1,0 +1,107 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Büyük Kamu İhalelerine giriş yöntemi.
+enum TenderBidMethod {
+  cashOnly,
+  politicsBacked,
+  intelBlackmail,
+}
+
+/// Yüksek bütçeli ve yüksek pasif getirili kamu ihalesi modeli.
+class PublicTenderModel {
+  final String id;
+  final String title;
+  final String subtitle;
+  final double baseBidCost;
+  final double weeklyPassiveIncome;
+  final double weeklyMaintenance;
+  final double radarImpact;
+  final int prestigeBonus;
+  final Color accentColor;
+  final IconData icon;
+
+  const PublicTenderModel({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.baseBidCost,
+    required this.weeklyPassiveIncome,
+    required this.weeklyMaintenance,
+    required this.radarImpact,
+    required this.prestigeBonus,
+    required this.accentColor,
+    required this.icon,
+  });
+
+  /// Siyaset desteği aktifse %20 daha düşük maliyetle girilir.
+  double costForMethod(TenderBidMethod method) {
+    switch (method) {
+      case TenderBidMethod.cashOnly:
+        return baseBidCost;
+      case TenderBidMethod.politicsBacked:
+        return baseBidCost * 0.80;
+      case TenderBidMethod.intelBlackmail:
+        return baseBidCost * 0.65;
+    }
+  }
+}
+
+/// Oyuncunun seçtiği ihale ve teklif yöntemi.
+class TenderActionSelection {
+  final PublicTenderModel tender;
+  final TenderBidMethod method;
+
+  const TenderActionSelection({
+    required this.tender,
+    required this.method,
+  });
+}
+
+/// 3 Büyük Kamu İhalesi kataloğu.
+class TenderCatalog {
+  static const List<PublicTenderModel> allTenders = [
+    PublicTenderModel(
+      id: 'tender_factory_land',
+      title: 'Eski Fabrika Arazisi',
+      subtitle: 'Sanayi bölgesinde imar dönüşümlü dev arsa işletmesi',
+      baseBidCost: 22000.0,
+      weeklyPassiveIncome: 950.0,
+      weeklyMaintenance: 180.0,
+      radarImpact: 0.06,
+      prestigeBonus: 45,
+      accentColor: Color(0xFF4ADE80),
+      icon: Icons.factory_rounded,
+    ),
+    PublicTenderModel(
+      id: 'tender_highway_toll',
+      title: 'Otoyol Gişe İşletmesi',
+      subtitle: 'Şehirlerarası geçiş ücretlerinden düzenli haftalık nakit akışı',
+      baseBidCost: 48000.0,
+      weeklyPassiveIncome: 2300.0,
+      weeklyMaintenance: 420.0,
+      radarImpact: 0.09,
+      prestigeBonus: 95,
+      accentColor: Color(0xFF38BDF8),
+      icon: Icons.add_road_rounded,
+    ),
+    PublicTenderModel(
+      id: 'tender_port_privatization',
+      title: 'Liman Özelleştirmesi',
+      subtitle: 'Uluslararası konteyner limanı 20 yıllık işletme imtiyazı',
+      baseBidCost: 95000.0,
+      weeklyPassiveIncome: 4800.0,
+      weeklyMaintenance: 900.0,
+      radarImpact: 0.12,
+      prestigeBonus: 180,
+      accentColor: Color(0xFFD4AF37),
+      icon: Icons.directions_boat_filled_rounded,
+    ),
+  ];
+
+  static PublicTenderModel? findById(String id) {
+    for (final t in allTenders) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+}

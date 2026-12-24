@@ -2,23 +2,29 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/utils/money_formatter.dart';
 import '../../data/models/player_profile_model.dart';
 import '../../data/models/profile_photo_slot_model.dart';
 import '../../data/services/save_service.dart';
 import '../../models/achievement_model.dart';
+import '../../models/auction_item_model.dart';
 import '../../models/event_log_model.dart';
 import '../../models/game_mode_model.dart';
+import '../../models/legacy_model.dart';
 import '../../models/luxury_asset_model.dart';
 import '../../models/relationship_model.dart';
+import '../../models/scenario_model.dart';
 import '../../models/story_chapter_model.dart';
 import '../../services/perk_service.dart';
 import '../../services/photo_moderation_service.dart';
 import '../../services/rank_service.dart';
 import '../../widgets/achievements_section.dart';
+import '../../widgets/dialog_cover_banner.dart';
 import '../../widgets/event_log_section.dart';
 import '../../widgets/game_mode_selector.dart';
 import '../../widgets/luxury_and_relationships_section.dart';
 import '../../widgets/profile_photo_slots_section.dart';
+import '../../widgets/scenario_selector.dart';
 import '../../widgets/settings_section.dart';
 import '../../widgets/story_progress_section.dart';
 
@@ -33,8 +39,12 @@ class ProfileScreen extends StatefulWidget {
   final List<CompletedStoryRecord> completedStoryRecords;
   final bool showEventLog;
   final GameMode selectedGameMode;
+  final StartingScenario selectedScenario;
   final ValueChanged<GameMode>? onGameModeChanged;
-  final ValueChanged<GameMode>? onStartNewGameWithMode;
+  final ValueChanged<StartingScenario>? onScenarioChanged;
+  final void Function(GameMode mode, StartingScenario scenario)?
+      onStartNewGameWithMode;
+  final VoidCallback? onOpenShareCard;
   final double currentBalance;
   final int actionPoints;
   final int totalPrestige;
@@ -56,6 +66,9 @@ class ProfileScreen extends StatefulWidget {
   final bool musicEnabled;
   final bool isVip;
   final VoidCallback? onOpenVipStore;
+  final LegacyModel legacy;
+  final Set<String> ownedAuctionItemIds;
+  final VoidCallback? onAscendNewGeneration;
   final ValueChanged<PlayerProfileModel> onSave;
   final ValueChanged<List<ProfilePhotoSlotModel>>? onPhotoSlotsChanged;
   final void Function(AchievementModel achievement)? onClaimAchievement;
@@ -76,8 +89,11 @@ class ProfileScreen extends StatefulWidget {
     this.completedStoryRecords = const [],
     this.showEventLog = false,
     this.selectedGameMode = GameMode.standard,
+    this.selectedScenario = StartingScenario.classic,
     this.onGameModeChanged,
+    this.onScenarioChanged,
     this.onStartNewGameWithMode,
+    this.onOpenShareCard,
     this.currentBalance = 0.0,
     this.actionPoints = 0,
     this.totalPrestige = 0,
@@ -96,6 +112,9 @@ class ProfileScreen extends StatefulWidget {
     this.musicEnabled = true,
     this.isVip = false,
     this.onOpenVipStore,
+    this.legacy = const LegacyModel(),
+    this.ownedAuctionItemIds = const {},
+    this.onAscendNewGeneration,
     required this.onSave,
     this.onPhotoSlotsChanged,
     this.onClaimAchievement,
@@ -139,6 +158,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   late List<ProfilePhotoSlotModel> _photoSlots;
   late GameMode _selectedMode;
+  late StartingScenario _selectedScenario;
   int _activeTab = 0; // 0: Kimlik & Arşiv, 1: Yaşam & İlişkiler
   bool _isPhotoBusy = false;
 
@@ -153,6 +173,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     _selectedAvatar = widget.initialProfile?.avatarIndex ?? 0;
     _selectedMode = widget.selectedGameMode;
+    _selectedScenario = widget.selectedScenario;
     _photoSlots = widget.initialPhotoSlots != null
         ? List<ProfilePhotoSlotModel>.from(widget.initialPhotoSlots!)
         : ProfilePhotoSlotModel.createEmptySlots();
@@ -171,6 +192,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     if (widget.selectedGameMode != oldWidget.selectedGameMode) {
       _selectedMode = widget.selectedGameMode;
+    }
+    if (widget.selectedScenario != oldWidget.selectedScenario) {
+      _selectedScenario = widget.selectedScenario;
     }
   }
 
@@ -687,6 +711,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ],
+            if (widget.onOpenShareCard != null) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 38,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFF3E5AB),
+                    backgroundColor: const Color(0xFF18150E),
+                    side: const BorderSide(color: Color(0xFFD4AF37)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onPressed: widget.onOpenShareCard,
+                  icon: const Icon(Icons.share_rounded, size: 16),
+                  label: const Text(
+                    'İMPARATORLUK KARTINI OLUŞTUR (PAYLAŞ)',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ),
+            ],
             if (widget.currentRank != null) ...[
               const SizedBox(height: 14),
               _buildRankBadgeCard(widget.currentRank!),
@@ -748,6 +798,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
             if (widget.showEventLog) ...[
               const SizedBox(height: 18),
+              _buildLegacyAndAuctionCard(),
+              const SizedBox(height: 18),
               StoryProgressSection(
                 completedRecords: widget.completedStoryRecords,
               ),
@@ -799,6 +851,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             if (!widget.isEditing) ...[
               const SizedBox(height: 18),
+              ScenarioSelector(
+                selectedScenario: _selectedScenario,
+                onSelected: (scenario) {
+                  setState(() => _selectedScenario = scenario);
+                  widget.onScenarioChanged?.call(scenario);
+                },
+              ),
+              const SizedBox(height: 16),
               GameModeSelector(
                 selectedMode: _selectedMode,
                 onModeSelected: (mode) {
@@ -860,6 +920,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _showNewGameModeDialog() async {
     GameMode chosen = widget.selectedGameMode;
+    StartingScenario chosenScenario = widget.selectedScenario;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -870,7 +931,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             side: const BorderSide(color: Color(0xFF2B3242)),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
+            constraints: const BoxConstraints(maxWidth: 420),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -887,12 +948,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Mevcut ilerleme sıfırlanacak (profiliniz ve fotoğraflarınız korunur). Yeni oyun modunu seçin:',
+                    'Mevcut ilerleme sıfırlanacak (profil, miras ve fotoğraflar korunur). Senaryo ve mod seçin:',
                     style: TextStyle(
                       fontSize: 12,
                       color: Colors.white60,
                       height: 1.4,
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  ScenarioSelector(
+                    selectedScenario: chosenScenario,
+                    onSelected: (s) => setDialogState(() => chosenScenario = s),
                   ),
                   const SizedBox(height: 12),
                   GameModeSelector(
@@ -939,8 +1005,142 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
 
     if (confirmed == true) {
-      widget.onStartNewGameWithMode?.call(chosen);
+      widget.onStartNewGameWithMode?.call(chosen, chosenScenario);
     }
+  }
+
+  Widget _buildLegacyAndAuctionCard() {
+    final isEmperor = (widget.currentRank?.tier ?? 0) >= 4;
+    final nextGen = widget.legacy.nextGeneration();
+    final ownedAuctionItems = AuctionCatalog.pool
+        .where((i) => widget.ownedAuctionItemIds.contains(i.id))
+        .toList();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF141820),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFD4AF37).withValues(alpha: 0.55),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DialogCoverBanner(
+            imagePath: FeatureCoverAssets.legacy,
+            badgeText: 'MİRAS & VASİYET',
+            rightBadgeText: widget.legacy.generationLabel.toUpperCase(),
+            title: 'Hanedan Mirası & Koleksiyon',
+            subtitle: 'Yeni Nesil (New Game+) bonusları ve nadir müzayede parçaları',
+            accentColor: const Color(0xFFD4AF37),
+            fallbackIcon: Icons.account_tree_rounded,
+            height: 122,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.legacy.hasLegacy)
+                  Text(
+                    'Aktif Miras Bonusları: +%${(widget.legacy.legacyNetworkBonus * 100).round()} Başlangıç Ağı • +${MoneyFormatter.formatTl(widget.legacy.legacyCashBonus)} Miras Fonu${widget.legacy.legacyStartApBonus > 0 ? " • +${widget.legacy.legacyStartApBonus} Başlangıç AP" : ""}',
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: Color(0xFF4ADE80),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
+                else
+                  const Text(
+                    'İmparator rütbesine ulaştığında imparatorluğunu yeni nesle devredip kalıcı New Game+ miras bonusları kazanabilirsin.',
+                    style: TextStyle(fontSize: 10.5, color: Colors.white54),
+                  ),
+                if (ownedAuctionItems.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 5,
+                    children: ownedAuctionItems.map((item) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: item.accentColor.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: item.accentColor.withValues(alpha: 0.65),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(item.icon, size: 11, color: item.accentColor),
+                            const SizedBox(width: 4),
+                            Text(
+                              item.title,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.bold,
+                                color: item.accentColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+                if (widget.onAscendNewGeneration != null) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 36,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isEmperor
+                            ? const Color(0xFFD4AF37)
+                            : const Color(0xFF202636),
+                        foregroundColor:
+                            isEmperor ? Colors.black : Colors.white38,
+                        disabledBackgroundColor: const Color(0xFF202636),
+                        disabledForegroundColor: Colors.white38,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                      ),
+                      onPressed:
+                          isEmperor ? widget.onAscendNewGeneration : null,
+                      icon: Icon(
+                        isEmperor
+                            ? Icons.auto_awesome_rounded
+                            : Icons.lock_outline_rounded,
+                        size: 15,
+                      ),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          isEmperor
+                              ? 'İmparatorluğu Devret (Yeni Nesil: +%${(nextGen.legacyNetworkBonus * 100).round()} Ağ, +${MoneyFormatter.formatTl(nextGen.legacyCashBonus)})'
+                              : 'İmparatorluğu Devret (İmparator Rütbesi Gerekli)',
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildRankBadgeCard(RankInfo rank) {

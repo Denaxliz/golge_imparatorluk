@@ -6,11 +6,15 @@ import '../models/crisis_card_model.dart';
 import '../models/player_profile_model.dart';
 import '../models/profile_photo_slot_model.dart';
 import '../models/region_model.dart';
+import '../../models/advisor_model.dart';
+import '../../models/event_chain_model.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/loan_model.dart';
 import '../../models/luxury_asset_model.dart';
 import '../../models/message_model.dart';
+import '../../models/politics_model.dart';
 import '../../models/relationship_model.dart';
+import '../../models/scenario_model.dart';
 import '../../models/security_model.dart';
 import '../../models/story_chapter_model.dart';
 
@@ -53,6 +57,21 @@ class SaveService {
     required List<CompletedStoryRecord> completedStoryRecords,
     required List<SecurityUnitModel> securityUnits,
     required List<ShadowMessageModel> shadowMessages,
+    required Set<String> ownedAuctionItemIds,
+    required int lastCompletedAuctionWeek,
+    required PoliticsStateModel politicsState,
+    required String? manipulatedAssetId,
+    required int manipulatedAssetRecoverWeek,
+    required int lastManipulationWeek,
+    required ActiveEventChainState? activeEventChain,
+    required Set<String> completedEventChainIds,
+    required List<AdvisorModel> advisors,
+    required bool isInPrison,
+    required int prisonWeeksLeft,
+    required int prisonActionUsedWeek,
+    required Set<String> wonTenderIds,
+    required StartingScenario startingScenario,
+    required bool hasSeenOnboarding,
     required List<AssetModel> assets,
     required List<ContactModel> contacts,
     required List<RegionModel> regions,
@@ -130,6 +149,23 @@ class SaveService {
           .toList(),
       'shadowMessages':
           shadowMessages.take(20).map((m) => m.toJson()).toList(),
+      'ownedAuctionItemIds': ownedAuctionItemIds.toList(),
+      'lastCompletedAuctionWeek': lastCompletedAuctionWeek,
+      'politicsState': politicsState.toJson(),
+      'manipulatedAssetId': manipulatedAssetId,
+      'manipulatedAssetRecoverWeek': manipulatedAssetRecoverWeek,
+      'lastManipulationWeek': lastManipulationWeek,
+      'activeEventChain': activeEventChain?.toJson(),
+      'completedEventChainIds': completedEventChainIds.toList(),
+      'advisors': {
+        for (final adv in advisors) adv.id: adv.toStateJson(),
+      },
+      'isInPrison': isInPrison,
+      'prisonWeeksLeft': prisonWeeksLeft,
+      'prisonActionUsedWeek': prisonActionUsedWeek,
+      'wonTenderIds': wonTenderIds.toList(),
+      'startingScenario': startingScenario.storageKey,
+      'hasSeenOnboarding': hasSeenOnboarding,
       'ownedProperties': ownedProperties,
       'propertyLevels': propertyLevels,
       'silentProperties': silentProperties,

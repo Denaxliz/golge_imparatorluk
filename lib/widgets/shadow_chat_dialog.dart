@@ -272,31 +272,95 @@ class _ShadowChatDialogState extends State<ShadowChatDialog> {
             if (msg.chosenReplyId != null)
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                 decoration: BoxDecoration(
                   color: const Color(0xFF14241B),
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: const Color(0xFF4ADE80).withValues(alpha: 0.45),
+                    color: const Color(0xFF4ADE80).withValues(alpha: 0.55),
                   ),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.done_all_rounded,
-                      size: 13,
-                      color: Color(0xFF4ADE80),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xFF4ADE80).withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: const Color(0xFF4ADE80)
+                                  .withValues(alpha: 0.7),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.done_all_rounded,
+                                size: 11,
+                                color: Color(0xFF4ADE80),
+                              ),
+                              SizedBox(width: 3),
+                              Text(
+                                'YANITLANDI',
+                                style: TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.7,
+                                  color: Color(0xFF4ADE80),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (msg.chosenReplyEffect != null &&
+                            msg.chosenReplyEffect!.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              msg.chosenReplyEffect!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFD4AF37),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        msg.chosenReplyFeedback ?? 'Yanıt gönderildi.',
+                    if (msg.chosenReplyLabel != null &&
+                        msg.chosenReplyLabel!.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Seçilen: ${msg.chosenReplyLabel}',
                         style: const TextStyle(
                           fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                    if (msg.chosenReplyFeedback != null &&
+                        msg.chosenReplyFeedback!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        msg.chosenReplyFeedback!,
+                        style: const TextStyle(
+                          fontSize: 10,
                           color: Color(0xFF86EFAC),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               )
