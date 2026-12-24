@@ -9,6 +9,7 @@ import '../models/region_model.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/loan_model.dart';
 import '../../models/luxury_asset_model.dart';
+import '../../models/message_model.dart';
 import '../../models/relationship_model.dart';
 import '../../models/security_model.dart';
 import '../../models/story_chapter_model.dart';
@@ -33,6 +34,7 @@ class SaveService {
     required double peakWeeklyIncome,
     required int rivalHostileMovesCount,
     required int lastCounterOpWeek,
+    required int lastAdApWeek,
     required int rivalSuppressedUntilWeek,
     required int rivalTruceUntilWeek,
     required int intelFiles,
@@ -50,6 +52,7 @@ class SaveService {
     required Set<String> seenLifestyleCrisisIds,
     required List<CompletedStoryRecord> completedStoryRecords,
     required List<SecurityUnitModel> securityUnits,
+    required List<ShadowMessageModel> shadowMessages,
     required List<AssetModel> assets,
     required List<ContactModel> contacts,
     required List<RegionModel> regions,
@@ -87,6 +90,7 @@ class SaveService {
       'peakWeeklyIncome': peakWeeklyIncome,
       'rivalHostileMovesCount': rivalHostileMovesCount,
       'lastCounterOpWeek': lastCounterOpWeek,
+      'lastAdApWeek': lastAdApWeek,
       'rivalSuppressedUntilWeek': rivalSuppressedUntilWeek,
       'rivalTruceUntilWeek': rivalTruceUntilWeek,
       'intelFiles': intelFiles,
@@ -124,6 +128,8 @@ class SaveService {
           .where((u) => u.isHired)
           .map((u) => u.id)
           .toList(),
+      'shadowMessages':
+          shadowMessages.take(20).map((m) => m.toJson()).toList(),
       'ownedProperties': ownedProperties,
       'propertyLevels': propertyLevels,
       'silentProperties': silentProperties,

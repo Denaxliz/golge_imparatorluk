@@ -121,6 +121,28 @@ class SoundService {
   /// Menü geçişi / hafif dokunma sesi.
   Future<void> playClick() => _playSfx(sfxClickName, volume: 0.50);
 
+  /// Yeni şifreli mesaj (Gölge Hat) geldiğinde çalınan bildirim sesi.
+  Future<void> playMessageReceived() => _playSfx(sfxAlertName, volume: 0.55);
+
+  /// Gölge Hat hızlı yanıt onay sesi.
+  Future<void> playQuickReply() => _playSfx(sfxClickName, volume: 0.65);
+
+  /// Kriz dosyası kapatıldığında çalınan sonuç sesi.
+  Future<void> playCrisisClosed({required bool isCleanClosure}) =>
+      isCleanClosure ? playReward() : playAlert();
+
+  /// Arka plan atmosfer/müzik durumunu tersine çevirir.
+  Future<bool> toggleMusic() async {
+    await setMusicEnabled(!_isMusicEnabled);
+    return _isMusicEnabled;
+  }
+
+  /// Ses efektleri durumunu tersine çevirir.
+  Future<bool> toggleSfx() async {
+    await setSfxEnabled(!_isSfxEnabled);
+    return _isSfxEnabled;
+  }
+
   /// İstenen ses dosyasının (.mp3 veya .wav) paket içinde olup olmadığını kontrol eder.
   String? _resolveRelativeSoundAsset(String baseName) {
     final mp3Path = 'assets/sounds/$baseName.mp3';

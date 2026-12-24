@@ -15,6 +15,8 @@ class CrisisScreen extends StatefulWidget {
   final List<ContactModel> contacts;
   final List<ResolvedCrisisRecord> resolvedCrises;
   final int intelFiles;
+  final bool isVip;
+  final VoidCallback? onEmergencyShield;
   final void Function(
     CrisisChoice choice, {
     ContactModel? helperContact,
@@ -30,6 +32,8 @@ class CrisisScreen extends StatefulWidget {
     required this.contacts,
     required this.resolvedCrises,
     this.intelFiles = 0,
+    this.isVip = false,
+    this.onEmergencyShield,
     required this.onChoose,
   });
 
@@ -437,6 +441,30 @@ class _CrisisScreenState extends State<CrisisScreen>
                           _buildIntelFileChoice(),
                           usedIntelFile: true,
                         ),
+                      ),
+                    ],
+                    // Acil Kalkan (Ödüllü Video / VIP Anlık Kalkan)
+                    if (widget.onEmergencyShield != null) ...[
+                      const SizedBox(height: 10),
+                      _buildStampOption(
+                        choice: CrisisChoice(
+                          label: widget.isVip
+                              ? 'Acil Kalkan (VIP) — Beklemeden bu krizi cezasız ve ücretsiz kapat.'
+                              : 'Acil Kalkan (Video) — 3 sn sponsorlu video ile krizi cezasız ve ücretsiz kapat.',
+                          stampText: widget.isVip ? 'VIP KALKAN' : 'VİDEO İZLE',
+                          resultMessage:
+                              'Acil Kalkan devreye girdi; kriz hasarsız kapatıldı.',
+                        ),
+                        accentColor: const Color(0xFF2DD4BF),
+                        helperTag: widget.isVip
+                            ? 'ACİL KALKAN • VIP ANLIK KORUMA'
+                            : 'ACİL KALKAN • SPONSORLU VİDEO ÖDÜLÜ',
+                        extraPositiveBadges: const [
+                          'Bakiye 0 TL',
+                          'Radar %0',
+                          'Ücretsiz Kapanış',
+                        ],
+                        onTap: widget.onEmergencyShield!,
                       ),
                     ],
                   ],

@@ -15,11 +15,13 @@ import 'data/seed/region_seed.dart';
 import 'data/services/save_service.dart';
 import 'logic/economy_engine.dart';
 import 'models/achievement_model.dart';
+import 'models/coin_package_model.dart';
 import 'models/end_game_stats_model.dart';
 import 'models/event_log_model.dart';
 import 'models/game_mode_model.dart';
 import 'models/loan_model.dart';
 import 'models/luxury_asset_model.dart';
+import 'models/message_model.dart';
 import 'models/relationship_model.dart';
 import 'models/rival_move_model.dart';
 import 'models/security_model.dart';
@@ -28,6 +30,7 @@ import 'services/achievement_service.dart';
 import 'services/contact_action_service.dart';
 import 'services/economy_cycle_service.dart';
 import 'services/event_log_service.dart';
+import 'services/monetization_service.dart';
 import 'services/perk_service.dart';
 import 'services/rank_service.dart';
 import 'services/rival_ai_service.dart';
@@ -40,8 +43,10 @@ import 'ui/screens/map_screen.dart';
 import 'ui/screens/market_screen.dart';
 import 'ui/screens/network_screen.dart';
 import 'ui/screens/profile_screen.dart';
+import 'widgets/active_objective_bar.dart';
 import 'widgets/animated_balance_text.dart';
 import 'widgets/bank_dialog.dart';
+import 'widgets/coin_store_dialog.dart';
 import 'widgets/danger_vignette_overlay.dart';
 import 'widgets/floating_feedback_overlay.dart';
 import 'widgets/navigation_menu.dart';
@@ -49,7 +54,10 @@ import 'widgets/newspaper_dialog.dart';
 import 'widgets/party_event_dialog.dart';
 import 'widgets/perk_selection_dialog.dart';
 import 'widgets/rival_ops_dialog.dart';
+import 'widgets/shadow_chat_dialog.dart';
 import 'widgets/story_chapter_dialog.dart';
+import 'widgets/vip_store_dialog.dart';
+import 'widgets/week_transition_overlay.dart';
 
 void main() {
   runApp(const GolgeImparatorlukApp());
@@ -105,6 +113,7 @@ class _MainGameShellState extends State<MainGameShell> {
   double _peakWeeklyIncome = 0.0;
   int _rivalHostileMovesCount = 0;
   int _lastCounterOpWeek = 0;
+  int _lastAdApWeek = 0;
   int _rivalSuppressedUntilWeek = 0;
   int _rivalTruceUntilWeek = 0;
   int _intelFiles = 0;
@@ -121,6 +130,7 @@ class _MainGameShellState extends State<MainGameShell> {
   final SynergyService _synergyService = const SynergyService();
   final RankService _rankService = const RankService();
   final EventLogService _eventLogService = EventLogService();
+  final MonetizationService _monetizationService = MonetizationService();
   final ContactActionService _contactActionService =
       const ContactActionService();
   final PerkService _perkService = const PerkService();
@@ -132,6 +142,7 @@ class _MainGameShellState extends State<MainGameShell> {
   late List<LuxuryAssetModel> _luxuryAssets;
   late List<RelationshipModel> _relationships;
   late List<SecurityUnitModel> _securityUnits;
+  List<ShadowMessageModel> _shadowMessages = [];
   String? _latestTabloidHeadline;
   int _bonusPrestige = 0;
   int _lastPartyWeek = 0;
@@ -154,6 +165,8 @@ class _MainGameShellState extends State<MainGameShell> {
   Set<String> _knownUnlockedRegionIds = {};
   bool _sfxEnabled = true;
   bool _musicEnabled = true;
+  bool _isVip = false;
+  int _shadowCoins = 0;
 
   PlayerProfileModel? _profile;
   List<ProfilePhotoSlotModel> _photoSlots =
@@ -230,6 +243,7 @@ class _MainGameShellState extends State<MainGameShell> {
     _peakWeeklyIncome = 0.0;
     _rivalHostileMovesCount = 0;
     _lastCounterOpWeek = 0;
+    _lastAdApWeek = 0;
     _rivalSuppressedUntilWeek = 0;
     _rivalTruceUntilWeek = 0;
     _intelFiles = 0;
@@ -242,6 +256,7 @@ class _MainGameShellState extends State<MainGameShell> {
     _luxuryAssets = LuxuryAssetCatalog.createInitialAssets();
     _relationships = RelationshipCatalog.createInitialRelationships();
     _securityUnits = SecurityCatalog.createInitialUnits();
+    _shadowMessages = ShadowMessageGenerator.createInitialMessages();
     _latestTabloidHeadline = null;
     _bonusPrestige = 0;
     _lastPartyWeek = 0;
@@ -289,6 +304,7 @@ class _MainGameShellState extends State<MainGameShell> {
 
   Future<void> _loadInitialData() async {
     await _soundService.init();
+    await _monetizationService.init();
     final profile = await _saveService.loadProfile();
     final photoSlots = await _saveService.loadPhotoSlots();
     final data = await _saveService.loadGame();
@@ -301,6 +317,8 @@ class _MainGameShellState extends State<MainGameShell> {
     setState(() {
       _sfxEnabled = _soundService.isSfxEnabled;
       _musicEnabled = _soundService.isMusicEnabled;
+      _isVip = _monetizationService.isVip;
+      _shadowCoins = _monetizationService.shadowCoins;
       _profile = profile;
       _photoSlots = photoSlots;
       _topAvatarPhotoBytes = _extractPrimaryPhotoBytes(photoSlots);
@@ -334,6 +352,7 @@ class _MainGameShellState extends State<MainGameShell> {
             (data['rivalHostileMovesCount'] as num?)?.toInt() ?? 0;
         _lastCounterOpWeek =
             (data['lastCounterOpWeek'] as num?)?.toInt() ?? 0;
+        _lastAdApWeek = (data['lastAdApWeek'] as num?)?.toInt() ?? 0;
         _rivalSuppressedUntilWeek =
             (data['rivalSuppressedUntilWeek'] as num?)?.toInt() ?? 0;
         _rivalTruceUntilWeek =
@@ -411,6 +430,14 @@ class _MainGameShellState extends State<MainGameShell> {
         );
         for (final unit in _securityUnits) {
           unit.isHired = hiredSecurityIds.contains(unit.id);
+        }
+        final rawMessages = data['shadowMessages'];
+        if (rawMessages is List && rawMessages.isNotEmpty) {
+          _shadowMessages = rawMessages
+              .whereType<Map<String, dynamic>>()
+              .map(ShadowMessageModel.fromJson)
+              .take(20)
+              .toList();
         }
         _actionPoints = _maxActionPoints;
 
@@ -1019,6 +1046,7 @@ class _MainGameShellState extends State<MainGameShell> {
       peakWeeklyIncome: _peakWeeklyIncome,
       rivalHostileMovesCount: _rivalHostileMovesCount,
       lastCounterOpWeek: _lastCounterOpWeek,
+      lastAdApWeek: _lastAdApWeek,
       rivalSuppressedUntilWeek: _rivalSuppressedUntilWeek,
       rivalTruceUntilWeek: _rivalTruceUntilWeek,
       intelFiles: _intelFiles,
@@ -1036,6 +1064,7 @@ class _MainGameShellState extends State<MainGameShell> {
       seenLifestyleCrisisIds: _seenLifestyleCrisisIds,
       completedStoryRecords: _completedStoryRecords,
       securityUnits: _securityUnits,
+      shadowMessages: _shadowMessages,
       assets: _assets,
       contacts: _contacts,
       regions: _regions,
@@ -1219,6 +1248,339 @@ class _MainGameShellState extends State<MainGameShell> {
           cyberMult;
     }
     return rawDelta;
+  }
+
+  int get _unreadMessagesCount =>
+      _shadowMessages.where((m) => !m.isRead).length;
+
+  Future<void> _openShadowChat() async {
+    _soundService.playClick();
+    if (_unreadMessagesCount > 0) {
+      setState(() {
+        for (final msg in _shadowMessages) {
+          msg.isRead = true;
+        }
+      });
+      _persistState();
+    }
+    await ShadowChatDialog.show(
+      context,
+      messages: _shadowMessages,
+      onQuickReply: _handleMessageQuickReply,
+    );
+  }
+
+  void _handleMessageQuickReply(
+    ShadowMessageModel msg,
+    MessageQuickReply reply,
+  ) {
+    if (msg.chosenReplyId != null) return;
+    if (reply.balanceDelta < 0 && _balance < (-reply.balanceDelta)) {
+      _showToast('Bu yanıt için yetersiz bakiye!');
+      return;
+    }
+
+    setState(() {
+      msg.chosenReplyId = reply.id;
+      msg.chosenReplyFeedback = reply.replyFeedback;
+      msg.isRead = true;
+
+      _balance = (_balance + reply.balanceDelta).clamp(0.0, double.infinity);
+      _radar = (_radar + _scaledRadarDelta(reply.radarDelta)).clamp(0.0, 1.0);
+      _shadowNetwork =
+          (_shadowNetwork + reply.networkDelta).clamp(0.0, 1.0);
+
+      if (reply.relationshipId != null && reply.relationshipDelta != 0) {
+        for (final rel in _relationships) {
+          if (rel.id == reply.relationshipId) {
+            rel.relationshipLevel =
+                (rel.relationshipLevel + reply.relationshipDelta).clamp(0, 100);
+            if (reply.relationshipDelta > 0) {
+              rel.weeksNeglected = 0;
+              rel.lastInteractionWeek = _week;
+            }
+            break;
+          }
+        }
+      }
+
+      _recordEvent(
+        category: EventLogCategory.silent,
+        title: 'Gölge Hat Yanıtı (${msg.senderName})',
+        detail: reply.replyFeedback,
+      );
+      _syncRankAndRegions();
+      _checkEndConditions();
+    });
+
+    _persistState();
+    _soundService.playQuickReply();
+    FloatingFeedbackOverlay.show(
+      context,
+      text: reply.effectHint.isNotEmpty ? reply.effectHint : 'YANIT İLETİLDİ',
+      color: msg.category.color,
+      icon: Icons.reply_rounded,
+    );
+    _showToast(reply.replyFeedback);
+  }
+
+  Future<void> _openCoinStore() async {
+    await CoinStoreDialog.show(
+      context,
+      initialCoins: _shadowCoins,
+      onBuyPackage: _handleBuyCoinPackage,
+      onExchangeOffer: _handleExchangeCoinOffer,
+    );
+  }
+
+  Future<int> _handleBuyCoinPackage(CoinPackageModel pkg) async {
+    final updatedCoins = await _monetizationService.buyCoinPackage(
+      pkg.coinAmount,
+    );
+    if (!mounted) return updatedCoins;
+
+    setState(() {
+      _shadowCoins = updatedCoins;
+      _recordEvent(
+        category: EventLogCategory.economy,
+        title: 'Gölge Coin Alındı: ${pkg.title}',
+        detail:
+            '+${CoinStoreCatalog.formatCoins(pkg.coinAmount)} Coin (${pkg.priceLabelTr} • Test Modu)',
+      );
+    });
+    _soundService.playReward();
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '+${CoinStoreCatalog.formatCoins(pkg.coinAmount)} COİN! 💎',
+      color: pkg.accentColor,
+      icon: Icons.diamond_rounded,
+    );
+    _showToast(
+      '${pkg.title} eklendi: +${CoinStoreCatalog.formatCoins(pkg.coinAmount)} Coin!',
+    );
+    return updatedCoins;
+  }
+
+  Future<int?> _handleExchangeCoinOffer(CoinExchangeOffer offer) async {
+    bool ok = false;
+    if (offer.type == CoinExchangeType.cleanCash) {
+      ok = await _monetizationService.spendCoinsForCash(
+        offer.coinCost,
+        offer.cashReward,
+      );
+    } else {
+      ok = await _monetizationService.spendCoins(offer.coinCost);
+    }
+
+    if (!ok || !mounted) {
+      if (mounted) _showToast('Yetersiz Gölge Coin!');
+      return null;
+    }
+
+    final updatedCoins = _monetizationService.shadowCoins;
+    String floatText = '';
+    String toastMsg = '';
+
+    setState(() {
+      _shadowCoins = updatedCoins;
+      switch (offer.type) {
+        case CoinExchangeType.cleanCash:
+          _balance += offer.cashReward;
+          floatText = '+${MoneyFormatter.formatTl(offer.cashReward)}';
+          toastMsg =
+              '${CoinStoreCatalog.formatCoins(offer.coinCost)} Coin bozduruldu: +${MoneyFormatter.formatTl(offer.cashReward)} temiz bakiye!';
+          _recordEvent(
+            category: EventLogCategory.economy,
+            title: 'Coin Bozdurma: ${offer.title}',
+            detail:
+                '-${CoinStoreCatalog.formatCoins(offer.coinCost)} Coin → +${MoneyFormatter.formatTl(offer.cashReward)}',
+          );
+          break;
+        case CoinExchangeType.actionPoint:
+          _actionPoints += offer.intReward;
+          floatText = '+${offer.intReward} AP EKLENDİ!';
+          toastMsg =
+              '${CoinStoreCatalog.formatCoins(offer.coinCost)} Coin ile +${offer.intReward} AP alındı!';
+          _recordEvent(
+            category: EventLogCategory.economy,
+            title: 'Gölge Coin Takası: +${offer.intReward} AP',
+            detail:
+                '-${CoinStoreCatalog.formatCoins(offer.coinCost)} Coin ile bu haftaya +${offer.intReward} hamle eklendi.',
+          );
+          break;
+        case CoinExchangeType.intelFile:
+          _intelFiles += offer.intReward;
+          floatText = '+${offer.intReward} ŞANTAJ DOSYASI!';
+          toastMsg =
+              '${CoinStoreCatalog.formatCoins(offer.coinCost)} Coin ile +${offer.intReward} Şantaj Dosyası alındı!';
+          _recordEvent(
+            category: EventLogCategory.economy,
+            title: 'Gölge Coin Takası: +${offer.intReward} Şantaj Dosyası',
+            detail:
+                '-${CoinStoreCatalog.formatCoins(offer.coinCost)} Coin ile acil kriz dosyası edinildi.',
+          );
+          break;
+      }
+    });
+
+    _persistState();
+    if (offer.type == CoinExchangeType.cleanCash) {
+      _soundService.playPurchaseOrCash();
+    } else {
+      _soundService.playReward();
+    }
+    FloatingFeedbackOverlay.show(
+      context,
+      text: floatText,
+      color: offer.accentColor,
+      icon: offer.icon,
+    );
+    _showToast(toastMsg);
+    return updatedCoins;
+  }
+
+  Future<void> _openVipStore() async {
+    final result = await VipStoreDialog.show(
+      context,
+      isVip: _isVip,
+      dailyAdRewardCount: _monetizationService.dailyAdRewardCount,
+    );
+    if (result == null || !mounted) return;
+
+    await _monetizationService.setVip(result);
+    if (!mounted) return;
+
+    setState(() {
+      _isVip = result;
+      _recordEvent(
+        category: EventLogCategory.rankUp,
+        title: result
+            ? 'VIP / Destekçi Üyelik Aktif Edildi'
+            : 'VIP Üyelik Sıfırlandı (Test)',
+        detail: result
+            ? 'Anlık reklamsız ödüller, VIP rozeti ve altın tema vurgusu tüm slotlarda açıldı.'
+            : 'Standart reklam simülasyonu moduna dönüldü.',
+      );
+    });
+
+    if (result) {
+      _soundService.playReward();
+      FloatingFeedbackOverlay.show(
+        context,
+        text: 'VIP ÜYELİK AKTİF! ★',
+        color: const Color(0xFFD4AF37),
+        icon: Icons.workspace_premium_rounded,
+      );
+      _showToast('VIP / Destekçi paketi aktif edildi!');
+    } else {
+      _soundService.playClick();
+      _showToast('VIP durumu sıfırlandı (Test Modu).');
+    }
+  }
+
+  Future<void> _claimRewardedActionPoint() async {
+    if (_actionPoints > 0) return;
+    if (_lastAdApWeek >= _week) {
+      _showToast('Bu hafta ek AP ödülünü zaten kullandın.');
+      return;
+    }
+
+    await _monetizationService.showRewardedAd(
+      context: context,
+      rewardTitle: '+1 Aksiyon Puanı (Bu Hafta)',
+      onReward: () {
+        if (!mounted) return;
+        setState(() {
+          _actionPoints++;
+          _lastAdApWeek = _week;
+          _recordEvent(
+            category: EventLogCategory.economy,
+            title: _isVip
+                ? 'VIP Anlık Ödül: +1 AP'
+                : 'Sponsorlu Video Ödülü: +1 AP',
+            detail: 'Hafta $_week için +1 ek hamle hakkı eklendi.',
+          );
+        });
+        _persistState();
+        _soundService.playReward();
+        FloatingFeedbackOverlay.show(
+          context,
+          text: '+1 AP KAZANILDI!',
+          color: const Color(0xFF38BDF8),
+          icon: Icons.bolt_rounded,
+        );
+        _showToast(
+          _isVip
+              ? 'VIP avantajıyla anında +1 AP eklendi!'
+              : 'Ödüllü video tamamlandı: +1 AP eklendi!',
+        );
+      },
+    );
+  }
+
+  Future<void> _useEmergencyCrisisShield() async {
+    final activeCard = _currentCrisisCard;
+    final wasLifestyleCrisis = CrisisData.isLifestyleCrisis(activeCard.id);
+
+    await _monetizationService.showRewardedAd(
+      context: context,
+      rewardTitle: 'Acil Kalkan ("${activeCard.title}" Ücretsiz Kapanış)',
+      onReward: () {
+        if (!mounted) return;
+        setState(() {
+          _resolvedCrisesCount++;
+          _resolvedCrises = [
+            ResolvedCrisisRecord(
+              week: _week,
+              title: activeCard.title,
+              source: activeCard.source,
+              stampText: _isVip ? 'VIP KALKAN' : 'ACİL KALKAN',
+              outcomeLabel: 'ACİL KALKANLA KAPATILDI',
+              resultMessage:
+                  'Acil Kalkan devreye girdi; para ve radar cezası olmadan dosya kapandı.',
+              isCleanClosure: true,
+            ),
+            ..._resolvedCrises,
+          ].take(5).toList();
+
+          if (wasLifestyleCrisis) {
+            _seenLifestyleCrisisIds = {
+              ..._seenLifestyleCrisisIds,
+              activeCard.id,
+            };
+            _activeLifestyleCrisisId = null;
+            _latestTabloidHeadline =
+                'SON DAKİKA: "${activeCard.title}" dosyası Acil Kalkan ile anında kapatıldı.';
+          } else {
+            _crisisIndex = (_crisisIndex + 1) % initialCrisisDeck.length;
+          }
+
+          _recordEvent(
+            category: EventLogCategory.crisis,
+            title: '[ACİL KALKAN] ${activeCard.title}',
+            detail: _isVip
+                ? 'VIP Acil Kalkanı ile para ve radar cezası olmadan dosya kapatıldı.'
+                : 'Sponsorlu video ödülüyle kriz ücretsiz ve hasarsız kapatıldı.',
+          );
+          _syncRankAndRegions();
+          _checkEndConditions();
+        });
+
+        _soundService.playReward();
+        FloatingFeedbackOverlay.show(
+          context,
+          text: 'ACİL KALKAN: KRİZ KAPATILDI!',
+          color: const Color(0xFF2DD4BF),
+          icon: Icons.shield_rounded,
+        );
+        if (!_isGameOver) {
+          _nextTurn();
+        } else {
+          _persistState();
+        }
+        _showToast('Acil Kalkan aktif: "${activeCard.title}" ücretsiz kapatıldı!');
+      },
+    );
   }
 
   Future<void> _openShadowBank() async {
@@ -1663,6 +2025,19 @@ class _MainGameShellState extends State<MainGameShell> {
           detail: rivalMove.description,
         );
       }
+      // Gölge Hat şifreli mesaj kutusuna bu hafta için 1-2 atmosferik mesaj düşür
+      final incomingMessages = ShadowMessageGenerator.generateForWeek(
+        week: nextWeek,
+        random: _lifestyleRandom,
+        isRivalHostile: rivalMove.isHostileAction,
+        hasActiveRelationships: _relationships.any((r) => r.isDating),
+      );
+      if (incomingMessages.isNotEmpty) {
+        _shadowMessages = [...incomingMessages, ..._shadowMessages]
+            .take(20)
+            .toList();
+      }
+
       _refreshAchievements();
       _syncRankAndRegions();
       _checkEndConditions();
@@ -1701,7 +2076,7 @@ class _MainGameShellState extends State<MainGameShell> {
         icon: Icons.visibility_rounded,
       );
     } else {
-      _soundService.playWeekTransition();
+      _soundService.playMessageReceived();
     }
     _showToast('Hafta $_week.$extraMessage');
   }
@@ -1801,6 +2176,14 @@ class _MainGameShellState extends State<MainGameShell> {
       partyReportDetail: _lastPartyWeek == _week ? _lastPartyDetail : null,
       latestStoryOrEventHeadline: latestEventHeadline,
     );
+
+    _soundService.playWeekTransition();
+    await WeekTransitionOverlay.play(
+      context,
+      nextWeek: nextWeek,
+      hasRivalActivity: _pendingRivalMove!.isHostileAction,
+    );
+    if (!mounted) return;
 
     final confirmed = await NewspaperDialog.show(context, newspaperData);
     if (confirmed && mounted) {
@@ -2133,11 +2516,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _syncRankAndRegions();
       _checkEndConditions();
     });
-    if (isCleanClosure) {
-      _soundService.playReward();
-    } else {
-      _soundService.playAlert();
-    }
+    _soundService.playCrisisClosed(isCleanClosure: isCleanClosure);
     FloatingFeedbackOverlay.show(
       context,
       text: usedIntelFile ? 'ŞANTAJLA KAPATILDI (-1 Dosya)' : outcomeLabel,
@@ -2829,6 +3208,8 @@ class _MainGameShellState extends State<MainGameShell> {
         contacts: _contacts,
         resolvedCrises: _resolvedCrises,
         intelFiles: _intelFiles,
+        isVip: _isVip,
+        onEmergencyShield: _useEmergencyCrisisShield,
         onChoose: _handleCrisisChoice,
       ),
       ProfileScreen(
@@ -2859,6 +3240,8 @@ class _MainGameShellState extends State<MainGameShell> {
         onInteractRelationship: _interactRelationship,
         sfxEnabled: _sfxEnabled,
         musicEnabled: _musicEnabled,
+        isVip: _isVip,
+        onOpenVipStore: _openVipStore,
         isEditing: true,
         isEmbedded: true,
         onPhotoSlotsChanged: _handlePhotoSlotsChanged,
@@ -2872,6 +3255,17 @@ class _MainGameShellState extends State<MainGameShell> {
       ),
     ];
 
+    int ownedPropertiesCount = 0;
+    for (final r in _regions) {
+      for (final p in r.properties) {
+        if (p.isOwned) ownedPropertiesCount++;
+      }
+    }
+    final hasCoolingRelationship = _relationships.any(
+      (r) => r.isDating && r.relationshipLevel < 30,
+    );
+    final hasUrgentCrisis = _activeLifestyleCrisisId != null || _radar >= 0.65;
+
     return Stack(
       children: [
         Scaffold(
@@ -2879,6 +3273,18 @@ class _MainGameShellState extends State<MainGameShell> {
             child: Column(
               children: [
                 _buildTopStatusPanel(),
+                ActiveObjectiveBar(
+                  hasUrgentCrisis: hasUrgentCrisis,
+                  ownedPropertiesCount: ownedPropertiesCount,
+                  hasCoolingRelationship: hasCoolingRelationship,
+                  actionPoints: _actionPoints,
+                  onNavigateTab: (tabIndex) {
+                    if (tabIndex != _selectedIndex) {
+                      _soundService.playClick();
+                      setState(() => _selectedIndex = tabIndex);
+                    }
+                  },
+                ),
                 Expanded(
                   child: Padding(
                     padding:
@@ -2923,9 +3329,16 @@ class _MainGameShellState extends State<MainGameShell> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-      decoration: const BoxDecoration(
-        color: Color(0xFF141820),
-        border: Border(bottom: BorderSide(color: Color(0xFF262C3A))),
+      decoration: BoxDecoration(
+        color: _isVip ? const Color(0xFF17161B) : const Color(0xFF141820),
+        border: Border(
+          bottom: BorderSide(
+            color: _isVip
+                ? const Color(0xFFD4AF37).withValues(alpha: 0.85)
+                : const Color(0xFF262C3A),
+            width: _isVip ? 1.5 : 1.0,
+          ),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3041,26 +3454,175 @@ class _MainGameShellState extends State<MainGameShell> {
                   ),
                 ),
               ),
-              InkWell(
-                onTap: _requestNextTurnWithReport,
-                borderRadius: BorderRadius.circular(4),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: _actionPoints == 0
-                        ? const Color(0xFFD4AF37)
-                        : const Color(0xFF1D3B2A),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    'HAFTA ATLA >>',
-                    style: TextStyle(
-                      fontSize: 9,
-                      color: _actionPoints == 0 ? Colors.black : const Color(0xFF4ADE80),
-                      fontWeight: FontWeight.bold,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Gölge Hat (Şifreli Mesaj Kutusu) İkonu + Okunmamış Kırmızı Rozet
+                  InkWell(
+                    onTap: _openShadowChat,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0E2326),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: const Color(0xFF2DD4BF).withValues(
+                                alpha: _unreadMessagesCount > 0 ? 0.95 : 0.5,
+                              ),
+                              width: 0.9,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.phone_locked_rounded,
+                            size: 12,
+                            color: Color(0xFF2DD4BF),
+                          ),
+                        ),
+                        if (_unreadMessagesCount > 0)
+                          Positioned(
+                            top: -5,
+                            right: -5,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF4D4F),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: const Color(0xFF141820),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Text(
+                                '$_unreadMessagesCount',
+                                style: const TextStyle(
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                ),
+                  const SizedBox(width: 5),
+                  InkWell(
+                    onTap: _openVipStore,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: _isVip
+                            ? const LinearGradient(
+                                colors: [Color(0xFFD4AF37), Color(0xFFF59E0B)],
+                              )
+                            : null,
+                        color: _isVip
+                            ? null
+                            : const Color(0xFFD4AF37).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: const Color(0xFFD4AF37).withValues(
+                            alpha: _isVip ? 1.0 : 0.65,
+                          ),
+                          width: 0.9,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.workspace_premium_rounded,
+                            size: 10,
+                            color: _isVip
+                                ? Colors.black
+                                : const Color(0xFFD4AF37),
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            'VIP',
+                            style: TextStyle(
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w900,
+                              color: _isVip
+                                  ? Colors.black
+                                  : const Color(0xFFD4AF37),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (_actionPoints == 0 && _lastAdApWeek < _week) ...[
+                    const SizedBox(width: 5),
+                    InkWell(
+                      onTap: _claimRewardedActionPoint,
+                      borderRadius: BorderRadius.circular(5),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0E293B),
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(
+                            color: const Color(0xFF38BDF8),
+                            width: 0.9,
+                          ),
+                        ),
+                        child: Text(
+                          _isVip ? '+1 AP (VIP)' : '+1 AP (Video)',
+                          style: const TextStyle(
+                            fontSize: 8.5,
+                            color: Color(0xFF7DD3FC),
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 5),
+                  InkWell(
+                    onTap: _requestNextTurnWithReport,
+                    borderRadius: BorderRadius.circular(4),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _actionPoints == 0
+                            ? const Color(0xFFD4AF37)
+                            : const Color(0xFF1D3B2A),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        'HAFTA ATLA >>',
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: _actionPoints == 0
+                              ? Colors.black
+                              : const Color(0xFF4ADE80),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -3070,109 +3632,141 @@ class _MainGameShellState extends State<MainGameShell> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: InkWell(
-                  onTap: _openShadowBank,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: AnimatedBalanceText(
-                          balance: _balance,
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    InkWell(
+                      onTap: _openShadowBank,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          AnimatedBalanceText(
+                            balance: _balance,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 23,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF4ADE80),
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: (_activeLoan != null
+                                      ? const Color(0xFFFF4D4F)
+                                      : const Color(0xFFD4AF37))
+                                  .withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: (_activeLoan != null
+                                        ? const Color(0xFFFF4D4F)
+                                        : const Color(0xFFD4AF37))
+                                    .withValues(alpha: 0.65),
+                                width: 0.9,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.account_balance_rounded,
+                                  size: 10,
+                                  color: _activeLoan != null
+                                      ? const Color(0xFFFF6B6B)
+                                      : const Color(0xFFD4AF37),
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  _activeLoan != null ? 'BORÇ' : 'BANKA',
+                                  style: TextStyle(
+                                    fontSize: 8.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: _activeLoan != null
+                                        ? const Color(0xFFFF6B6B)
+                                        : const Color(0xFFD4AF37),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Tıklanabilir Gölge Coin Rozeti (💎 X Coin)
+                    InkWell(
+                      onTap: _openCoinStore,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0E2133),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: const Color(0xFF38BDF8)
+                                .withValues(alpha: 0.78),
+                            width: 0.9,
+                          ),
+                        ),
+                        child: Text(
+                          '💎 ${CoinStoreCatalog.formatCoins(_shadowCoins)} Coin',
                           style: const TextStyle(
                             fontFamily: 'monospace',
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF4ADE80),
-                            letterSpacing: 0.8,
+                            fontSize: 8.8,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF7DD3FC),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                    ),
+                    if (_dirtyCash > 0.01)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: (_activeLoan != null
-                                  ? const Color(0xFFFF4D4F)
-                                  : const Color(0xFFD4AF37))
+                          color: const Color(0xFFFB923C)
                               .withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: (_activeLoan != null
-                                    ? const Color(0xFFFF4D4F)
-                                    : const Color(0xFFD4AF37))
-                                .withValues(alpha: 0.65),
+                            color: const Color(0xFFFB923C)
+                                .withValues(alpha: 0.72),
                             width: 0.9,
                           ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.account_balance_rounded,
+                            const Icon(
+                              Icons.local_fire_department_rounded,
                               size: 10,
-                              color: _activeLoan != null
-                                  ? const Color(0xFFFF6B6B)
-                                  : const Color(0xFFD4AF37),
+                              color: Color(0xFFFB923C),
                             ),
-                            const SizedBox(width: 3),
+                            const SizedBox(width: 2),
                             Text(
-                              _activeLoan != null ? 'BORÇ' : 'BANKA',
-                              style: TextStyle(
+                              'İzli: ${MoneyFormatter.formatTl(_dirtyCash)}',
+                              style: const TextStyle(
                                 fontSize: 8.5,
                                 fontWeight: FontWeight.w900,
-                                color: _activeLoan != null
-                                    ? const Color(0xFFFF6B6B)
-                                    : const Color(0xFFD4AF37),
+                                color: Color(0xFFFDBA74),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      if (_dirtyCash > 0.01) ...[
-                        const SizedBox(width: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFB923C)
-                                .withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: const Color(0xFFFB923C)
-                                  .withValues(alpha: 0.72),
-                              width: 0.9,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.local_fire_department_rounded,
-                                size: 10,
-                                color: Color(0xFFFB923C),
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                'İzli: ${MoneyFormatter.formatTl(_dirtyCash)}',
-                                style: const TextStyle(
-                                  fontSize: 8.5,
-                                  fontWeight: FontWeight.w900,
-                                  color: Color(0xFFFDBA74),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  ],
                 ),
               ),
               const SizedBox(width: 6),

@@ -54,6 +54,8 @@ class ProfileScreen extends StatefulWidget {
   )? onInteractRelationship;
   final bool sfxEnabled;
   final bool musicEnabled;
+  final bool isVip;
+  final VoidCallback? onOpenVipStore;
   final ValueChanged<PlayerProfileModel> onSave;
   final ValueChanged<List<ProfilePhotoSlotModel>>? onPhotoSlotsChanged;
   final void Function(AchievementModel achievement)? onClaimAchievement;
@@ -92,6 +94,8 @@ class ProfileScreen extends StatefulWidget {
     this.onInteractRelationship,
     this.sfxEnabled = true,
     this.musicEnabled = true,
+    this.isVip = false,
+    this.onOpenVipStore,
     required this.onSave,
     this.onPhotoSlotsChanged,
     this.onClaimAchievement,
@@ -395,6 +399,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (widget.isVip) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFD4AF37), Color(0xFFF59E0B)],
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFFD4AF37)
+                                      .withValues(alpha: 0.45),
+                                  blurRadius: 8,
+                                ),
+                              ],
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.workspace_premium_rounded,
+                                  size: 10,
+                                  color: Colors.black,
+                                ),
+                                SizedBox(width: 3),
+                                Text(
+                                  'VIP',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.black,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 7,
@@ -536,7 +581,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 decoration: BoxDecoration(
                   color: selectedColor.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
-                  border: Border.all(color: selectedColor, width: 2),
+                  border: Border.all(
+                    color: widget.isVip
+                        ? const Color(0xFFFFD700)
+                        : selectedColor,
+                    width: widget.isVip ? 3.0 : 2.0,
+                  ),
+                  boxShadow: widget.isVip
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFFD4AF37)
+                                .withValues(alpha: 0.55),
+                            blurRadius: 16,
+                            spreadRadius: 1,
+                          ),
+                        ]
+                      : null,
                 ),
                 child: ClipOval(
                   child: primaryPhoto != null
@@ -549,6 +609,84 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
+            if (widget.onOpenVipStore != null) ...[
+              const SizedBox(height: 12),
+              Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(11),
+                child: InkWell(
+                  onTap: widget.onOpenVipStore,
+                  borderRadius: BorderRadius.circular(11),
+                  child: Ink(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: widget.isVip
+                            ? [
+                                const Color(0xFF282112),
+                                const Color(0xFF1A1710),
+                              ]
+                            : [
+                                const Color(0xFF171B26),
+                                const Color(0xFF221C12),
+                              ],
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(
+                        color: const Color(0xFFD4AF37).withValues(
+                          alpha: widget.isVip ? 0.9 : 0.55,
+                        ),
+                        width: widget.isVip ? 1.4 : 1.0,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.workspace_premium_rounded,
+                          size: 20,
+                          color: Color(0xFFD4AF37),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.isVip
+                                    ? 'VIP / DESTEKÇİ ÜYELİK AKTİF'
+                                    : 'VIP / DESTEKÇİ PAKETİ',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFD4AF37),
+                                ),
+                              ),
+                              Text(
+                                widget.isVip
+                                    ? 'Tüm ödüller beklemeden anlık • Altın tema çerçevesi aktif'
+                                    : 'Reklamsız anlık ödüller, VIP rozeti ve altın tema çerçevesi',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.white60,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: Color(0xFFD4AF37),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
             if (widget.currentRank != null) ...[
               const SizedBox(height: 14),
               _buildRankBadgeCard(widget.currentRank!),
