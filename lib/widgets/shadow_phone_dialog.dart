@@ -13,7 +13,9 @@ enum _PhonePage {
 }
 
 enum _CallStage {
-  ringing,
+  dialing,
+  outgoingRinging,
+  incomingRinging,
   connected,
   finished,
 }
@@ -117,11 +119,14 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
   _PhonePage _page = _PhonePage.home;
   String? _messageSenderFilter;
   PhoneContactModel? _activeCallContact;
-  bool _isIncomingCall = false;
-  _CallStage _callStage = _CallStage.ringing;
+  _CallStage _callStage = _CallStage.incomingRinging;
   String? _callResultBanner;
+  bool _offerAppliedInCurrentCall = false;
+  bool _isMuted = false;
+  bool _isSpeakerOn = false;
   int _callSeconds = 0;
   Timer? _callDurationTimer;
+  Timer? _outgoingStepTimer;
 
   @override
   void initState() {
@@ -136,16 +141,22 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
       final caller = _findContactById(widget.initialIncomingCallerId!);
       if (caller != null) {
         _activeCallContact = caller;
-        _isIncomingCall = true;
-        _callStage = _CallStage.ringing;
+        _callStage = _CallStage.incomingRinging;
         _page = _PhonePage.call;
       }
     }
   }
 
+  void _cancelCallTimers() {
+    _callDurationTimer?.cancel();
+    _callDurationTimer = null;
+    _outgoingStepTimer?.cancel();
+    _outgoingStepTimer = null;
+  }
+
   @override
   void dispose() {
-    _callDurationTimer?.cancel();
+    _cancelCallTimers();
     _ringPulseController.dispose();
     super.dispose();
   }
@@ -176,23 +187,46 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
   }
 
   void _startCall(PhoneContactModel contact, {bool incoming = false}) {
-    _callDurationTimer?.cancel();
+    _cancelCallTimers();
     setState(() {
       _activeCallContact = contact;
-      _isIncomingCall = incoming;
-      _callStage = _CallStage.ringing;
+      _callStage = incoming ? _CallStage.incomingRinging : _CallStage.dialing;
       _callResultBanner = null;
+      _offerAppliedInCurrentCall = false;
+      _isMuted = false;
+      _isSpeakerOn = false;
       _callSeconds = 0;
       _page = _PhonePage.call;
     });
+
+    // Giden arama akışı: ARANIYOR... (1.5s) -> ÇALIYOR... (1.5s) -> Otomatik bağlantı
+    if (!incoming) {
+      _outgoingStepTimer = Timer(const Duration(milliseconds: 1500), () {
+        if (!mounted ||
+            _page != _PhonePage.call ||
+            _callStage != _CallStage.dialing) {
+          return;
+        }
+        setState(() => _callStage = _CallStage.outgoingRinging);
+        _outgoingStepTimer = Timer(const Duration(milliseconds: 1500), () {
+          if (!mounted ||
+              _page != _PhonePage.call ||
+              _callStage != _CallStage.outgoingRinging) {
+            return;
+          }
+          _enterConnectedCall();
+        });
+      });
+    }
   }
 
-  void _answerCall() {
+  /// Hem giden arama açılınca hem gelen arama yanıtlanınca canlı konuşmayı başlatır.
+  void _enterConnectedCall() {
     if (_activeCallContact == null) return;
-    _callDurationTimer?.cancel();
+    _cancelCallTimers();
     setState(() {
       _callStage = _CallStage.connected;
-      _callSeconds = 1;
+      _callSeconds = 0;
     });
     _callDurationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -200,10 +234,15 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
     });
   }
 
-  void _confirmCallOffer() {
+  String _formatCallDuration(int totalSeconds) {
+    final mins = (totalSeconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  void _applyCallOfferDuringTalk() {
     final contact = _activeCallContact;
-    if (contact == null) return;
-    _callDurationTimer?.cancel();
+    if (contact == null || _offerAppliedInCurrentCall) return;
 
     final alreadyUsed = widget.usedCallContactIdsThisWeek.contains(contact.id);
     if (!alreadyUsed) {
@@ -223,18 +262,18 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
     }
 
     setState(() {
-      _callStage = _CallStage.finished;
+      _offerAppliedInCurrentCall = true;
       _callResultBanner = alreadyUsed
-          ? 'Görüşme tamamlandı. Bu hattan haftalık avantaj zaten kullanılmıştı.'
+          ? 'Bu hattan haftalık ek teklif zaten kullanılmıştı.'
           : contact.acceptOutcomeNote;
     });
   }
 
   void _declineOrEndCall() {
     final contact = _activeCallContact;
-    _callDurationTimer?.cancel();
+    _cancelCallTimers();
 
-    if (contact != null && _callStage == _CallStage.ringing) {
+    if (contact != null && _callStage == _CallStage.incomingRinging) {
       final alreadyUsed =
           widget.usedCallContactIdsThisWeek.contains(contact.id);
       if (!alreadyUsed) {
@@ -259,6 +298,7 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
       _page = _PhonePage.home;
       _activeCallContact = null;
       _callResultBanner = null;
+      _offerAppliedInCurrentCall = false;
     });
   }
 
@@ -267,20 +307,22 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
       Navigator.of(context).pop();
       return;
     }
-    _callDurationTimer?.cancel();
+    _cancelCallTimers();
     setState(() {
       _page = _PhonePage.home;
       _messageSenderFilter = null;
       _callResultBanner = null;
+      _offerAppliedInCurrentCall = false;
     });
   }
 
   void _handleHomeButton() {
-    _callDurationTimer?.cancel();
+    _cancelCallTimers();
     setState(() {
       _page = _PhonePage.home;
       _messageSenderFilter = null;
       _callResultBanner = null;
+      _offerAppliedInCurrentCall = false;
     });
   }
 
@@ -1449,13 +1491,40 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
     );
   }
 
-  /// 5. GELEN ARAMA / AKTİF ÇAĞRI EKRANI
+  /// 5. GİDEN ARAMA / GELEN ARAMA / AKTİF KONUŞMA EKRANI
   Widget _buildCallScreen() {
     final contact = _activeCallContact ?? _contacts.first;
     final alreadyUsed =
         widget.usedCallContactIdsThisWeek.contains(contact.id);
-    final durationStr =
-        '00:${_callSeconds.toString().padLeft(2, '0')}';
+    final durationStr = _formatCallDuration(_callSeconds);
+    final isPulsingStage = _callStage == _CallStage.dialing ||
+        _callStage == _CallStage.outgoingRinging ||
+        _callStage == _CallStage.incomingRinging;
+
+    String statusBadgeText;
+    Color statusBadgeColor = contact.accentColor;
+    switch (_callStage) {
+      case _CallStage.dialing:
+        statusBadgeText = 'ARANIYOR...';
+        statusBadgeColor = const Color(0xFFD4AF37);
+        break;
+      case _CallStage.outgoingRinging:
+        statusBadgeText = 'ÇALIYOR...';
+        statusBadgeColor = const Color(0xFF38BDF8);
+        break;
+      case _CallStage.incomingRinging:
+        statusBadgeText = 'GELEN ŞİFRELİ ÇAĞRI...';
+        statusBadgeColor = const Color(0xFF4ADE80);
+        break;
+      case _CallStage.connected:
+        statusBadgeText = 'KONUŞMA SÜRESİ • $durationStr';
+        statusBadgeColor = const Color(0xFF4ADE80);
+        break;
+      case _CallStage.finished:
+        statusBadgeText = 'ÇAĞRI SONLANDI';
+        statusBadgeColor = const Color(0xFFFF6B6B);
+        break;
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -1470,44 +1539,54 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
         ),
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            // Üst durum rozeti / canlı konuşma sayacı
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
               decoration: BoxDecoration(
-                color: contact.accentColor.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
+                color: statusBadgeColor.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: contact.accentColor.withValues(alpha: 0.65),
+                  color: statusBadgeColor.withValues(alpha: 0.7),
                 ),
               ),
-              child: Text(
-                _callStage == _CallStage.ringing
-                    ? (_isIncomingCall
-                        ? 'GELEN ŞİFRELİ ÇAĞRI...'
-                        : 'ŞİFRELİ HAT BAĞLANIYOR...')
-                    : (_callStage == _CallStage.connected
-                        ? 'BAĞLI • $durationStr • ŞİFRELİ'
-                        : 'ÇAĞRI SONLANDI'),
-                style: TextStyle(
-                  fontSize: 9.5,
-                  letterSpacing: 1.0,
-                  fontWeight: FontWeight.w900,
-                  color: contact.accentColor,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_callStage == _CallStage.connected) ...[
+                    const Icon(
+                      Icons.circle,
+                      size: 8,
+                      color: Color(0xFF4ADE80),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(
+                    statusBadgeText,
+                    style: TextStyle(
+                      fontFamily: _callStage == _CallStage.connected
+                          ? 'monospace'
+                          : null,
+                      fontSize: _callStage == _CallStage.connected ? 11 : 9.8,
+                      letterSpacing: 1.0,
+                      fontWeight: FontWeight.w900,
+                      color: statusBadgeColor,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
 
             // Nabızlı büyük yuvarlak avatar
             AnimatedBuilder(
               animation: _ringPulseController,
               builder: (context, child) {
-                final pulse = _callStage == _CallStage.ringing
-                    ? _ringPulseController.value
-                    : 0.2;
+                final pulse =
+                    isPulsingStage ? _ringPulseController.value : 0.2;
                 return Container(
                   padding: EdgeInsets.all(5 + (pulse * 5)),
                   decoration: BoxDecoration(
@@ -1535,16 +1614,16 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                 fallbackPath: contact.fallbackAvatarPath,
                 accentColor: contact.accentColor,
                 fallbackIcon: contact.icon,
-                size: 104,
+                size: 98,
                 isCircular: true,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Text(
               contact.name,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 20,
+                fontSize: 19.5,
                 fontWeight: FontWeight.w900,
                 color: Colors.white,
               ),
@@ -1553,31 +1632,76 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
             Text(
               contact.role,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11.5, color: Colors.white60),
+              style: const TextStyle(fontSize: 11.2, color: Colors.white60),
             ),
             const SizedBox(height: 4),
             Text(
               contact.phoneNumber,
               style: TextStyle(
                 fontFamily: 'monospace',
-                fontSize: 11.5,
+                fontSize: 11.2,
                 fontWeight: FontWeight.bold,
                 color: contact.accentColor,
               ),
             ),
             const SizedBox(height: 18),
 
-            if (_callStage == _CallStage.ringing) ...[
+            // GİDEN ARAMA: ARANIYOR... / ÇALIYOR... (Yanıtla yok, ortada kırmızı Kapat + pasif sessiz/hoparlör)
+            if (_callStage == _CallStage.dialing ||
+                _callStage == _CallStage.outgoingRinging) ...[
+              Text(
+                _callStage == _CallStage.dialing
+                    ? 'Uçtan uca şifreli hat kuruluyor...'
+                    : 'Karşı tarafın hattı çalıyor...',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Colors.white60,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 28),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  _buildSecondaryCallIcon(
+                    icon: _isMuted
+                        ? Icons.mic_off_rounded
+                        : Icons.mic_none_rounded,
+                    label: 'Sessiz',
+                    active: _isMuted,
+                    onTap: () => setState(() => _isMuted = !_isMuted),
+                  ),
+                  _buildBigCallAction(
+                    icon: Icons.call_end_rounded,
+                    label: 'Kapat',
+                    color: const Color(0xFFFF4D4F),
+                    onTap: _declineOrEndCall,
+                  ),
+                  _buildSecondaryCallIcon(
+                    icon: _isSpeakerOn
+                        ? Icons.volume_up_rounded
+                        : Icons.volume_down_rounded,
+                    label: 'Hoparlör',
+                    active: _isSpeakerOn,
+                    onTap: () => setState(() => _isSpeakerOn = !_isSpeakerOn),
+                  ),
+                ],
+              ),
+            ]
+            // GELEN ARAMA: Yalnızca gelen aramalarda Reddet / Yanıtla butonları
+            else if (_callStage == _CallStage.incomingRinging) ...[
               Text(
                 contact.incomingReason,
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 11,
                   color: Colors.white70,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 28),
-              // Büyük Yeşil Yanıtla & Kırmızı Reddet tuşları
+              const SizedBox(height: 26),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
@@ -1591,11 +1715,13 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                     icon: Icons.call_rounded,
                     label: 'Yanıtla',
                     color: const Color(0xFF4ADE80),
-                    onTap: _answerCall,
+                    onTap: _enterConnectedCall,
                   ),
                 ],
               ),
-            ] else if (_callStage == _CallStage.connected) ...[
+            ]
+            // AKTİF KONUŞMA: Canlı sayaç üstte akarken karşı tarafın cevabı + altta yalnızca kırmızı "Aramayı Sonlandır"
+            else if (_callStage == _CallStage.connected) ...[
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
@@ -1612,82 +1738,128 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                     Text(
                       contact.callDialogue,
                       style: const TextStyle(
-                        fontSize: 11.8,
+                        fontSize: 11.6,
                         height: 1.45,
                         color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: contact.accentColor.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        alreadyUsed
-                            ? 'Bu hafta bu hattan teklif zaten değerlendirildi.'
-                            : 'Etki: ${contact.acceptEffectSummary}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 10.2,
-                          fontWeight: FontWeight.w800,
-                          color: contact.accentColor,
+                    if (_offerAppliedInCurrentCall &&
+                        _callResultBanner != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF4ADE80).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: const Color(0xFF4ADE80).withValues(alpha: 0.6),
+                          ),
+                        ),
+                        child: Text(
+                          _callResultBanner!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 10.2,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF86EFAC),
+                          ),
+                        ),
+                      )
+                    else if (alreadyUsed)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'Bu hafta bu hattan ek teklif zaten değerlendirildi.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Colors.white54,
+                          ),
+                        ),
+                      )
+                    else
+                      InkWell(
+                        onTap: _applyCallOfferDuringTalk,
+                        borderRadius: BorderRadius.circular(9),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: contact.accentColor.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: contact.accentColor.withValues(alpha: 0.72),
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                contact.acceptButtonLabel.toUpperCase(),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.6,
+                                  color: contact.accentColor,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                contact.acceptEffectSummary,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 9.8,
+                                  color: Colors.white70,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFFF6B6B),
-                        side: const BorderSide(color: Color(0xFFFF4D4F)),
-                        padding: const EdgeInsets.symmetric(vertical: 11),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: _declineOrEndCall,
-                      icon: const Icon(Icons.call_end_rounded, size: 16),
-                      label: const Text(
-                        'Kapat',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
+              const SizedBox(height: 16),
+              // Altta yalnızca kırmızı "Aramayı Sonlandır" butonu
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFF4D4F),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    elevation: 0,
+                  ),
+                  onPressed: _declineOrEndCall,
+                  icon: const Icon(Icons.call_end_rounded, size: 18),
+                  label: const Text(
+                    'Aramayı Sonlandır',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.4,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4ADE80),
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(vertical: 11),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: _confirmCallOffer,
-                      icon: const Icon(Icons.check_rounded, size: 16),
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          alreadyUsed ? 'Tamam' : contact.acceptButtonLabel,
-                          style: const TextStyle(fontWeight: FontWeight.w900),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ] else ...[
+            ]
+            // ÇAĞRI SONLANDI (Reddedilen gelen arama notu)
+            else ...[
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
@@ -1731,6 +1903,52 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSecondaryCallIcon({
+    required IconData icon,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(24),
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: active
+                  ? const Color(0xFFD4AF37).withValues(alpha: 0.22)
+                  : const Color(0xFF161C29),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: active
+                    ? const Color(0xFFD4AF37)
+                    : const Color(0xFF2B3548),
+              ),
+            ),
+            child: Icon(
+              icon,
+              size: 20,
+              color: active ? const Color(0xFFD4AF37) : Colors.white60,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            color: active ? const Color(0xFFD4AF37) : Colors.white54,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 
