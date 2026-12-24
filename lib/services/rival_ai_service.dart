@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/utils/money_formatter.dart';
 import '../data/models/asset_model.dart';
+import '../models/difficulty_model.dart';
 import '../models/game_mode_model.dart';
 import '../models/rival_move_model.dart';
 
@@ -41,6 +42,7 @@ class RivalAiService {
     required double expectedWeeklyIncome,
     required List<AssetModel> assets,
     GameMode gameMode = GameMode.standard,
+    GameDifficulty difficulty = GameDifficulty.standard,
     bool isSuppressed = false,
     bool isTruceActive = false,
   }) {
@@ -61,8 +63,14 @@ class RivalAiService {
     final actionChance = (0.50 +
             (playerShadowNetwork * 0.25) +
             gameMode.rivalActionChanceBonus +
+            difficulty.rivalAggressionBonus +
             suppressionPenalty)
-        .clamp(0.15, gameMode == GameMode.hard ? 0.94 : 0.88);
+        .clamp(
+          0.15,
+          (gameMode == GameMode.hard || difficulty == GameDifficulty.ruthless)
+              ? 0.94
+              : 0.88,
+        );
     if (_random.nextDouble() > actionChance) {
       return RivalMoveModel(
         week: targetWeek,
@@ -85,8 +93,9 @@ class RivalAiService {
     ];
 
     final chosen = availableTypes[_random.nextInt(availableTypes.length)];
-    final severity =
-        gameMode.rivalSeverityMultiplier * (isSuppressed ? 0.60 : 1.0);
+    final severity = gameMode.rivalSeverityMultiplier *
+        difficulty.crisisPenaltyMultiplier *
+        (isSuppressed ? 0.60 : 1.0);
 
     switch (chosen) {
       case RivalMoveType.radarSabotage:

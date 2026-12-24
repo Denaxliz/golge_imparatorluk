@@ -5,6 +5,7 @@ import '../models/bank_models.dart';
 import '../models/loan_model.dart';
 import '../services/economy_cycle_service.dart';
 import '../services/localization_service.dart';
+import 'tactile_card.dart';
 
 /// Gölge Banka: Yatırım, Vadeli Mevduat, Faiz, Kredi & Offshore Merkezi.
 /// 4 sekmeli (Vadeli, Fonlar, Kredi, Offshore), koyu/altın temalı ve taşma korumalıdır.
@@ -506,6 +507,7 @@ class _BankDialogState extends State<BankDialog> {
               ),
               onPressed: canAfford
                   ? () {
+                      AppHaptics.medium();
                       if (widget.onOpenDeposit(
                         _selectedDepositAmount,
                         plan.weeks,

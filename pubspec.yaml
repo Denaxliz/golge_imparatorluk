@@ -91,6 +91,17 @@ flutter:
     - assets/images/karsi_operasyonlar.jpg
     - assets/images/hayirseverlik_vakif.jpg
     - assets/images/golge_secim_fonu.jpg
+    - assets/images/card_kurmaylar.jpg
+    - assets/images/card_siyaset_belediye.jpg
+    - assets/images/card_vakif_hayirseverlik.jpg
+    - assets/images/card_sabotaj.jpg
+    - assets/images/card_karsi_op.jpg
+    - assets/images/card_guvenlik_emniyet.jpg
+    - assets/images/card_piyasa_borsa.jpg
+    - assets/images/card_piyasa_tekstil.jpg
+    - assets/images/card_piyasa_insaat.jpg
+    - assets/images/card_piyasa_lojistik.jpg
+    - assets/images/gazete_manset.jpg
     - assets/images/app_icon.png
     - assets/sounds/
     - assets/sounds/sfx_click.wav

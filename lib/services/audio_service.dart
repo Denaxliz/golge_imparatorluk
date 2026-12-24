@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../widgets/tactile_card.dart';
 import 'sound_service.dart';
 
 export 'sound_service.dart' show BgmTrack;
@@ -80,8 +81,13 @@ class AudioService {
     }
   }
 
+  void _hapticLight() => AppHaptics.light();
+
+  void _hapticMedium() => AppHaptics.medium();
+
   /// Menü / buton tıklama sesi.
   Future<void> playClick() async {
+    _hapticLight();
     try {
       await _engine.playClick();
     } catch (e) {
@@ -91,6 +97,7 @@ class AudioService {
 
   /// Para kazanma, alım-satım ve nakit akışı sesi.
   Future<void> playCashGain() async {
+    _hapticLight();
     try {
       await _engine.playPurchaseOrCash();
     } catch (e) {
@@ -103,6 +110,7 @@ class AudioService {
 
   /// Mülk veya kurmay terfi/yükseltme sesi.
   Future<void> playUpgrade() async {
+    _hapticLight();
     try {
       await _engine.playUpgrade();
     } catch (e) {
@@ -112,6 +120,7 @@ class AudioService {
 
   /// Hafta atlama geçiş sesi.
   Future<void> playWeekTransition() async {
+    _hapticMedium();
     try {
       await _engine.playWeekTransition();
     } catch (e) {
@@ -121,6 +130,7 @@ class AudioService {
 
   /// Kriz çıkması, yüksek radar veya rakip hamlesi alarm sesi.
   Future<void> playCrisisAlarm() async {
+    _hapticMedium();
     try {
       await _engine.playAlert();
     } catch (e) {
@@ -133,6 +143,7 @@ class AudioService {
 
   /// Kamu ihalesi veya Gölge Müzayede kazanma sesi.
   Future<void> playTenderWin() async {
+    _hapticMedium();
     try {
       await _engine.playReward();
       await _engine.playTriumphMoment();
@@ -143,6 +154,7 @@ class AudioService {
 
   /// Cezaevine düşme / kilitlenme sesi.
   Future<void> playPrisonLock() async {
+    _hapticMedium();
     try {
       await _engine.playAlert();
       await _engine.setBgmTrack(BgmTrack.crisis);
@@ -153,6 +165,7 @@ class AudioService {
 
   /// Oyun zaferi / büyük başarı sesi.
   Future<void> playVictory() async {
+    _hapticMedium();
     try {
       await _engine.playReward();
       await _engine.setBgmTrack(BgmTrack.triumph, forceRestart: true);
@@ -163,6 +176,7 @@ class AudioService {
 
   /// Ödül / görev tamamlama sesi.
   Future<void> playReward() async {
+    _hapticLight();
     try {
       await _engine.playReward();
     } catch (e) {

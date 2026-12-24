@@ -3,6 +3,7 @@ import '../core/utils/money_formatter.dart';
 import '../models/reputation_models.dart';
 import '../services/localization_service.dart';
 import 'dialog_cover_banner.dart';
+import 'tactile_card.dart';
 
 /// Koyu / altın temalı, taşma korumalı "Hayırseverlik & Vakıf (Temiz Yüz)" penceresi.
 /// - Okul / Kütüphane / Cami yaptırma
@@ -480,6 +481,7 @@ class _PhilanthropyDialogState extends State<PhilanthropyDialog> {
                 ),
                 onPressed: canAfford
                     ? () {
+                        AppHaptics.medium();
                         if (widget.onFoundFoundation()) {
                           setState(() {});
                         }
@@ -751,6 +753,7 @@ class _PhilanthropyDialogState extends State<PhilanthropyDialog> {
                 ),
                 onPressed: canAfford
                     ? () {
+                        AppHaptics.medium();
                         if (widget.onBuildPublicWork(work)) {
                           setState(() {});
                         }

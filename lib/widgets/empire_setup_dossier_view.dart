@@ -1,11 +1,13 @@
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import '../data/models/profile_photo_slot_model.dart';
+import '../models/difficulty_model.dart';
 import '../models/game_mode_model.dart';
 import '../models/scenario_model.dart';
 import '../services/localization_service.dart';
 import 'mode_locked_dialog.dart';
 import 'profile_photo_slots_section.dart';
+import 'tactile_card.dart';
 
 /// Yeni Oyun / Profil Kurulumu ekranının iki sütunlu, modern "İmparatorluk Dosyası"
 /// görünümü. Geniş ekranlarda yan yana 2 sütun, dar ekranlarda alt alta akış kullanır.
@@ -20,6 +22,7 @@ class EmpireSetupDossierView extends StatelessWidget {
   final bool isPhotoBusy;
   final StartingScenario selectedScenario;
   final GameMode selectedMode;
+  final GameDifficulty selectedDifficulty;
   final ModeUnlockProgress modeUnlockProgress;
   final bool isVip;
   final VoidCallback? onOpenVipStore;
@@ -30,6 +33,7 @@ class EmpireSetupDossierView extends StatelessWidget {
   final VoidCallback onLockExpired;
   final ValueChanged<StartingScenario> onScenarioSelected;
   final ValueChanged<GameMode> onModeSelected;
+  final ValueChanged<GameDifficulty>? onDifficultySelected;
   final ValueChanged<AppLanguage> onLanguageChanged;
   final VoidCallback onStartGame;
 
@@ -45,6 +49,7 @@ class EmpireSetupDossierView extends StatelessWidget {
     required this.isPhotoBusy,
     required this.selectedScenario,
     required this.selectedMode,
+    this.selectedDifficulty = GameDifficulty.standard,
     this.modeUnlockProgress = const ModeUnlockProgress(),
     this.isVip = false,
     this.onOpenVipStore,
@@ -55,6 +60,7 @@ class EmpireSetupDossierView extends StatelessWidget {
     required this.onLockExpired,
     required this.onScenarioSelected,
     required this.onModeSelected,
+    this.onDifficultySelected,
     required this.onLanguageChanged,
     required this.onStartGame,
   });
@@ -628,6 +634,111 @@ class EmpireSetupDossierView extends StatelessWidget {
                 ],
               ],
             ),
+          if (onDifficultySelected != null) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Icon(
+                  selectedDifficulty.icon,
+                  size: 15,
+                  color: selectedDifficulty.accentColor,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  loc.isEnglish
+                      ? 'GAME DIFFICULTY'
+                      : 'OYUN ZORLUĞU',
+                  style: TextStyle(
+                    fontSize: 11,
+                    letterSpacing: 1.0,
+                    fontWeight: FontWeight.w900,
+                    color: selectedDifficulty.accentColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: GameDifficulty.values.map((diff) {
+                final selected = diff == selectedDifficulty;
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      right: diff == GameDifficulty.standard ? 8 : 0,
+                    ),
+                    child: TactileCard(
+                      onTap: () => onDifficultySelected!(diff),
+                      borderRadius: BorderRadius.circular(11),
+                      splashColor: diff.accentColor.withValues(alpha: 0.25),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? diff.accentColor.withValues(alpha: 0.16)
+                              : const Color(0xFF0E121A),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: selected
+                                ? diff.accentColor
+                                : const Color(0xFF283044),
+                            width: selected ? 1.4 : 1.0,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  diff.icon,
+                                  size: 14,
+                                  color: selected
+                                      ? diff.accentColor
+                                      : Colors.white54,
+                                ),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: Text(
+                                    diff.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: selected
+                                          ? diff.accentColor
+                                          : Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                if (selected)
+                                  Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 14,
+                                    color: diff.accentColor,
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              diff.description,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 9.8,
+                                color: Colors.white60,
+                                height: 1.3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
         ],
       ),
     );

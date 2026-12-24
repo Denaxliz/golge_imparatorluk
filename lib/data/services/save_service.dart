@@ -8,6 +8,7 @@ import '../models/profile_photo_slot_model.dart';
 import '../models/region_model.dart';
 import '../../models/advisor_model.dart';
 import '../../models/bank_models.dart';
+import '../../models/difficulty_model.dart';
 import '../../models/event_chain_model.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/loan_model.dart';
@@ -38,6 +39,7 @@ class SaveService {
     required double shadowNetwork,
     required double loyalty,
     required GameMode gameMode,
+    GameDifficulty difficulty = GameDifficulty.standard,
     required int resolvedCrisesCount,
     required int highestRankTier,
     required double peakWeeklyIncome,
@@ -115,6 +117,7 @@ class SaveService {
       'shadowNetwork': shadowNetwork,
       'loyalty': loyalty,
       'gameMode': gameMode.storageKey,
+      'difficulty': difficulty.storageKey,
       'resolvedCrisesCount': resolvedCrisesCount,
       'highestRankTier': highestRankTier,
       'peakWeeklyIncome': peakWeeklyIncome,

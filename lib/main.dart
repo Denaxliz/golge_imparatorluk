@@ -16,10 +16,12 @@ import 'data/seed/region_seed.dart';
 import 'data/services/save_service.dart';
 import 'logic/economy_engine.dart';
 import 'models/achievement_model.dart';
+import 'models/advisor_dilemma_model.dart';
 import 'models/advisor_model.dart';
 import 'models/auction_item_model.dart';
 import 'models/bank_models.dart';
 import 'models/coin_package_model.dart';
+import 'models/difficulty_model.dart';
 import 'models/end_game_stats_model.dart';
 import 'models/event_chain_model.dart';
 import 'models/event_log_model.dart';
@@ -53,6 +55,7 @@ import 'services/monetization_service.dart';
 import 'services/perk_service.dart';
 import 'services/rank_service.dart';
 import 'services/rival_ai_service.dart';
+import 'services/save_backup_service.dart';
 import 'services/story_service.dart';
 import 'services/synergy_service.dart';
 import 'services/weekly_simulation_service.dart';
@@ -88,6 +91,10 @@ import 'widgets/screen_impact_overlay.dart';
 import 'widgets/shadow_phone_dialog.dart';
 import 'widgets/share_card_dialog.dart';
 import 'widgets/story_chapter_dialog.dart';
+import 'widgets/advisor_dilemma_dialog.dart';
+import 'widgets/news_flash_dialog.dart';
+import 'widgets/settings_bottom_sheet.dart';
+import 'widgets/tactile_card.dart';
 import 'widgets/tenders_dialog.dart';
 import 'widgets/vip_store_dialog.dart';
 import 'widgets/week_transition_overlay.dart';
@@ -147,7 +154,12 @@ class _MainGameShellState extends State<MainGameShell> {
   double _peakWeeklyIncome = 0.0;
   int _rivalHostileMovesCount = 0;
   int _lastCounterOpWeek = 0;
+  int _counterOpsCount = 0;
   int _lastAdApWeek = 0;
+  int _lastAdvisorDilemmaWeek = 0;
+  bool _hapticsEnabled = true;
+  bool _recordedRunLegacyBonus = false;
+  GameDifficulty _difficulty = GameDifficulty.standard;
   int _rivalSuppressedUntilWeek = 0;
   int _rivalTruceUntilWeek = 0;
   int _intelFiles = 0;
@@ -157,6 +169,8 @@ class _MainGameShellState extends State<MainGameShell> {
 
   final EconomyEngine _economyEngine = EconomyEngine();
   final SaveService _saveService = SaveService();
+  final DifficultyService _difficultyService = DifficultyService();
+  final SaveBackupService _saveBackupService = SaveBackupService();
   final AchievementService _achievementService = AchievementService();
   final AuctionService _auctionService = const AuctionService();
   final LegacyService _legacyService = const LegacyService();
@@ -354,7 +368,9 @@ class _MainGameShellState extends State<MainGameShell> {
     _shadowNetwork =
         (targetScenario.startingNetwork + _legacy.legacyNetworkBonus)
             .clamp(0.0, 1.0);
-    _loyalty = 0.75;
+    _loyalty = (0.75 + _legacy.legacyLoyaltyBonus).clamp(0.0, 1.0);
+    _recordedRunLegacyBonus = false;
+    _lastAdvisorDilemmaWeek = 0;
     _resolvedCrisesCount = 0;
     _highestRankTier = 0;
     _peakWeeklyIncome = 0.0;
@@ -468,6 +484,7 @@ class _MainGameShellState extends State<MainGameShell> {
 
   Future<void> _loadInitialData() async {
     await LocalizationService.instance.init();
+    await AppHaptics.init();
     await _audioService.init();
     await _monetizationService.init();
     final profile = await _saveService.loadProfile();
@@ -480,8 +497,11 @@ class _MainGameShellState extends State<MainGameShell> {
     final fallbackStoryRecords = await _storyService.loadRecords();
     final savedLegacy = await _legacyService.loadLegacy();
     final savedModeUnlocks = await _saveService.loadModeUnlockProgress();
+    final savedDifficulty = await _difficultyService.loadDifficulty();
     if (!mounted) return;
     setState(() {
+      _difficulty = savedDifficulty;
+      _hapticsEnabled = AppHaptics.enabled;
       _sfxEnabled = _audioService.isSfxEnabled;
       _musicEnabled = _audioService.isMusicEnabled;
       _isVip = _monetizationService.isVip;
@@ -521,6 +541,11 @@ class _MainGameShellState extends State<MainGameShell> {
         _gameMode = GameModeExtension.fromStorageKey(
           data['gameMode'] as String?,
         );
+        if (data['difficulty'] is String) {
+          _difficulty = GameDifficultyExtension.fromStorageKey(
+            data['difficulty'] as String?,
+          );
+        }
         _resolvedCrisesCount =
             (data['resolvedCrisesCount'] as num?)?.toInt() ?? 0;
         _highestRankTier = (data['highestRankTier'] as num?)?.toInt() ?? 0;
@@ -806,6 +831,13 @@ class _MainGameShellState extends State<MainGameShell> {
         regions: _regions,
         assets: _assets,
         contacts: _contacts,
+        balance: _balance,
+        advisors: _advisors,
+        philanthropy: _philanthropy,
+        politicsState: _politicsState,
+        resolvedCrisesCount: _resolvedCrisesCount,
+        counterOpsCount: _counterOpsCount,
+        loyalty: _loyalty,
       );
       _achievements = eval.achievements;
       _achievementState = eval.updatedState;
@@ -1138,6 +1170,7 @@ class _MainGameShellState extends State<MainGameShell> {
     setState(() {
       _balance -= spec.cost;
       _lastCounterOpWeek = _week;
+      _counterOpsCount++;
       _pendingRivalMove = null;
 
       switch (spec.type) {
@@ -1243,6 +1276,13 @@ class _MainGameShellState extends State<MainGameShell> {
       regions: _regions,
       assets: _assets,
       contacts: _contacts,
+      balance: _balance,
+      advisors: _advisors,
+      philanthropy: _philanthropy,
+      politicsState: _politicsState,
+      resolvedCrisesCount: _resolvedCrisesCount,
+      counterOpsCount: _counterOpsCount,
+      loyalty: _loyalty,
     );
     _achievements = eval.achievements;
     _achievementState = eval.updatedState;
@@ -1281,6 +1321,65 @@ class _MainGameShellState extends State<MainGameShell> {
   Future<void> _handleMusicChanged(bool enabled) async {
     setState(() => _musicEnabled = enabled);
     await _audioService.setMusicEnabled(enabled);
+  }
+
+  Future<void> _handleHapticsChanged(bool enabled) async {
+    setState(() => _hapticsEnabled = enabled);
+    await AppHaptics.setEnabled(enabled);
+  }
+
+  Future<void> _openSettingsBottomSheet() async {
+    await SettingsBottomSheet.show(
+      context,
+      sfxEnabled: _sfxEnabled,
+      musicEnabled: _musicEnabled,
+      hapticsEnabled: _hapticsEnabled,
+      difficulty: _difficulty,
+      language: LocalizationService.instance.language,
+      onSfxChanged: _handleSfxChanged,
+      onMusicChanged: _handleMusicChanged,
+      onHapticsChanged: _handleHapticsChanged,
+      onDifficultyChanged: _handleDifficultyChanged,
+      onLanguageChanged: (lang) async {
+        await LocalizationService.instance.setLanguage(lang);
+      },
+      onExportBackupCode: _handleExportBackupCode,
+      onImportBackupCode: _handleImportBackupCode,
+    );
+  }
+
+  Future<void> _handleDifficultyChanged(GameDifficulty difficulty) async {
+    setState(() => _difficulty = difficulty);
+    await _difficultyService.saveDifficulty(difficulty);
+    _persistState();
+    _showToast(
+      LocalizationService.instance.isEnglish
+          ? 'Difficulty set to ${difficulty.label}'
+          : 'Oyun zorluğu: ${difficulty.label}',
+    );
+  }
+
+  Future<String?> _handleExportBackupCode() async {
+    _persistState();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    return _saveBackupService.exportActiveSaveCode();
+  }
+
+  Future<String?> _handleImportBackupCode(String rawCode) async {
+    try {
+      final decoded = _saveBackupService.decodeBackupCode(rawCode);
+      await _saveBackupService.writeRestoredSave(decoded);
+      _initGame();
+      await _loadInitialData();
+      _syncBaseBgm();
+      return null;
+    } on FormatException catch (e) {
+      return e.message;
+    } catch (e) {
+      return LocalizationService.instance.isEnglish
+          ? 'Failed to restore backup: $e'
+          : 'Kayıt geri yüklenemedi: $e';
+    }
   }
 
   void _claimAchievementReward(AchievementModel achievement) {
@@ -1365,6 +1464,7 @@ class _MainGameShellState extends State<MainGameShell> {
       shadowNetwork: _shadowNetwork,
       loyalty: _loyalty,
       gameMode: _gameMode,
+      difficulty: _difficulty,
       resolvedCrisesCount: _resolvedCrisesCount,
       highestRankTier: _highestRankTier,
       peakWeeklyIncome: _peakWeeklyIncome,
@@ -3457,10 +3557,25 @@ class _MainGameShellState extends State<MainGameShell> {
     final peakIncome = currentIncome > _peakWeeklyIncome
         ? currentIncome
         : _peakWeeklyIncome;
+    final currentTotalWealth = _calculateWealthBreakdown().total;
+    double peakWealth = currentTotalWealth > _balance
+        ? currentTotalWealth
+        : _balance;
+    for (final snap in _economyHistory) {
+      if (snap.totalWealth > peakWealth) {
+        peakWealth = snap.totalWealth;
+      }
+    }
+    final unlockedAch = _achievements.where((a) => a.isCompleted).length;
+    final nextBonus = (_legacy.legacyLoyaltyBonus > 0
+            ? _legacy.legacyLoyaltyBonus
+            : 0.05)
+        .clamp(0.05, 0.15);
 
     return EndGameStatsModel(
       weeksSurvived: _week,
       finalBalance: _balance,
+      peakWealth: peakWealth,
       highestRank: _rankService.rankByTier(highestRankTier),
       peakWeeklyIncome: peakIncome,
       ownedPropertiesCount: ownedProps,
@@ -3472,6 +3587,10 @@ class _MainGameShellState extends State<MainGameShell> {
       conqueredRegionsCount: conqueredCount,
       totalRegionsCount: _regions.length,
       rivalHostileMovesCount: _rivalHostileMovesCount,
+      unlockedAchievementsCount: unlockedAch,
+      totalAchievementsCount:
+          _achievements.isNotEmpty ? _achievements.length : 12,
+      nextRunLoyaltyBonus: nextBonus,
       gameMode: _gameMode,
       alignmentInfo: _currentAlignment,
     );
@@ -3518,12 +3637,14 @@ class _MainGameShellState extends State<MainGameShell> {
       _endTitle = 'Ekonomik Çöküş!';
       _endDescription =
           'Çok hızlı alım yaptığın için piyasa kilitlendi. Hükümet olağanüstü hal ilan edip para birimini tekrar sıfırladı.';
+      _awardCompletedRunLegacy(isVictory: false);
     } else if (_loyalty <= 0.0) {
       _isGameOver = true;
       _isVictory = false;
       _endTitle = 'İçeriden İhanet!';
       _endDescription =
           'Sadakat sıfıra düştü. Güvendiğin kuklalardan biri seni savcılığa ihbar etti.';
+      _awardCompletedRunLegacy(isVictory: false);
     } else if (_regions.every((r) => r.isConquered)) {
       if (_gameMode.allowsClassicVictory) {
         _isGameOver = true;
@@ -3532,6 +3653,7 @@ class _MainGameShellState extends State<MainGameShell> {
         _endDescription =
             'Mahalleden ülkeye kadar tüm ekonomiyi ve hükümeti sessizce ele geçirdin. Artık yeni kuralları sen yazıyorsun.';
         _audioService.playVictory();
+        _awardCompletedRunLegacy(isVictory: true);
         _modeUnlockProgress = _modeUnlockProgress.copyWith(
           victories: _modeUnlockProgress.victories + 1,
           hardModeMaxWeek: _gameMode == GameMode.hard
@@ -3563,6 +3685,13 @@ class _MainGameShellState extends State<MainGameShell> {
     }
   }
 
+  void _awardCompletedRunLegacy({required bool isVictory}) {
+    if (_recordedRunLegacyBonus) return;
+    _recordedRunLegacyBonus = true;
+    _legacy = _legacy.withCompletedRun(isVictory: isVictory);
+    _legacyService.saveLegacy(_legacy);
+  }
+
   void _nextTurn({RivalMoveModel? preRolledRivalMove}) {
     final prevCycle = _currentCycle;
     final nextWeek = _week + 1;
@@ -3583,6 +3712,7 @@ class _MainGameShellState extends State<MainGameShell> {
           expectedWeeklyIncome: income,
           assets: _assets,
           gameMode: _gameMode,
+          difficulty: _difficulty,
           isSuppressed: nextWeek <= _rivalSuppressedUntilWeek,
           isTruceActive: nextWeek <= _rivalTruceUntilWeek,
         );
@@ -3994,9 +4124,10 @@ class _MainGameShellState extends State<MainGameShell> {
         }
       }
 
-      // Bağlı kişilerin haftalık sadakat değişimi (Demir Disiplin yeteneği kaybı yarıya indirir)
+      // Bağlı kişilerin haftalık sadakat değişimi (Demir Disiplin kaybı yarıya, Acımasız zorluk 1.5x artırır)
       final decayMultiplier =
-          _perkService.contactLoyaltyDecayMultiplier(_activePerks);
+          _perkService.contactLoyaltyDecayMultiplier(_activePerks) *
+              _difficulty.loyaltyDecayMultiplier;
       int criticalContacts = 0;
       for (final c in _contacts) {
         if (!c.isRecruited) continue;
@@ -4102,7 +4233,9 @@ class _MainGameShellState extends State<MainGameShell> {
           totalPrestige: _calculateTotalPrestige(),
           seenIds: _seenLifestyleCrisisIds,
           random: _lifestyleRandom,
-          triggerChance: (0.48 + _gameMode.crisisFrequencyBonus).clamp(0.0, 0.88),
+          triggerChance: ((0.48 + _gameMode.crisisFrequencyBonus) *
+                  _difficulty.crisisFrequencyMultiplier)
+              .clamp(0.0, 0.92),
         );
         if (triggeredLifestyle != null) {
           _activeLifestyleCrisisId = triggeredLifestyle.id;
@@ -4256,6 +4389,7 @@ class _MainGameShellState extends State<MainGameShell> {
         expectedWeeklyIncome: totalIncome,
         assets: _assets,
         gameMode: _gameMode,
+        difficulty: _difficulty,
         isSuppressed: nextWeek <= _rivalSuppressedUntilWeek,
         isTruceActive: nextWeek <= _rivalTruceUntilWeek,
       );
@@ -4379,8 +4513,136 @@ class _MainGameShellState extends State<MainGameShell> {
 
     final confirmed = await NewspaperDialog.show(context, newspaperData);
     if (confirmed && mounted) {
-      _nextTurn(preRolledRivalMove: _pendingRivalMove);
+      final prevCycleType = _currentCycle.type;
+      final rolledMove = _pendingRivalMove;
+      _nextTurn(preRolledRivalMove: rolledMove);
+
+      final isPeriodicEdition = _week > 1 && _week % 4 == 0;
+      final cycleShifted = _currentCycle.type != prevCycleType;
+      final isMajorEvent = (rolledMove?.isHostileAction ?? false) ||
+          _radar >= 0.75 ||
+          cycleShifted ||
+          _isInPrison;
+
+      if (mounted && !_isGameOver && (isPeriodicEdition || isMajorEvent)) {
+        final en = LocalizationService.instance.isEnglish;
+        final leadAsset = _assets.reduce(
+          (a, b) => a.changePercent.abs() >= b.changePercent.abs() ? a : b,
+        );
+        final leadSign = leadAsset.changePercent >= 0 ? '+' : '';
+        final mainHeadline = _isInPrison
+            ? (en
+                ? 'DAWN RAID SHOCKS THE CITY: SHADOW BOSS BEHIND BARS!'
+                : 'ŞAFAK BASKINI ŞEHRİ SARSTI: GÖLGE PATRON CEZAEVİNDE!')
+            : (cycleShifted
+                ? (en
+                    ? 'ECONOMIC CLIMATE SHIFT: ${_currentCycle.localizedTitle.toUpperCase()} BEGINS!'
+                    : 'EKONOMİK İKLİM DEĞİŞTİ: ${_currentCycle.localizedTitle.toUpperCase()} BAŞLADI!')
+                : ((rolledMove?.isHostileAction ?? false)
+                    ? (en
+                        ? 'KUZGUN FAMILY STRIKES BACK IN THE STREETS!'
+                        : 'KUZGUN AİLESİ SOKAKLARDA KARŞI HAMLEYE GEÇTİ!')
+                    : (en
+                        ? 'WEEK $_week BRIEFING: MARKETS AND SHADOW COUNCIL ON EDGE'
+                        : 'HAFTA $_week ÖZEL: PİYASALAR VE GÖLGE MECLİSİ HAREKETLİ')));
+
+        final econBullet = en
+            ? 'Cycle: ${_currentCycle.localizedTitle}. ${leadAsset.name} moved $leadSign${leadAsset.changePercent.toStringAsFixed(1)}% (${MoneyFormatter.formatTl(leadAsset.currentPrice)}).'
+            : 'Dönem: ${_currentCycle.localizedTitle}. ${leadAsset.name} $leadSign%${leadAsset.changePercent.toStringAsFixed(1)} hareket etti (${MoneyFormatter.formatTl(leadAsset.currentPrice)}).';
+
+        final polBullet = _politicsState.hasActiveTermAt(_week)
+            ? (en
+                ? 'Active council term (${_politicsState.didWinActiveTerm ? "Allied" : "Hostile"}) • Philanthropy: ${_philanthropy.philanthropyScore}/100.'
+                : 'Aktif belediye dönemi (${_politicsState.didWinActiveTerm ? "Müttefik" : "Baskıcı"}) • Hayırseverlik: ${_philanthropy.philanthropyScore}/100.')
+            : (en
+                ? 'Next municipal ballot in ${_politicsState.weeksUntilNextElection(_week)} wk • Philanthropy: ${_philanthropy.philanthropyScore}/100.'
+                : 'Seçime ${_politicsState.weeksUntilNextElection(_week)} hafta kaldı • Vakıf/İtibar: ${_philanthropy.philanthropyScore}/100.');
+
+        final ugBullet = en
+            ? '${rolledMove?.title ?? "Underground quiet"} • Radar: ${(_radar * 100).round()}% • Difficulty: ${_difficulty.label}.'
+            : '${rolledMove?.title ?? "Yeraltı beklemede"} • Radar: %${(_radar * 100).round()} • Zorluk: ${_difficulty.label}.';
+
+        await NewsFlashDialog.show(
+          context,
+          NewsFlashData(
+            week: _week,
+            editionTag: isMajorEvent
+                ? (en ? 'BREAKING NEWS' : 'SON DAKİKA')
+                : (en ? 'MONTHLY DISPATCH' : 'ÖZEL BASKI'),
+            mainHeadline: mainHeadline,
+            economyBullet: econBullet,
+            politicsBullet: polBullet,
+            undergroundBullet: ugBullet,
+          ),
+        );
+      }
+
+      // Kurmay İhanet / Sadakat İkilemi kontrolü (en az 3 hafta arayla)
+      if (mounted &&
+          !_isGameOver &&
+          !_isInPrison &&
+          (_week - _lastAdvisorDilemmaWeek) >= 3) {
+        final dilemma = AdvisorDilemmaCatalog.pickWeeklyDilemma(
+          advisors: _advisors,
+          week: _week,
+          random: _lifestyleRandom,
+          triggerChance:
+              (0.28 * _difficulty.crisisFrequencyMultiplier).clamp(0.15, 0.70),
+        );
+        if (dilemma != null) {
+          _lastAdvisorDilemmaWeek = _week;
+          final chosenOpt = await _withModalBgm(
+            BgmTrack.crisis,
+            () => AdvisorDilemmaDialog.show(
+              context,
+              event: dilemma,
+              currentBalance: _balance,
+            ),
+          );
+          if (chosenOpt != null && mounted) {
+            _applyAdvisorDilemmaOutcome(dilemma, chosenOpt);
+          }
+        }
+      }
     }
+  }
+
+  void _applyAdvisorDilemmaOutcome(
+    AdvisorDilemmaEvent event,
+    AdvisorDilemmaOption opt,
+  ) {
+    setState(() {
+      _balance = (_balance + opt.balanceDelta).clamp(0.0, double.infinity);
+      _radar = (_radar + _scaledRadarDelta(opt.radarDelta)).clamp(0.0, 1.0);
+      _shadowNetwork = (_shadowNetwork + opt.networkDelta).clamp(0.0, 1.0);
+      _intelFiles = (_intelFiles + opt.intelFilesDelta).clamp(0, 999);
+      for (final adv in _advisors) {
+        if (adv.id == event.advisorId) {
+          adv.loyalty = (adv.loyalty + opt.loyaltyDelta).clamp(0.0, 100.0);
+          break;
+        }
+      }
+      _recordEvent(
+        category: EventLogCategory.crisis,
+        title: 'Kurmay İkilemi: ${event.advisorName}',
+        detail: '${opt.label} • ${opt.outcomeNote}',
+      );
+      _refreshAchievements();
+      _checkEndConditions();
+    });
+    _persistState();
+    if (opt.loyaltyDelta >= 0) {
+      _audioService.playReward();
+    } else {
+      _audioService.playCrisisAlarm();
+    }
+    FloatingFeedbackOverlay.show(
+      context,
+      text: opt.outcomeNote,
+      color: opt.accentColor,
+      icon: event.fallbackIcon,
+    );
+    _showToast(opt.outcomeNote);
   }
 
   void _buyProperty(RegionModel region, PropertyModel prop) {
@@ -4654,8 +4916,10 @@ class _MainGameShellState extends State<MainGameShell> {
     final legalDiscount = (1.0 - (legalMoleLevel * 0.04)).clamp(0.80, 1.0);
     final muniShieldMult =
         MunicipalityHelper.crisisPenaltyMultiplier(_regions);
-    final penaltyMult =
-        _gameMode.crisisPenaltyMultiplier * legalDiscount * muniShieldMult;
+    final penaltyMult = _gameMode.crisisPenaltyMultiplier *
+        _difficulty.crisisPenaltyMultiplier *
+        legalDiscount *
+        muniShieldMult;
     final effectiveBalanceDelta = usedIntelFile
         ? 0.0
         : (choice.balanceDelta < 0
@@ -5102,7 +5366,9 @@ class _MainGameShellState extends State<MainGameShell> {
           seenIds: _seenLifestyleCrisisIds,
           random: _lifestyleRandom,
           triggerChance:
-              (0.32 + _gameMode.crisisFrequencyBonus * 0.5).clamp(0.0, 0.75),
+              ((0.32 + _gameMode.crisisFrequencyBonus * 0.5) *
+                      _difficulty.crisisFrequencyMultiplier)
+                  .clamp(0.0, 0.85),
         );
         if (triggered != null) {
           _activeLifestyleCrisisId = triggered.id;
@@ -5390,6 +5656,8 @@ class _MainGameShellState extends State<MainGameShell> {
       return ProfileScreen(
         initialPhotoSlots: _photoSlots,
         selectedGameMode: _gameMode,
+        selectedDifficulty: _difficulty,
+        onDifficultyChanged: _handleDifficultyChanged,
         modeUnlockProgress: _modeUnlockProgress,
         isVip: _isVip,
         onOpenVipStore: _openVipStore,
@@ -5525,6 +5793,10 @@ class _MainGameShellState extends State<MainGameShell> {
         completedStoryRecords: _completedStoryRecords,
         showEventLog: true,
         selectedGameMode: _gameMode,
+        selectedDifficulty: _difficulty,
+        onDifficultyChanged: _handleDifficultyChanged,
+        onExportBackupCode: _handleExportBackupCode,
+        onImportBackupCode: _handleImportBackupCode,
         modeUnlockProgress: _modeUnlockProgress,
         selectedScenario: _startingScenario,
         onStartNewGameWithMode: (mode, scenario) =>
@@ -5799,144 +6071,110 @@ class _MainGameShellState extends State<MainGameShell> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Tek tık Ses Efektleri anahtarı
-                  Tooltip(
-                    message: loc.t('settings_sfx'),
-                    child: InkWell(
-                      onTap: () => _handleSfxChanged(!_sfxEnabled),
-                      borderRadius: BorderRadius.circular(7),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5.5,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1A202C),
-                          borderRadius: BorderRadius.circular(7),
-                          border: Border.all(
-                            color: (_sfxEnabled
-                                    ? const Color(0xFF4ADE80)
-                                    : Colors.white24)
-                                .withValues(alpha: 0.6),
-                            width: 0.9,
-                          ),
-                        ),
-                        child: Icon(
-                          _sfxEnabled
-                              ? Icons.volume_up_rounded
-                              : Icons.volume_off_rounded,
-                          size: 13,
-                          color: _sfxEnabled
-                              ? const Color(0xFF4ADE80)
-                              : Colors.white38,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  // Tek tık Müzik / Ambiyans anahtarı
-                  Tooltip(
-                    message: loc.t('settings_music'),
-                    child: InkWell(
-                      onTap: () => _handleMusicChanged(!_musicEnabled),
-                      borderRadius: BorderRadius.circular(7),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5.5,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1A202C),
-                          borderRadius: BorderRadius.circular(7),
-                          border: Border.all(
-                            color: (_musicEnabled
-                                    ? const Color(0xFF38BDF8)
-                                    : Colors.white24)
-                                .withValues(alpha: 0.6),
-                            width: 0.9,
-                          ),
-                        ),
-                        child: Icon(
-                          _musicEnabled
-                              ? Icons.music_note_rounded
-                              : Icons.music_off_rounded,
-                          size: 13,
-                          color: _musicEnabled
-                              ? const Color(0xFF38BDF8)
-                              : Colors.white38,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  // Gölge Telefon / Şifreli Hat İkonu + Sağ Üstte Net Okunur Bildirim Rozeti
+                  // Büyük, belirgin ve kolay tıklanır Telefon / İstihbarat Butonu
                   Tooltip(
                     message: _pendingIncomingCallerId != null
-                        ? 'Gelen Şifreli Çağrı!'
-                        : 'Gölge Telefon',
+                        ? (loc.isEnglish
+                            ? 'Incoming Encrypted Call!'
+                            : 'Gelen Şifreli Çağrı!')
+                        : (loc.isEnglish
+                            ? 'Shadow Phone & Intel'
+                            : 'Gölge Telefon & İstihbarat'),
                     child: Padding(
                       padding: const EdgeInsets.only(top: 2, right: 3),
                       child: InkWell(
-                        onTap: _openShadowChat,
-                        borderRadius: BorderRadius.circular(7),
+                        onTap: () {
+                          AppHaptics.light();
+                          _openShadowChat();
+                        },
+                        borderRadius: BorderRadius.circular(9),
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 6.5,
-                                vertical: 4,
+                                horizontal: 9,
+                                vertical: 5.5,
                               ),
                               decoration: BoxDecoration(
-                                color: _pendingIncomingCallerId != null
-                                    ? const Color(0xFF3A1216)
-                                    : const Color(0xFF0E2326),
-                                borderRadius: BorderRadius.circular(7),
+                                gradient: LinearGradient(
+                                  colors: _pendingIncomingCallerId != null
+                                      ? const [
+                                          Color(0xFF4A141A),
+                                          Color(0xFF280D12),
+                                        ]
+                                      : const [
+                                          Color(0xFF103036),
+                                          Color(0xFF0B1E24),
+                                        ],
+                                ),
+                                borderRadius: BorderRadius.circular(9),
                                 border: Border.all(
                                   color: (_pendingIncomingCallerId != null
                                           ? const Color(0xFFFF4D4F)
                                           : const Color(0xFF2DD4BF))
-                                      .withValues(
-                                    alpha: (_unreadMessagesCount > 0 ||
-                                            _pendingIncomingCallerId != null)
-                                        ? 0.95
-                                        : 0.55,
-                                  ),
-                                  width: _pendingIncomingCallerId != null
-                                      ? 1.2
-                                      : 0.9,
+                                      .withValues(alpha: 0.92),
+                                  width: 1.25,
                                 ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: (_pendingIncomingCallerId != null
+                                            ? const Color(0xFFFF4D4F)
+                                            : const Color(0xFF2DD4BF))
+                                        .withValues(alpha: 0.25),
+                                    blurRadius: 8,
+                                  ),
+                                ],
                               ),
-                              child: Icon(
-                                _pendingIncomingCallerId != null
-                                    ? Icons.ring_volume_rounded
-                                    : Icons.phone_locked_rounded,
-                                size: 13,
-                                color: _pendingIncomingCallerId != null
-                                    ? const Color(0xFFFF6B6B)
-                                    : const Color(0xFF2DD4BF),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _pendingIncomingCallerId != null
+                                        ? Icons.ring_volume_rounded
+                                        : Icons.phone_locked_rounded,
+                                    size: 16,
+                                    color: _pendingIncomingCallerId != null
+                                        ? const Color(0xFFFF6B6B)
+                                        : const Color(0xFF2DD4BF),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    _pendingIncomingCallerId != null
+                                        ? (loc.isEnglish ? 'CALL' : 'ÇAĞRI')
+                                        : (loc.isEnglish ? 'INTEL' : 'HAT'),
+                                    style: TextStyle(
+                                      fontSize: 9.2,
+                                      letterSpacing: 0.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: _pendingIncomingCallerId != null
+                                          ? const Color(0xFFFF8585)
+                                          : const Color(0xFF5EEAD4),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             if (_unreadMessagesCount > 0 ||
                                 _pendingIncomingCallerId != null)
                               Positioned(
-                                top: -5,
-                                right: -5,
+                                top: -6,
+                                right: -6,
                                 child: Container(
                                   constraints: const BoxConstraints(
-                                    minWidth: 14,
-                                    minHeight: 14,
+                                    minWidth: 16,
+                                    minHeight: 16,
                                   ),
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 3,
+                                    horizontal: 4,
                                   ),
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFFF4D4F),
-                                    borderRadius: BorderRadius.circular(7),
+                                    borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
                                       color: const Color(0xFF141820),
-                                      width: 1.2,
+                                      width: 1.3,
                                     ),
                                   ),
                                   child: Text(
@@ -5946,7 +6184,7 @@ class _MainGameShellState extends State<MainGameShell> {
                                             ? '9+'
                                             : '$_unreadMessagesCount'),
                                     style: const TextStyle(
-                                      fontSize: 7.8,
+                                      fontSize: 8.5,
                                       height: 1.0,
                                       fontWeight: FontWeight.w900,
                                       color: Colors.white,
@@ -5955,6 +6193,32 @@ class _MainGameShellState extends State<MainGameShell> {
                                 ),
                               ),
                           ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  // Tek Şık Ayarlar (Dişli Çark) Butonu -> Modal Bottom Sheet
+                  Tooltip(
+                    message: loc.t('settings_title'),
+                    child: InkWell(
+                      onTap: _openSettingsBottomSheet,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.all(5.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1A202C),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color:
+                                const Color(0xFFD4AF37).withValues(alpha: 0.55),
+                            width: 1.0,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.settings_rounded,
+                          size: 16,
+                          color: Color(0xFFD4AF37),
                         ),
                       ),
                     ),
@@ -6012,7 +6276,10 @@ class _MainGameShellState extends State<MainGameShell> {
                   ),
                   const SizedBox(width: 5),
                   InkWell(
-                    onTap: _requestNextTurnWithReport,
+                    onTap: () {
+                      AppHaptics.medium();
+                      _requestNextTurnWithReport();
+                    },
                     borderRadius: BorderRadius.circular(5),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -6057,7 +6324,10 @@ class _MainGameShellState extends State<MainGameShell> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         InkWell(
-                          onTap: _openEconomyCharts,
+                          onTap: () {
+                            AppHaptics.light();
+                            _openEconomyCharts();
+                          },
                           borderRadius: BorderRadius.circular(8),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -6083,7 +6353,10 @@ class _MainGameShellState extends State<MainGameShell> {
                         ),
                         const SizedBox(width: 6),
                         InkWell(
-                          onTap: _openShadowBank,
+                          onTap: () {
+                            AppHaptics.light();
+                            _openShadowBank();
+                          },
                           borderRadius: BorderRadius.circular(6),
                           child: Container(
                             padding: const EdgeInsets.symmetric(

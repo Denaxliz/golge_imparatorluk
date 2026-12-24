@@ -1,13 +1,17 @@
 import 'package:material_ui/material_ui.dart';
+import '../models/difficulty_model.dart';
 import '../services/localization_service.dart';
+import 'tactile_card.dart';
 
-/// Profil ekranında ses efektleri, arka plan atmosfer müziği ve
+/// Profil ekranında ses efektleri, arka plan atmosfer müziği, oyun zorluğu ve
 /// TR / EN uygulama dili tercihlerini yöneten modüler Ayarlar bileşeni.
 class SettingsSection extends StatelessWidget {
   final bool sfxEnabled;
   final bool musicEnabled;
   final ValueChanged<bool> onSfxChanged;
   final ValueChanged<bool> onMusicChanged;
+  final GameDifficulty? currentDifficulty;
+  final ValueChanged<GameDifficulty>? onDifficultyChanged;
   final AppLanguage? currentLanguage;
   final ValueChanged<AppLanguage>? onLanguageChanged;
 
@@ -17,6 +21,8 @@ class SettingsSection extends StatelessWidget {
     required this.musicEnabled,
     required this.onSfxChanged,
     required this.onMusicChanged,
+    this.currentDifficulty,
+    this.onDifficultyChanged,
     this.currentLanguage,
     this.onLanguageChanged,
   });
@@ -87,8 +93,126 @@ class SettingsSection extends StatelessWidget {
             loc: loc,
             activeLang: activeLang,
           ),
+          if (currentDifficulty != null && onDifficultyChanged != null) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Divider(color: Color(0xFF232937), height: 1),
+            ),
+            _buildDifficultyRow(
+              difficulty: currentDifficulty!,
+              onChanged: onDifficultyChanged!,
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildDifficultyRow({
+    required GameDifficulty difficulty,
+    required ValueChanged<GameDifficulty> onChanged,
+  }) {
+    final en = LocalizationService.instance.isEnglish;
+    final accent = difficulty.accentColor;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: accent.withValues(alpha: 0.55)),
+              ),
+              child: Icon(difficulty.icon, size: 18, color: accent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    en ? 'Game Difficulty' : 'Oyun Zorluğu',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    difficulty.description,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: Colors.white60,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 9),
+        Row(
+          children: GameDifficulty.values.map((item) {
+            final selected = item == difficulty;
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  right: item == GameDifficulty.standard ? 8 : 0,
+                ),
+                child: TactileCard(
+                  onTap: () => onChanged(item),
+                  borderRadius: BorderRadius.circular(9),
+                  splashColor: item.accentColor.withValues(alpha: 0.25),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? item.accentColor.withValues(alpha: 0.20)
+                          : const Color(0xFF0E121A),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: selected
+                            ? item.accentColor
+                            : const Color(0xFF2C3446),
+                        width: selected ? 1.3 : 1.0,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          item.icon,
+                          size: 14,
+                          color: selected ? item.accentColor : Colors.white54,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          item.label,
+                          style: TextStyle(
+                            fontSize: 11.2,
+                            fontWeight: FontWeight.w900,
+                            color: selected ? item.accentColor : Colors.white60,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
     );
   }
 
@@ -246,7 +370,10 @@ class SettingsSection extends StatelessWidget {
           activeTrackColor: const Color(0xFFD4AF37).withValues(alpha: 0.35),
           inactiveThumbColor: Colors.white54,
           inactiveTrackColor: const Color(0xFF232937),
-          onChanged: onChanged,
+          onChanged: (v) {
+            AppHaptics.light();
+            onChanged(v);
+          },
         ),
       ],
     );

@@ -6,6 +6,7 @@ import '../../models/security_model.dart';
 import '../../services/contact_action_service.dart';
 import '../../services/localization_service.dart';
 import '../../widgets/security_section.dart';
+import '../../widgets/tactile_card.dart';
 
 enum _NetworkFilter { all, official, underground, boss }
 
@@ -224,27 +225,25 @@ class _NetworkScreenState extends State<NetworkScreen> {
         ? const Color(0xFFF59E0B)
         : const Color(0xFFD4AF37);
 
-    return Material(
-      color: Colors.transparent,
+    return TactileCard(
+      onTap: _openContactsModal,
       borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: _openContactsModal,
-        borderRadius: BorderRadius.circular(14),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF1A1710), Color(0xFF131823)],
-            ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: accent.withValues(alpha: 0.72),
-              width: 1.2,
-            ),
+      splashColor: accent.withValues(alpha: 0.22),
+      child: Ink(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF1A1710), Color(0xFF131823)],
           ),
-          child: Row(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: accent.withValues(alpha: 0.72),
+            width: 1.2,
+          ),
+        ),
+        child: Row(
             children: [
               Container(
                 width: 40,
@@ -302,10 +301,9 @@ class _NetworkScreenState extends State<NetworkScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right_rounded, size: 18, color: accent),
-            ],
-          ),
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right_rounded, size: 18, color: accent),
+          ],
         ),
       ),
     );
@@ -330,6 +328,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           status: '${widget.hiredAdvisorsCount}/${widget.totalAdvisorsCount}',
           icon: Icons.military_tech_rounded,
           color: const Color(0xFF4ADE80),
+          imagePath: 'assets/images/card_kurmaylar.jpg',
           onTap: widget.onOpenAdvisors!,
         ),
       if (widget.onOpenPolitics != null)
@@ -339,6 +338,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
               '${loc.isEnglish ? "Ballot" : "Seçim"} ${widget.weeksUntilElection}$wk',
           icon: Icons.how_to_vote_rounded,
           color: const Color(0xFFD4AF37),
+          imagePath: 'assets/images/card_siyaset_belediye.jpg',
           onTap: widget.onOpenPolitics!,
         ),
       if (widget.onOpenPhilanthropy != null)
@@ -347,6 +347,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           status: '${widget.philanthropyScore}/100',
           icon: Icons.volunteer_activism_rounded,
           color: const Color(0xFF2DD4BF),
+          imagePath: 'assets/images/card_vakif_hayirseverlik.jpg',
           onTap: widget.onOpenPhilanthropy!,
         ),
       if (widget.onOpenSabotage != null)
@@ -355,6 +356,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           status: loc.t('net_mod_sabotage_sub'),
           icon: Icons.local_fire_department_rounded,
           color: const Color(0xFFFF6B6B),
+          imagePath: 'assets/images/card_sabotaj.jpg',
           onTap: widget.onOpenSabotage!,
         ),
       _moduleGridCard(
@@ -362,6 +364,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         status: counterOpStatus,
         icon: Icons.visibility_rounded,
         color: const Color(0xFFC084FC),
+        imagePath: 'assets/images/card_karsi_op.jpg',
         active: widget.counterOpReady,
         onTap: widget.onOpenRivalOps,
       ),
@@ -370,6 +373,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         status: '$policeRelPct/100 • $hiredSecurityCount/${widget.securityUnits.length}',
         icon: Icons.local_police_rounded,
         color: const Color(0xFF38BDF8),
+        imagePath: 'assets/images/card_guvenlik_emniyet.jpg',
         onTap: _openSecurityAndPoliceSheet,
       ),
     ];
@@ -398,83 +402,146 @@ class _NetworkScreenState extends State<NetworkScreen> {
     required String status,
     required IconData icon,
     required Color color,
+    required String imagePath,
     bool active = true,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: Colors.transparent,
+    final borderColor = active
+        ? const Color(0xFFD4AF37).withValues(alpha: 0.62)
+        : color.withValues(alpha: 0.28);
+
+    return TactileCard(
+      onTap: onTap,
       borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                color.withValues(alpha: active ? 0.16 : 0.06),
-                const Color(0xFF121620),
-              ],
+      splashColor: const Color(0xFFD4AF37).withValues(alpha: 0.24),
+      child: Container(
+        height: 112,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor, width: 1.15),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
             ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: color.withValues(alpha: active ? 0.65 : 0.30),
-              width: 1.1,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(13),
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: active ? 0.20 : 0.09),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: color.withValues(alpha: active ? 0.55 : 0.25),
-                      ),
-                    ),
-                    child: Icon(
-                      icon,
-                      size: 18,
-                      color: active ? color : Colors.white38,
+              // Arka plan kategori görseli (yüklenemezse koyu degrade yedek)
+              Image.asset(
+                imagePath,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        color.withValues(alpha: active ? 0.20 : 0.08),
+                        const Color(0xFF121620),
+                      ],
                     ),
                   ),
-                  const Spacer(),
-                  Icon(
-                    Icons.open_in_new_rounded,
-                    size: 13,
-                    color: color.withValues(alpha: 0.7),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.2,
-                  fontWeight: FontWeight.w900,
-                  color: active ? Colors.white : Colors.white60,
                 ),
               ),
-              const SizedBox(height: 3),
-              Text(
-                status,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 10.2,
-                  fontWeight: FontWeight.w800,
-                  color: active ? color : Colors.white38,
+              // Metin ve ikonların net okunması için koyu LinearGradient karartma
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: active ? 0.38 : 0.62),
+                      const Color(0xFF0D111A)
+                          .withValues(alpha: active ? 0.72 : 0.84),
+                      const Color(0xFF090C12)
+                          .withValues(alpha: active ? 0.94 : 0.96),
+                    ],
+                    stops: const [0.0, 0.52, 1.0],
+                  ),
+                ),
+              ),
+              // Kart içeriği
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 11,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.58),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: color.withValues(
+                                alpha: active ? 0.78 : 0.35,
+                              ),
+                            ),
+                          ),
+                          child: Icon(
+                            icon,
+                            size: 17,
+                            color: active ? color : Colors.white54,
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.48),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Icon(
+                            Icons.open_in_new_rounded,
+                            size: 12,
+                            color: active
+                                ? const Color(0xFFF3E5AB)
+                                : Colors.white38,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Spacer(),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.2,
+                        fontWeight: FontWeight.w900,
+                        color: active ? Colors.white : Colors.white60,
+                        shadows: const [
+                          Shadow(color: Colors.black, blurRadius: 6),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      status,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 10.2,
+                        fontWeight: FontWeight.w900,
+                        color: active ? const Color(0xFFF3E5AB) : Colors.white54,
+                        shadows: const [
+                          Shadow(color: Colors.black, blurRadius: 5),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

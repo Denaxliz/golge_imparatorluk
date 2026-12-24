@@ -4,6 +4,7 @@ import '../../models/end_game_stats_model.dart';
 import '../../models/game_mode_model.dart';
 import '../../services/localization_service.dart';
 import '../../widgets/game_mode_selector.dart';
+import '../../widgets/tactile_card.dart';
 
 class EndGameScreen extends StatefulWidget {
   final bool isVictory;
@@ -167,15 +168,15 @@ class _EndGameScreenState extends State<EndGameScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // İmparatorluk Karnesi
+                    // İmparatorluk Karnesi ("GÖLGE DOSYASI")
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: const Color(0xFF141820),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: accent.withValues(alpha: 0.55),
-                          width: 1.2,
+                          color: accent.withValues(alpha: 0.65),
+                          width: 1.3,
                         ),
                       ),
                       child: Column(
@@ -184,15 +185,22 @@ class _EndGameScreenState extends State<EndGameScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                l10n.t('end_report_card'),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  letterSpacing: 1.2,
-                                  fontWeight: FontWeight.w900,
-                                  color: Color(0xFFD4AF37),
+                              Expanded(
+                                child: Text(
+                                  l10n.isEnglish
+                                      ? 'SHADOW DOSSIER • REPORT CARD'
+                                      : 'GÖLGE DOSYASI • İMPARATORLUK KARNESİ',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 10.8,
+                                    letterSpacing: 1.1,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFFD4AF37),
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
@@ -218,9 +226,104 @@ class _EndGameScreenState extends State<EndGameScreen> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 10),
+                          // Kazanılan Gölge Dosyası Unvanı
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  accent.withValues(alpha: 0.20),
+                                  const Color(0xFF10131C),
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: accent.withValues(alpha: 0.65),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.military_tech_rounded,
+                                  size: 20,
+                                  color: accent,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        l10n.isEnglish
+                                            ? 'EARNED DOSSIER TITLE'
+                                            : 'KAZANILAN GÖLGE UNVANI',
+                                        style: const TextStyle(
+                                          fontSize: 8.5,
+                                          letterSpacing: 1.0,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white54,
+                                        ),
+                                      ),
+                                      Text(
+                                        stats.shadowDossierTitle(
+                                          isVictory: widget.isVictory,
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w900,
+                                          color: accent,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                           const SizedBox(height: 12),
                           const Divider(color: Color(0xFF252D3D), height: 1),
                           const SizedBox(height: 12),
+                          _buildReportRow(
+                            icon: Icons.calendar_today_rounded,
+                            iconColor: const Color(0xFF38BDF8),
+                            label: l10n.isEnglish
+                                ? 'Weeks Survived'
+                                : 'Hayatta Kalınan Hafta',
+                            value:
+                                '${stats.weeksSurvived} ${l10n.isEnglish ? "Wks" : "Hafta"}',
+                            valueColor: Colors.white,
+                          ),
+                          const SizedBox(height: 9),
+                          _buildReportRow(
+                            icon: Icons.diamond_rounded,
+                            iconColor: const Color(0xFFD4AF37),
+                            label: l10n.isEnglish
+                                ? 'Peak Wealth Reached'
+                                : 'Ulaşılan En Yüksek Servet',
+                            value: MoneyFormatter.formatTl(
+                              stats.peakWealth > stats.finalBalance
+                                  ? stats.peakWealth
+                                  : stats.finalBalance,
+                            ),
+                            valueColor: const Color(0xFFF3E5AB),
+                          ),
+                          const SizedBox(height: 9),
+                          _buildReportRow(
+                            icon: Icons.emoji_events_rounded,
+                            iconColor: const Color(0xFF4ADE80),
+                            label: l10n.isEnglish
+                                ? 'Achievements Unlocked'
+                                : 'Kazanılan Başarımlar',
+                            value:
+                                '${stats.unlockedAchievementsCount} / ${stats.totalAchievementsCount}',
+                            valueColor: const Color(0xFF4ADE80),
+                          ),
+                          const SizedBox(height: 9),
                           _buildReportRow(
                             icon: stats.highestRank.icon,
                             iconColor: stats.highestRank.color,
@@ -294,7 +397,63 @@ class _EndGameScreenState extends State<EndGameScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+
+                    // New Game+ Eski Bağlantılar Bonusu Kartı
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF15241D), Color(0xFF131924)],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFF4ADE80).withValues(alpha: 0.65),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 18,
+                            color: Color(0xFF4ADE80),
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.isEnglish
+                                      ? 'NEW GAME+ BONUS UNLOCKED'
+                                      : 'NEW GAME+ MİRAS BONUSU AÇILDI',
+                                  style: const TextStyle(
+                                    fontSize: 9.2,
+                                    letterSpacing: 0.9,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFF4ADE80),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  l10n.isEnglish
+                                      ? 'Old Connections: +${(stats.nextRunLoyaltyBonus * 100).round()}% starting loyalty in your next empire!'
+                                      : 'Eski Bağlantılar: Yeni oyuna +%${(stats.nextRunLoyaltyBonus * 100).round()} başlangıç sadakatiyle başlayacaksın!',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
 
                     // Yeni Oyun Modu Seçimi
                     GameModeSelector(
@@ -318,7 +477,10 @@ class _EndGameScreenState extends State<EndGameScreen> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      onPressed: () => widget.onRestart(_nextGameMode),
+                      onPressed: () {
+                        AppHaptics.medium();
+                        widget.onRestart(_nextGameMode);
+                      },
                       child: Text(
                         '${l10n.t('end_restart')} (${_nextGameMode.shortTag})',
                         style: const TextStyle(

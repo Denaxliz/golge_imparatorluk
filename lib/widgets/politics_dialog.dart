@@ -5,6 +5,7 @@ import '../models/municipality_model.dart';
 import '../models/politics_model.dart';
 import '../services/localization_service.dart';
 import 'dialog_cover_banner.dart';
+import 'tactile_card.dart';
 
 /// Oyuncunun 8 haftalık seçim döngüsünde gölgeden aday fonlayabildiği
 /// "SİYASET MASASI" penceresi.
@@ -401,8 +402,12 @@ class PoliticsDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              onPressed:
-                  canAfford ? () => Navigator.of(context).pop(candidate) : null,
+              onPressed: canAfford
+                  ? () {
+                      AppHaptics.medium();
+                      Navigator.of(context).pop(candidate);
+                    }
+                  : null,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(

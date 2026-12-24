@@ -6,6 +6,9 @@ import '../../services/economy_cycle_service.dart';
 import '../../services/localization_service.dart';
 import '../../widgets/dialog_cover_banner.dart';
 import '../../widgets/price_sparkline.dart';
+import '../../widgets/tactile_card.dart';
+
+enum _MarketSector { borsa, tekstil, insaat, lojistik }
 
 class MarketScreen extends StatefulWidget {
   final List<AssetModel> assets;
@@ -48,11 +51,258 @@ class MarketScreen extends StatefulWidget {
 class _MarketScreenState extends State<MarketScreen> {
   bool _isBlackMarket = false;
   String _selectedFilter = 'Tümü';
+  _MarketSector? _selectedSector;
+
+  bool _matchesSector(AssetModel asset, _MarketSector sector) {
+    switch (sector) {
+      case _MarketSector.borsa:
+        return asset.id == 'kuzgun_holding' ||
+            asset.id == 'port_stock' ||
+            asset.id == 'usd_100' ||
+            asset.id == 'eur_100' ||
+            asset.id == 'gold_kg' ||
+            asset.id == 'shadow_coin_mkt';
+      case _MarketSector.tekstil:
+        return asset.id == 'textile_comm' || asset.category == 'Emtia';
+      case _MarketSector.insaat:
+        return asset.id == 'construction_fund' || asset.category == 'Fon';
+      case _MarketSector.lojistik:
+        return asset.id == 'port_stock' ||
+            asset.id == 'oil_barrel' ||
+            asset.id == 'contraband_goods';
+    }
+  }
+
+  String _sectorStatusText(_MarketSector sector) {
+    final matching =
+        widget.assets.where((a) => _matchesSector(a, sector)).toList();
+    if (matching.isEmpty) return '—';
+    final avgChange = matching.fold<double>(
+          0.0,
+          (sum, a) => sum + a.changePercent,
+        ) /
+        matching.length;
+    final sign = avgChange >= 0 ? '▲ +' : '▼ ';
+    final lead = matching.first;
+    final leadPrice =
+        _isBlackMarket ? lead.blackMarketPrice : lead.currentPrice;
+    return '$sign%${avgChange.abs().toStringAsFixed(1)} • ${MoneyFormatter.formatTl(leadPrice)}';
+  }
+
+  Widget _buildMarketSectorsGrid(bool en) {
+    final sectors = [
+      (
+        sector: _MarketSector.borsa,
+        title: en ? 'Stock Exchange' : 'Borsa',
+        image: 'assets/images/card_piyasa_borsa.jpg',
+        icon: Icons.candlestick_chart_rounded,
+        color: const Color(0xFFD4AF37),
+      ),
+      (
+        sector: _MarketSector.tekstil,
+        title: en ? 'Textile' : 'Tekstil',
+        image: 'assets/images/card_piyasa_tekstil.jpg',
+        icon: Icons.checkroom_rounded,
+        color: const Color(0xFFF472B6),
+      ),
+      (
+        sector: _MarketSector.insaat,
+        title: en ? 'Construction' : 'İnşaat',
+        image: 'assets/images/card_piyasa_insaat.jpg',
+        icon: Icons.apartment_rounded,
+        color: const Color(0xFF4ADE80),
+      ),
+      (
+        sector: _MarketSector.lojistik,
+        title: en ? 'Logistics' : 'Lojistik',
+        image: 'assets/images/card_piyasa_lojistik.jpg',
+        icon: Icons.local_shipping_rounded,
+        color: const Color(0xFF38BDF8),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 720 ? 4 : 2;
+        const spacing = 8.0;
+        final itemWidth =
+            ((constraints.maxWidth - (spacing * (cols - 1))) / cols)
+                .clamp(120.0, 360.0);
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: sectors.map((item) {
+            final isSelected = _selectedSector == item.sector;
+            final borderColor = isSelected
+                ? const Color(0xFFD4AF37)
+                : item.color.withValues(alpha: 0.48);
+
+            return SizedBox(
+              width: itemWidth,
+              child: TactileCard(
+                onTap: () {
+                  setState(() {
+                    if (_selectedSector == item.sector) {
+                      _selectedSector = null;
+                    } else {
+                      _selectedSector = item.sector;
+                      _selectedFilter = 'Tümü';
+                    }
+                  });
+                },
+                borderRadius: BorderRadius.circular(14),
+                splashColor: item.color.withValues(alpha: 0.24),
+                child: Container(
+                  height: 92,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: borderColor,
+                      width: isSelected ? 1.6 : 1.1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.32),
+                        blurRadius: 7,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(13),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.asset(
+                          item.image,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  item.color.withValues(alpha: 0.22),
+                                  const Color(0xFF121620),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.34),
+                                const Color(0xFF0D111A).withValues(alpha: 0.72),
+                                const Color(0xFF090C12).withValues(alpha: 0.94),
+                              ],
+                              stops: const [0.0, 0.50, 1.0],
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 9,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 26,
+                                    height: 26,
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.58),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: item.color
+                                            .withValues(alpha: 0.78),
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      item.icon,
+                                      size: 14,
+                                      color: item.color,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  if (isSelected)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFD4AF37),
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Text(
+                                        en ? 'ACTIVE' : 'SEÇİLİ',
+                                        style: const TextStyle(
+                                          fontSize: 7.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: Colors.black,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const Spacer(),
+                              Text(
+                                item.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                  shadows: [
+                                    Shadow(color: Colors.black, blurRadius: 6),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _sectorStatusText(item.sector),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 9.2,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFFF3E5AB),
+                                  shadows: [
+                                    Shadow(color: Colors.black, blurRadius: 5),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final loc = LocalizationService.instance;
-    final wkUnit = loc.isEnglish ? 'wk' : 'hf';
+    final en = loc.isEnglish;
+    final wkUnit = en ? 'wk' : 'hf';
     double totalMarketValue = 0.0;
     double totalCostBasis = 0.0;
     for (final asset in widget.assets) {
@@ -67,13 +317,18 @@ class _MarketScreenState extends State<MarketScreen> {
     final totalPnlPercent =
         hasPortfolio ? (totalPnlValue / totalCostBasis) * 100 : 0.0;
 
-    final filteredAssets = widget.assets
-        .where((a) => MarketAssetCatalog.matchesFilter(a, _selectedFilter))
-        .toList();
+    final filteredAssets = widget.assets.where((a) {
+      if (_selectedSector != null) {
+        return _matchesSector(a, _selectedSector!);
+      }
+      return MarketAssetCatalog.matchesFilter(a, _selectedFilter);
+    }).toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
         // Borsa / Kara Borsa Sinematik Üst Banner (feat_blackmarket.jpg + karanlık overlay)
         DialogCoverBanner(
           imagePath: FeatureCoverAssets.blackmarket,
@@ -123,6 +378,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 ],
                 selected: {_isBlackMarket},
                 onSelectionChanged: (set) {
+                  AppHaptics.light();
                   setState(() => _isBlackMarket = set.first);
                 },
                 style: ButtonStyle(
@@ -161,7 +417,10 @@ class _MarketScreenState extends State<MarketScreen> {
                 foregroundColor: Colors.black,
               ),
               tooltip: loc.t('mkt_next_week_tooltip'),
-              onPressed: widget.onNextTurn,
+              onPressed: () {
+                AppHaptics.medium();
+                widget.onNextTurn();
+              },
               icon: const Icon(Icons.fast_forward),
             ),
           ],
@@ -225,7 +484,10 @@ class _MarketScreenState extends State<MarketScreen> {
                     borderRadius: BorderRadius.circular(9),
                   ),
                 ),
-                onPressed: widget.onOpenBank,
+                onPressed: () {
+                  AppHaptics.light();
+                  widget.onOpenBank();
+                },
                 icon: const Icon(Icons.account_balance_rounded, size: 13),
                 label: Text(
                   widget.hasActiveLoan ? loc.t('mkt_bank_debt') : loc.t('mkt_bank'),
@@ -257,7 +519,10 @@ class _MarketScreenState extends State<MarketScreen> {
                       borderRadius: BorderRadius.circular(9),
                     ),
                   ),
-                  onPressed: widget.onOpenAuction,
+                  onPressed: () {
+                    AppHaptics.light();
+                    widget.onOpenAuction!();
+                  },
                   icon: const Icon(Icons.gavel_rounded, size: 13),
                   label: Text(
                     widget.isAuctionOpen
@@ -288,7 +553,10 @@ class _MarketScreenState extends State<MarketScreen> {
                       borderRadius: BorderRadius.circular(9),
                     ),
                   ),
-                  onPressed: widget.onOpenTenders,
+                  onPressed: () {
+                    AppHaptics.light();
+                    widget.onOpenTenders!();
+                  },
                   icon: const Icon(Icons.domain_verification_rounded, size: 13),
                   label: Text(
                     loc.t('mkt_tenders'),
@@ -315,7 +583,10 @@ class _MarketScreenState extends State<MarketScreen> {
                       borderRadius: BorderRadius.circular(9),
                     ),
                   ),
-                  onPressed: widget.onOpenCharts,
+                  onPressed: () {
+                    AppHaptics.light();
+                    widget.onOpenCharts!();
+                  },
                   icon: const Icon(Icons.analytics_rounded, size: 13),
                   label: Text(
                     loc.t('mkt_charts'),
@@ -328,6 +599,10 @@ class _MarketScreenState extends State<MarketScreen> {
               ),
           ],
         ),
+        const SizedBox(height: 8),
+
+        // 4 Görsel Piyasa Sektör Kartı (Borsa, Tekstil, İnşaat, Lojistik)
+        _buildMarketSectorsGrid(en),
         const SizedBox(height: 8),
 
         // Portföy Özeti Satırı
@@ -348,7 +623,7 @@ class _MarketScreenState extends State<MarketScreen> {
             separatorBuilder: (_, _) => const SizedBox(width: 6),
             itemBuilder: (context, index) {
               final cat = MarketAssetCatalog.filterCategories[index];
-              final selected = _selectedFilter == cat;
+              final selected = _selectedSector == null && _selectedFilter == cat;
               return ChoiceChip(
                 label: Text(
                   loc.t('mkt_cat_$cat'),
@@ -368,7 +643,13 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 6),
-                onSelected: (_) => setState(() => _selectedFilter = cat),
+                onSelected: (_) {
+                  AppHaptics.selection();
+                  setState(() {
+                    _selectedSector = null;
+                    _selectedFilter = cat;
+                  });
+                },
               );
             },
           ),
@@ -376,45 +657,46 @@ class _MarketScreenState extends State<MarketScreen> {
         const SizedBox(height: 8),
 
         // Geniş ekranda 2 sütunlu, mobilde tek sütunlu Borsa Terminal Listesi
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final isWide = constraints.maxWidth >= 780;
-              if (!isWide) {
-                return ListView.builder(
-                  itemCount: filteredAssets.length,
-                  itemBuilder: (context, index) {
-                    return _buildAssetTerminalCard(filteredAssets[index]);
-                  },
-                );
-              }
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 780;
+            if (!isWide) {
+              return Column(
+                children: [
+                  for (final asset in filteredAssets)
+                    _buildAssetTerminalCard(asset),
+                ],
+              );
+            }
 
-              final pairCount = (filteredAssets.length / 2).ceil();
-              return ListView.builder(
-                itemCount: pairCount,
-                itemBuilder: (context, rowIdx) {
-                  final firstIdx = rowIdx * 2;
-                  final secondIdx = firstIdx + 1;
-                  return Row(
+            final pairCount = (filteredAssets.length / 2).ceil();
+            return Column(
+              children: [
+                for (int rowIdx = 0; rowIdx < pairCount; rowIdx++)
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: _buildAssetTerminalCard(filteredAssets[firstIdx]),
+                        child: _buildAssetTerminalCard(
+                          filteredAssets[rowIdx * 2],
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: secondIdx < filteredAssets.length
-                            ? _buildAssetTerminalCard(filteredAssets[secondIdx])
+                        child: (rowIdx * 2 + 1) < filteredAssets.length
+                            ? _buildAssetTerminalCard(
+                                filteredAssets[rowIdx * 2 + 1],
+                              )
                             : const SizedBox.shrink(),
                       ),
                     ],
-                  );
-                },
-              );
-            },
-          ),
+                  ),
+              ],
+            );
+          },
         ),
       ],
+      ),
     );
   }
 
@@ -816,7 +1098,10 @@ class _MarketScreenState extends State<MarketScreen> {
                         ),
                       ),
                       onPressed: hasOwned
-                          ? () => widget.onSell(asset, 1, _isBlackMarket)
+                          ? () {
+                              AppHaptics.light();
+                              widget.onSell(asset, 1, _isBlackMarket);
+                            }
                           : null,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
@@ -847,7 +1132,10 @@ class _MarketScreenState extends State<MarketScreen> {
                         ),
                       ),
                       onPressed: hasOwned
-                          ? () => widget.onSell(asset, ownedInt, _isBlackMarket)
+                          ? () {
+                              AppHaptics.medium();
+                              widget.onSell(asset, ownedInt, _isBlackMarket);
+                            }
                           : null,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
@@ -875,7 +1163,10 @@ class _MarketScreenState extends State<MarketScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      onPressed: () => widget.onBuy(asset, 1, _isBlackMarket),
+                      onPressed: () {
+                        AppHaptics.light();
+                        widget.onBuy(asset, 1, _isBlackMarket);
+                      },
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
@@ -902,7 +1193,10 @@ class _MarketScreenState extends State<MarketScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      onPressed: () => widget.onBuy(asset, 5, _isBlackMarket),
+                      onPressed: () {
+                        AppHaptics.light();
+                        widget.onBuy(asset, 5, _isBlackMarket);
+                      },
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
@@ -932,8 +1226,14 @@ class _MarketScreenState extends State<MarketScreen> {
                         ),
                       ),
                       onPressed: maxAffordable >= 1
-                          ? () =>
-                              widget.onBuy(asset, maxAffordable, _isBlackMarket)
+                          ? () {
+                              AppHaptics.medium();
+                              widget.onBuy(
+                                asset,
+                                maxAffordable,
+                                _isBlackMarket,
+                              );
+                            }
                           : null,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,

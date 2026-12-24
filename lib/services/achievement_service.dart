@@ -4,9 +4,12 @@ import '../data/models/asset_model.dart';
 import '../data/models/contact_model.dart';
 import '../data/models/region_model.dart';
 import '../models/achievement_model.dart';
+import '../models/advisor_model.dart';
+import '../models/politics_model.dart';
+import '../models/reputation_models.dart';
 import 'localization_service.dart';
 
-/// Görev ve başarımların ilerleme değerlendirmesini ve SharedPreferences
+/// 12 Yeraltı Başarımının ilerleme değerlendirmesini ve SharedPreferences
 /// kayıt/yükleme işlemlerini yöneten servis.
 class AchievementService {
   static const String _storageKey = 'golge_imparatorluk_achievements_v1';
@@ -35,19 +38,28 @@ class AchievementService {
     await prefs.remove(_storageKey);
   }
 
-  /// Mevcut oyun verilerine göre görev listesini oluşturur ve yeni tamamlanan
-  /// görevleri kalıcı [completedIds] kümesine ekler.
+  /// Mevcut oyun verilerine göre 12 Yeraltı Başarımını değerlendirir ve
+  /// yeni tamamlananları kalıcı [completedIds] kümesine ekler.
   ({List<AchievementModel> achievements, AchievementProgressState updatedState})
       evaluate({
     required AchievementProgressState state,
     required List<RegionModel> regions,
     required List<AssetModel> assets,
     required List<ContactModel> contacts,
+    double balance = 0.0,
+    List<AdvisorModel> advisors = const [],
+    PhilanthropyStateModel? philanthropy,
+    PoliticsStateModel? politicsState,
+    int resolvedCrisesCount = 0,
+    int counterOpsCount = 0,
+    double loyalty = 0.0,
   }) {
     final completed = Set<String>.from(state.completedIds);
     final claimed = Set<String>.from(state.claimedIds);
+    final loc = LocalizationService.instance;
+    final en = loc.isEnglish;
 
-    // 1. Altın kontrolü (eski kayıtlarda elde altın varsa otomatik algıla)
+    // 1. Altın kontrolü
     final ownsGoldNow = assets.any(
       (a) => (a.id == 'gold_kg' || a.id == 'gold_gr') && a.ownedQuantity >= 1,
     );
@@ -64,13 +76,15 @@ class AchievementService {
     final marmaraProgress = marmara?.controlProgress ?? 0.0;
     final marmaraConquered = marmara?.isConquered ?? false;
 
-    // 3. Sahip olunan mülklerdeki en yüksek seviye
+    // 3. Mülk sayısı, en yüksek seviye ve bölge sayısı
+    int ownedPropertiesCount = 0;
     int maxOwnedLevel = 0;
     int regionsWithOwnedProperty = 0;
     for (final r in regions) {
       bool regionHasOwned = false;
       for (final p in r.properties) {
         if (p.isOwned) {
+          ownedPropertiesCount++;
           regionHasOwned = true;
           if (p.level > maxOwnedLevel) maxOwnedLevel = p.level;
         }
@@ -81,8 +95,28 @@ class AchievementService {
     // 4. Bağlı kişi sayısı
     final recruitedCount = contacts.where((c) => c.isRecruited).length;
 
-    // 5. Düşük radar (%20 altı) geçirilen hafta sayısı
+    // 5. Düşük radar (%20 altı) hafta sayısı
     final lowRadarWeeks = state.lowRadarWeeks;
+
+    // 6. Kurmay sayısı (4 kurmayın tamamı)
+    final hiredAdvisorsCount = advisors.where((a) => a.isHired).length;
+
+    // 7. Halkın Babası: Vakıf/Hayırseverlik 100 veya (%100 sadakat + vakıf/eser)
+    final philScore = philanthropy?.philanthropyScore ?? 0;
+    final hasCivicAction = (philanthropy?.hasFoundation ?? false) ||
+        (philanthropy?.builtPublicWorks.isNotEmpty ?? false) ||
+        (philanthropy?.activeScholarshipCount ?? 0) > 0;
+    final peoplesFatherMet =
+        philScore >= 100 || (loyalty >= 0.995 && hasCivicAction);
+    final peoplesFatherProgress = peoplesFatherMet
+        ? 1.0
+        : (philScore / 100.0).clamp(0.0, 1.0);
+
+    // 8. Siyasi Güç: Seçimi kazanmış olmak
+    final wonElection = politicsState?.didWinActiveTerm ?? false;
+
+    // 9. Kuzgun Avcısı: 3 kriz atlat veya karşı op tamamla
+    final kuzgunProgressCount = resolvedCrisesCount + counterOpsCount;
 
     AchievementModel buildItem({
       required String id,
@@ -105,14 +139,16 @@ class AchievementService {
         rewardMoney: rewardMoney,
         rewardNetwork: rewardNetwork,
         progress: isDone ? 1.0 : rawProgress.clamp(0.0, 1.0),
-        progressText: isDone ? 'Tamamlandı' : rawProgressText,
+        progressText: isDone
+            ? (en ? 'Completed' : 'Tamamlandı')
+            : rawProgressText,
         isCompleted: isDone,
         isClaimed: isClaimed,
       );
     }
 
-    final loc = LocalizationService.instance;
     final list = <AchievementModel>[
+      // 1-6: Klasik Yeraltı Görevleri (eski kayıtlarla %100 uyumlu ID'ler)
       buildItem(
         id: 'first_gold',
         title: loc.t('ach_first_gold_title'),
@@ -122,8 +158,8 @@ class AchievementService {
         rawProgress: hasBoughtGold ? 1.0 : 0.0,
         conditionMet: hasBoughtGold,
         rawProgressText: hasBoughtGold
-            ? (loc.isEnglish ? '1/1 Gold' : '1/1 Altın')
-            : (loc.isEnglish ? '0/1 Gold' : '0/1 Altın'),
+            ? (en ? '1/1 Gold' : '1/1 Altın')
+            : (en ? '0/1 Gold' : '0/1 Altın'),
       ),
       buildItem(
         id: 'first_contact',
@@ -134,7 +170,21 @@ class AchievementService {
         rawProgress: recruitedCount >= 1 ? 1.0 : 0.0,
         conditionMet: recruitedCount >= 1,
         rawProgressText:
-            loc.isEnglish ? '$recruitedCount/1 Contact' : '$recruitedCount/1 Kişi',
+            en ? '$recruitedCount/1 Contact' : '$recruitedCount/1 Kişi',
+      ),
+      buildItem(
+        id: 'empire_builder',
+        title: en ? 'Empire Builder' : 'İmparatorluk Kurucusu',
+        description: en
+            ? 'Own at least 3 properties across the map.'
+            : 'Harita üzerinde en az 3 mülk sahibi ol.',
+        rewardMoney: 1000.0,
+        rewardNetwork: 0.03,
+        rawProgress: ownedPropertiesCount / 3.0,
+        conditionMet: ownedPropertiesCount >= 3,
+        rawProgressText: en
+            ? '${ownedPropertiesCount.clamp(0, 3)}/3 Props'
+            : '${ownedPropertiesCount.clamp(0, 3)}/3 Mülk',
       ),
       buildItem(
         id: 'marmara_100',
@@ -154,7 +204,7 @@ class AchievementService {
         rewardNetwork: 0.04,
         rawProgress: maxOwnedLevel / PropertyModel.maxLevel,
         conditionMet: maxOwnedLevel >= PropertyModel.maxLevel,
-        rawProgressText: loc.isEnglish
+        rawProgressText: en
             ? 'Lv.$maxOwnedLevel / Lv.3'
             : 'Sv.$maxOwnedLevel / Sv.3',
       ),
@@ -166,7 +216,7 @@ class AchievementService {
         rewardNetwork: 0.04,
         rawProgress: lowRadarWeeks / 5.0,
         conditionMet: lowRadarWeeks >= 5,
-        rawProgressText: loc.isEnglish
+        rawProgressText: en
             ? '${lowRadarWeeks.clamp(0, 5)}/5 Wks'
             : '${lowRadarWeeks.clamp(0, 5)}/5 Hafta',
       ),
@@ -178,9 +228,76 @@ class AchievementService {
         rewardNetwork: 0.06,
         rawProgress: regionsWithOwnedProperty / 3.0,
         conditionMet: regionsWithOwnedProperty >= 3,
-        rawProgressText: loc.isEnglish
+        rawProgressText: en
             ? '$regionsWithOwnedProperty/3 Regions'
             : '$regionsWithOwnedProperty/3 Bölge',
+      ),
+      // 7-12: Yeni Yeraltı Başarımları
+      buildItem(
+        id: 'first_million',
+        title: en ? 'First Million' : 'İlk Milyon',
+        description: en
+            ? 'Accumulate 1,000,000 TL in clean cash balance.'
+            : 'Temiz kasa bakiyende 1.000.000 TL nakit biriktir.',
+        rewardMoney: 25000.0,
+        rewardNetwork: 0.06,
+        rawProgress: (balance / 1000000.0).clamp(0.0, 1.0),
+        conditionMet: balance >= 1000000.0,
+        rawProgressText: '%${((balance / 1000000.0) * 100).clamp(0, 100).round()}',
+      ),
+      buildItem(
+        id: 'shadow_council',
+        title: en ? 'Shadow Council' : 'Gölge Meclisi',
+        description: en
+            ? 'Hire all 4 core Shadow Advisors to your inner circle.'
+            : '4 çekirdek Gölge Kurmayının tamamını kadrona bağla.',
+        rewardMoney: 6000.0,
+        rewardNetwork: 0.05,
+        rawProgress: hiredAdvisorsCount / 4.0,
+        conditionMet: hiredAdvisorsCount >= 4,
+        rawProgressText: en
+            ? '$hiredAdvisorsCount/4 Advisors'
+            : '$hiredAdvisorsCount/4 Kurmay',
+      ),
+      buildItem(
+        id: 'peoples_father',
+        title: en ? 'Father of the People' : 'Halkın Babası',
+        description: en
+            ? 'Reach 100 Philanthropy score or 100% loyalty with active foundation work.'
+            : 'Hayırseverlik puanını 100 yap veya vakıf faaliyetiyle %100 sadakate ulaş.',
+        rewardMoney: 8000.0,
+        rewardNetwork: 0.05,
+        rawProgress: peoplesFatherProgress,
+        conditionMet: peoplesFatherMet,
+        rawProgressText: '$philScore/100',
+      ),
+      buildItem(
+        id: 'political_power',
+        title: en ? 'Political Power' : 'Siyasi Güç',
+        description: en
+            ? 'Win a municipal / political election via the Politics Table.'
+            : 'Siyaset Masası üzerinden desteklediğin adayla seçimi kazan.',
+        rewardMoney: 10000.0,
+        rewardNetwork: 0.06,
+        rawProgress: wonElection ? 1.0 : 0.0,
+        conditionMet: wonElection,
+        rawProgressText: wonElection
+            ? (en ? '1/1 Election' : '1/1 Seçim')
+            : (en ? '0/1 Election' : '0/1 Seçim'),
+      ),
+      buildItem(
+        id: 'kuzgun_hunter',
+        title: en ? 'Kuzgun Hunter' : 'Kuzgun Avcısı',
+        description: en
+            ? 'Resolve 3 crises or execute counter-operations against Kuzgun Family.'
+            : 'En az 3 kriz dosyasını kapat veya Kuzgun Ailesi\'ne karşı operasyon yap.',
+        rewardMoney: 5000.0,
+        rewardNetwork: 0.04,
+        rawProgress: kuzgunProgressCount / 3.0,
+        conditionMet: kuzgunProgressCount >= 3,
+        rawProgressText: en
+            ? '${kuzgunProgressCount.clamp(0, 3)}/3 Ops'
+            : '${kuzgunProgressCount.clamp(0, 3)}/3 Kriz/Op',
       ),
     ];
 

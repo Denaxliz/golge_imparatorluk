@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../models/advisor_model.dart';
 import '../services/localization_service.dart';
+import 'tactile_card.dart';
 
 /// Kurmay ekibi üzerinde yapılabilecek eylem türleri.
 enum AdvisorActionType {
@@ -62,6 +63,11 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
     if (action == AdvisorActionType.giveBonus) cost = advisor.bonusCost;
     if (_balance < cost) return;
 
+    if (action == AdvisorActionType.hire || action == AdvisorActionType.promote) {
+      AppHaptics.medium();
+    } else {
+      AppHaptics.light();
+    }
     widget.onAction(advisor, action);
     setState(() {
       _balance = (_balance - cost).clamp(0.0, double.infinity);

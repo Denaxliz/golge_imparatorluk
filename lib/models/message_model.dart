@@ -940,6 +940,145 @@ class ShadowMessageGenerator {
               ),
             ],
           ),
+
+      // --- SIZAN İSTİHBARAT & MUHBİR TÜYOLARI ---
+      (id) => ShadowMessageModel(
+            id: id,
+            week: week,
+            senderName: 'Borsa Muhbiri #09',
+            senderRole: 'Şifreli İstihbarat Hattı',
+            category: ShadowMessageCategory.marketTip,
+            avatarImagePath: 'assets/images/char_kemal.jpg',
+            body:
+                'Bu hafta Tekstil sektöründe mali denetim var; elindeki tekstil pozisyonlarını gözden geçir, sert dalga gelebilir.',
+            quickReplies: const [
+              MessageQuickReply(
+                id: 'A',
+                label: 'Tüyoyu satın al & pozisyon al',
+                effectHint: '-200 TL • +Ağ %2 • Radar -%1',
+                replyFeedback: 'Muhbir ekstra sektör raporu iletti (+Ağ %2).',
+                balanceDelta: -200.0,
+                networkDelta: 0.02,
+                radarDelta: -0.01,
+              ),
+              MessageQuickReply(
+                id: 'B',
+                label: 'Not aldım, piyasayı izle',
+                effectHint: 'Radar -%1',
+                replyFeedback: 'Piyasa alarmı kuruldu; Tekstil hareketleri takipte.',
+                radarDelta: -0.01,
+              ),
+            ],
+          ),
+      (id) => ShadowMessageModel(
+            id: id,
+            week: week,
+            senderName: 'Gümrük Muhbiri',
+            senderRole: 'Liman & Lojistik Sızıntısı',
+            category: ShadowMessageCategory.marketTip,
+            avatarImagePath: 'assets/images/kaptan_murat.jpg',
+            body:
+                'Limanda konteyner trafiği kilitlendi; bu hafta Lojistik, Liman Hissesi ve Ham Petrol tarafında ani fırsat çıkabilir.',
+            quickReplies: const [
+              MessageQuickReply(
+                id: 'A',
+                label: 'Öncelikli sevkiyat bilgisi iste',
+                effectHint: '-300 TL • +Ağ %2',
+                replyFeedback: 'Liman tüyosu doğrulandı; Piyasa > Lojistik kartını kontrol et.',
+                balanceDelta: -300.0,
+                networkDelta: 0.02,
+              ),
+              MessageQuickReply(
+                id: 'B',
+                label: 'Sadece not et',
+                effectHint: 'Ücretsiz',
+                replyFeedback: 'İstihbarat arşivine eklendi.',
+              ),
+            ],
+          ),
+      (id) => ShadowMessageModel(
+            id: id,
+            week: week,
+            senderName: 'Belediye İmar Kaynağı',
+            senderRole: 'Gizli Muhbir',
+            category: ShadowMessageCategory.intelBrief,
+            avatarImagePath: 'assets/images/serdar_ozturk.jpg',
+            body:
+                'İnşaat ve gayrimenkul fonuna yeni imar onayı sızdı. Piyasada İnşaat sektörüne erken girenler bu hafta kâr yazacak.',
+            quickReplies: const [
+              MessageQuickReply(
+                id: 'A',
+                label: 'Dosyayı erken al',
+                effectHint: '-250 TL • +Ağ %1 • Radar -%1',
+                replyFeedback: 'İmar sızıntısı doğrulandı; Piyasa > İnşaat takibe alındı.',
+                balanceDelta: -250.0,
+                networkDelta: 0.01,
+                radarDelta: -0.01,
+              ),
+              MessageQuickReply(
+                id: 'B',
+                label: 'Mesajı sil',
+                effectHint: 'Radar -%1',
+                replyFeedback: 'İz bırakmamak için mesaj imha edildi (Radar -%1).',
+                radarDelta: -0.01,
+              ),
+            ],
+          ),
+      (id) => ShadowMessageModel(
+            id: id,
+            week: week,
+            senderName: 'Kuzgun Ailesi • Şantaj',
+            senderRole: 'Anonim Tehdit Hattı',
+            category: ShadowMessageCategory.rivalThreat,
+            avatarImagePath: 'assets/images/char_kuzgun.jpg',
+            body:
+                'ŞANTAJ TEHDİDİ: Depolarından çıkan kayıtsız sevkiyatın fotoğrafları elimizde. Sessiz kalmamız için bedelini öde!',
+            quickReplies: const [
+              MessageQuickReply(
+                id: 'A',
+                label: 'Sus payı öde & kapat',
+                effectHint: '-750 TL • Radar -%3',
+                replyFeedback: 'Fotoğraflar imha edildi; şantaj dosyası kapandı (Radar -%3).',
+                balanceDelta: -750.0,
+                radarDelta: -0.03,
+              ),
+              MessageQuickReply(
+                id: 'B',
+                label: 'Blöfü gör, geri adım atma',
+                effectHint: '+Ağ %2 • Radar +%4',
+                replyFeedback: 'Kuzgunlara meydan okudun (+Ağ %2), sokakta gerilim arttı (Radar +%4).',
+                networkDelta: 0.02,
+                radarDelta: 0.04,
+              ),
+            ],
+          ),
+      (id) => ShadowMessageModel(
+            id: id,
+            week: week,
+            senderName: 'Karakol Köstebeği',
+            senderRole: 'Emniyet Sızıntısı',
+            category: ShadowMessageCategory.intelBrief,
+            avatarImagePath: 'assets/images/savci_emre.jpg',
+            body:
+                'Mali Şube bu hafta Borsa ve yüksek riskli kaçak emtia hesaplarını tarıyor. Radarını %70 üstüne çıkarma!',
+            quickReplies: const [
+              MessageQuickReply(
+                id: 'A',
+                label: 'Kayıtları temizle',
+                effectHint: '-350 TL • Radar -%4',
+                replyFeedback: 'Acil belge temizliği tamamlandı (Radar -%4).',
+                balanceDelta: -350.0,
+                radarDelta: -0.04,
+              ),
+              MessageQuickReply(
+                id: 'B',
+                label: 'Uyarı için teşekkür et',
+                effectHint: 'Radar -%1',
+                replyFeedback: 'Köstebek nöbette kalmaya devam ediyor.',
+                radarDelta: -0.01,
+              ),
+            ],
+          ),
     ];
 
     final allPool = [...generalTemplates, ...rivalTemplates];

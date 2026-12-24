@@ -8,6 +8,7 @@ import '../../data/models/profile_photo_slot_model.dart';
 import '../../data/services/save_service.dart';
 import '../../models/achievement_model.dart';
 import '../../models/auction_item_model.dart';
+import '../../models/difficulty_model.dart';
 import '../../models/event_log_model.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/legacy_model.dart';
@@ -27,6 +28,7 @@ import '../../widgets/event_log_section.dart';
 import '../../widgets/game_mode_selector.dart';
 import '../../widgets/luxury_and_relationships_section.dart';
 import '../../widgets/profile_photo_slots_section.dart';
+import '../../widgets/save_backup_section.dart';
 import '../../widgets/scenario_selector.dart';
 import '../../widgets/settings_section.dart';
 import '../../widgets/story_progress_section.dart';
@@ -42,10 +44,14 @@ class ProfileScreen extends StatefulWidget {
   final List<CompletedStoryRecord> completedStoryRecords;
   final bool showEventLog;
   final GameMode selectedGameMode;
+  final GameDifficulty selectedDifficulty;
   final ModeUnlockProgress modeUnlockProgress;
   final StartingScenario selectedScenario;
   final ValueChanged<GameMode>? onGameModeChanged;
+  final ValueChanged<GameDifficulty>? onDifficultyChanged;
   final ValueChanged<StartingScenario>? onScenarioChanged;
+  final Future<String?> Function()? onExportBackupCode;
+  final Future<String?> Function(String code)? onImportBackupCode;
   final void Function(GameMode mode, StartingScenario scenario)?
       onStartNewGameWithMode;
   final VoidCallback? onOpenShareCard;
@@ -99,10 +105,14 @@ class ProfileScreen extends StatefulWidget {
     this.completedStoryRecords = const [],
     this.showEventLog = false,
     this.selectedGameMode = GameMode.standard,
+    this.selectedDifficulty = GameDifficulty.standard,
     this.modeUnlockProgress = const ModeUnlockProgress(),
     this.selectedScenario = StartingScenario.classic,
     this.onGameModeChanged,
+    this.onDifficultyChanged,
     this.onScenarioChanged,
+    this.onExportBackupCode,
+    this.onImportBackupCode,
     this.onStartNewGameWithMode,
     this.onOpenShareCard,
     this.onOpenEconomyCharts,
@@ -175,6 +185,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   late List<ProfilePhotoSlotModel> _photoSlots;
   late GameMode _selectedMode;
+  late GameDifficulty _selectedDifficulty;
   late StartingScenario _selectedScenario;
   int _activeTab = 0; // 0: Kimlik & Arşiv, 1: Yaşam & İlişkiler
   bool _isPhotoBusy = false;
@@ -190,6 +201,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     _selectedAvatar = widget.initialProfile?.avatarIndex ?? 0;
     _selectedMode = widget.selectedGameMode;
+    _selectedDifficulty = widget.selectedDifficulty;
     _selectedScenario = widget.selectedScenario;
     _photoSlots = widget.initialPhotoSlots != null
         ? List<ProfilePhotoSlotModel>.from(widget.initialPhotoSlots!)
@@ -209,6 +221,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     if (widget.selectedGameMode != oldWidget.selectedGameMode) {
       _selectedMode = widget.selectedGameMode;
+    }
+    if (widget.selectedDifficulty != oldWidget.selectedDifficulty) {
+      _selectedDifficulty = widget.selectedDifficulty;
     }
     if (widget.selectedScenario != oldWidget.selectedScenario) {
       _selectedScenario = widget.selectedScenario;
@@ -396,6 +411,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         isPhotoBusy: _isPhotoBusy,
         selectedScenario: _selectedScenario,
         selectedMode: _selectedMode,
+        selectedDifficulty: _selectedDifficulty,
         modeUnlockProgress: widget.modeUnlockProgress,
         isVip: widget.isVip,
         onOpenVipStore: widget.onOpenVipStore,
@@ -411,6 +427,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         onModeSelected: (mode) {
           setState(() => _selectedMode = mode);
           widget.onGameModeChanged?.call(mode);
+        },
+        onDifficultySelected: (diff) {
+          setState(() => _selectedDifficulty = diff);
+          widget.onDifficultyChanged?.call(diff);
         },
         onLanguageChanged: (lang) {
           if (widget.onLanguageChanged != null) {
@@ -981,8 +1001,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 musicEnabled: widget.musicEnabled,
                 onSfxChanged: widget.onSfxChanged!,
                 onMusicChanged: widget.onMusicChanged!,
+                currentDifficulty: _selectedDifficulty,
+                onDifficultyChanged: widget.onDifficultyChanged != null
+                    ? (diff) {
+                        setState(() => _selectedDifficulty = diff);
+                        widget.onDifficultyChanged!(diff);
+                      }
+                    : null,
                 currentLanguage: activeLang,
                 onLanguageChanged: widget.onLanguageChanged,
+              ),
+            ],
+            if (widget.isEditing &&
+                widget.onExportBackupCode != null &&
+                widget.onImportBackupCode != null) ...[
+              const SizedBox(height: 14),
+              SaveBackupSection(
+                onExportBackupCode: widget.onExportBackupCode!,
+                onImportBackupCode: widget.onImportBackupCode!,
               ),
             ],
             const SizedBox(height: 20),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../services/localization_service.dart';
 import 'dialog_cover_banner.dart';
+import 'tactile_card.dart';
 
 /// Kuzgun Ailesi'ne karşı düzenlenebilen haftalık karşı operasyon türleri.
 enum RivalCounterOpType {
@@ -524,8 +525,12 @@ class RivalOpsDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              onPressed:
-                  canExecute ? () => Navigator.of(context).pop(spec) : null,
+              onPressed: canExecute
+                  ? () {
+                      AppHaptics.medium();
+                      Navigator.of(context).pop(spec);
+                    }
+                  : null,
               child: Text(
                 buttonLabel,
                 style: const TextStyle(

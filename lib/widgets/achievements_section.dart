@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../models/achievement_model.dart';
 import '../services/localization_service.dart';
+import 'tactile_card.dart';
 
 /// Profil ekranında gösterilen, görev ilerlemelerini ve "Ödülü Al"
 /// aksiyonlarını yöneten modüler Görevler & Başarımlar bileşeni.
@@ -18,8 +19,12 @@ class AchievementsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = LocalizationService.instance;
+    final en = loc.isEnglish;
     final completedCount = achievements.where((a) => a.isCompleted).length;
     final claimableCount = achievements.where((a) => a.canClaim).length;
+    final totalProgress = achievements.isEmpty
+        ? 0.0
+        : (completedCount / achievements.length).clamp(0.0, 1.0);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -39,14 +44,30 @@ class AchievementsSection extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(
-                  loc.t('ach_header'),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    letterSpacing: 1.1,
-                    color: Color(0xFFD4AF37),
-                    fontWeight: FontWeight.bold,
-                  ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.emoji_events_rounded,
+                      size: 16,
+                      color: Color(0xFFD4AF37),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        en
+                            ? 'UNDERGROUND ACHIEVEMENTS (${achievements.length})'
+                            : 'YERALTI BAŞARIMLARI (${achievements.length})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          letterSpacing: 1.0,
+                          color: Color(0xFFD4AF37),
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (claimableCount > 0)
@@ -73,9 +94,10 @@ class AchievementsSection extends StatelessWidget {
                 Text(
                   '$completedCount / ${achievements.length}',
                   style: const TextStyle(
+                    fontFamily: 'monospace',
                     fontSize: 11,
-                    color: Colors.white60,
-                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFF3E5AB),
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
             ],
@@ -83,7 +105,23 @@ class AchievementsSection extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             loc.t('ach_desc'),
-            style: const TextStyle(fontSize: 11, color: Colors.white54, height: 1.35),
+            style: const TextStyle(
+              fontSize: 11,
+              color: Colors.white54,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(5),
+            child: LinearProgressIndicator(
+              value: totalProgress,
+              minHeight: 6,
+              backgroundColor: const Color(0xFF0C1018),
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                Color(0xFFD4AF37),
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           for (int i = 0; i < achievements.length; i++) ...[
@@ -217,7 +255,10 @@ class AchievementsSection extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                    onPressed: () => onClaimReward(item),
+                    onPressed: () {
+                      AppHaptics.medium();
+                      onClaimReward(item);
+                    },
                     child: Text(
                       loc.t('ach_claim_btn'),
                       style: const TextStyle(
