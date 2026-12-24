@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/utils/money_formatter.dart';
 import 'data/crisis_data.dart';
 import 'data/event_chains_seed.dart';
+import 'data/news_flash_pool_seed.dart';
 import 'data/models/asset_model.dart';
 import 'data/models/contact_model.dart';
 import 'data/models/crisis_card_model.dart';
@@ -47,6 +48,7 @@ import 'services/alignment_service.dart';
 import 'services/audio_service.dart';
 import 'services/auction_service.dart';
 import 'services/contact_action_service.dart';
+import 'services/content_pool_service.dart';
 import 'services/economy_cycle_service.dart';
 import 'services/event_log_service.dart';
 import 'services/legacy_service.dart';
@@ -92,6 +94,7 @@ import 'widgets/shadow_phone_dialog.dart';
 import 'widgets/share_card_dialog.dart';
 import 'widgets/story_chapter_dialog.dart';
 import 'widgets/advisor_dilemma_dialog.dart';
+import 'widgets/atmosphere_tint_layer.dart';
 import 'widgets/news_flash_dialog.dart';
 import 'widgets/settings_bottom_sheet.dart';
 import 'widgets/tactile_card.dart';
@@ -171,6 +174,7 @@ class _MainGameShellState extends State<MainGameShell> {
   final SaveService _saveService = SaveService();
   final DifficultyService _difficultyService = DifficultyService();
   final SaveBackupService _saveBackupService = SaveBackupService();
+  final ContentPoolService _contentPool = ContentPoolService();
   final AchievementService _achievementService = AchievementService();
   final AuctionService _auctionService = const AuctionService();
   final LegacyService _legacyService = const LegacyService();
@@ -320,8 +324,16 @@ class _MainGameShellState extends State<MainGameShell> {
   void _syncBaseBgm() {
     if (_isGameOver && _isVictory) {
       _audioService.setBgmTrack(BgmTrack.triumph);
-    } else if (_isInPrison || _selectedIndex == 3) {
+    } else if (_isInPrison ||
+        _selectedIndex == 3 ||
+        _radar >= 0.60 ||
+        (_currentCycle.type == EconomicCycleType.martialLaw &&
+            _radar >= 0.45)) {
       _audioService.setBgmTrack(BgmTrack.crisis);
+    } else if (_currentCycle.type == EconomicCycleType.goldenAge &&
+        _politicsState.hasActiveTermAt(_week) &&
+        _politicsState.didWinActiveTerm) {
+      _audioService.setBgmTrack(BgmTrack.triumph);
     } else {
       _audioService.setBgmTrack(BgmTrack.main);
     }
@@ -371,6 +383,7 @@ class _MainGameShellState extends State<MainGameShell> {
     _loyalty = (0.75 + _legacy.legacyLoyaltyBonus).clamp(0.0, 1.0);
     _recordedRunLegacyBonus = false;
     _lastAdvisorDilemmaWeek = 0;
+    _contentPool.clear();
     _resolvedCrisesCount = 0;
     _highestRankTier = 0;
     _peakWeeklyIncome = 0.0;
@@ -438,8 +451,8 @@ class _MainGameShellState extends State<MainGameShell> {
         offerId: 'heir_debt',
         title: 'Miras Kalan Banka Borcu',
         remainingDebt: 40000.0,
-        weeklyInstallment: 2500.0,
-        remainingWeeks: 16,
+        weeklyInstallment: 2000.0,
+        remainingWeeks: 20,
       );
     }
     _activePerks = <PlayerPerk>{};
@@ -729,6 +742,7 @@ class _MainGameShellState extends State<MainGameShell> {
         _policeRelation = PoliceRelationModel.fromJson(data['policeRelation']);
         _darkChoicesCount = (data['darkChoicesCount'] as num?)?.toInt() ?? 0;
         _cleanChoicesCount = (data['cleanChoicesCount'] as num?)?.toInt() ?? 0;
+        _contentPool.loadFromJson(data['recentEventIds']);
         _actionPoints = _maxActionPoints;
 
         final ownedProps = List<String>.from(data['ownedProperties'] ?? []);
@@ -1301,7 +1315,10 @@ class _MainGameShellState extends State<MainGameShell> {
     if (notifyNewCompletion && mounted) {
       final newlyDone = eval.achievements.where(
         (a) => a.isCompleted && !previousCompleted.contains(a.id),
-      );
+      ).toList();
+      if (newlyDone.isNotEmpty) {
+        _audioService.playTriumphMoment(duration: const Duration(seconds: 9));
+      }
       for (final item in newlyDone) {
         FloatingFeedbackOverlay.show(
           context,
@@ -1510,6 +1527,7 @@ class _MainGameShellState extends State<MainGameShell> {
       policeRelation: _policeRelation,
       darkChoicesCount: _darkChoicesCount,
       cleanChoicesCount: _cleanChoicesCount,
+      recentEventHistory: _contentPool.toJson(),
       assets: _assets,
       contacts: _contacts,
       regions: _regions,
@@ -4266,13 +4284,14 @@ class _MainGameShellState extends State<MainGameShell> {
           detail: rivalMove.description,
         );
       }
-      // Gölge Hat şifreli mesaj kutusuna son 3 mesajı tekrar etmeyen 1-2 atmosferik mesaj düşür
+      // Gölge Hat şifreli mesaj kutusuna cooldown havuzundan 1-2 tekrarsız mesaj düşür
       final incomingMessages = ShadowMessageGenerator.generateForWeek(
         week: nextWeek,
         random: _lifestyleRandom,
         isRivalHostile: rivalMove.isHostileAction,
         hasActiveRelationships: _relationships.any((r) => r.isDating),
         existingMessages: _shadowMessages,
+        contentPool: _contentPool,
       );
       if (incomingMessages.isNotEmpty) {
         _shadowMessages = [...incomingMessages, ..._shadowMessages]
@@ -4287,6 +4306,10 @@ class _MainGameShellState extends State<MainGameShell> {
     });
     _rivalAiService.saveLastMove(rivalMove);
     _persistState();
+    _syncBaseBgm();
+    if (didCycleChange && newCycle.type == EconomicCycleType.goldenAge) {
+      _audioService.playTriumphMoment(duration: const Duration(seconds: 10));
+    }
     if (net > 0) {
       FloatingFeedbackOverlay.show(
         context,
@@ -4525,59 +4548,33 @@ class _MainGameShellState extends State<MainGameShell> {
           _isInPrison;
 
       if (mounted && !_isGameOver && (isPeriodicEdition || isMajorEvent)) {
-        final en = LocalizationService.instance.isEnglish;
         final leadAsset = _assets.reduce(
           (a, b) => a.changePercent.abs() >= b.changePercent.abs() ? a : b,
         );
-        final leadSign = leadAsset.changePercent >= 0 ? '+' : '';
-        final mainHeadline = _isInPrison
-            ? (en
-                ? 'DAWN RAID SHOCKS THE CITY: SHADOW BOSS BEHIND BARS!'
-                : 'ŞAFAK BASKINI ŞEHRİ SARSTI: GÖLGE PATRON CEZAEVİNDE!')
-            : (cycleShifted
-                ? (en
-                    ? 'ECONOMIC CLIMATE SHIFT: ${_currentCycle.localizedTitle.toUpperCase()} BEGINS!'
-                    : 'EKONOMİK İKLİM DEĞİŞTİ: ${_currentCycle.localizedTitle.toUpperCase()} BAŞLADI!')
-                : ((rolledMove?.isHostileAction ?? false)
-                    ? (en
-                        ? 'KUZGUN FAMILY STRIKES BACK IN THE STREETS!'
-                        : 'KUZGUN AİLESİ SOKAKLARDA KARŞI HAMLEYE GEÇTİ!')
-                    : (en
-                        ? 'WEEK $_week BRIEFING: MARKETS AND SHADOW COUNCIL ON EDGE'
-                        : 'HAFTA $_week ÖZEL: PİYASALAR VE GÖLGE MECLİSİ HAREKETLİ')));
-
-        final econBullet = en
-            ? 'Cycle: ${_currentCycle.localizedTitle}. ${leadAsset.name} moved $leadSign${leadAsset.changePercent.toStringAsFixed(1)}% (${MoneyFormatter.formatTl(leadAsset.currentPrice)}).'
-            : 'Dönem: ${_currentCycle.localizedTitle}. ${leadAsset.name} $leadSign%${leadAsset.changePercent.toStringAsFixed(1)} hareket etti (${MoneyFormatter.formatTl(leadAsset.currentPrice)}).';
-
-        final polBullet = _politicsState.hasActiveTermAt(_week)
-            ? (en
-                ? 'Active council term (${_politicsState.didWinActiveTerm ? "Allied" : "Hostile"}) • Philanthropy: ${_philanthropy.philanthropyScore}/100.'
-                : 'Aktif belediye dönemi (${_politicsState.didWinActiveTerm ? "Müttefik" : "Baskıcı"}) • Hayırseverlik: ${_philanthropy.philanthropyScore}/100.')
-            : (en
-                ? 'Next municipal ballot in ${_politicsState.weeksUntilNextElection(_week)} wk • Philanthropy: ${_philanthropy.philanthropyScore}/100.'
-                : 'Seçime ${_politicsState.weeksUntilNextElection(_week)} hafta kaldı • Vakıf/İtibar: ${_philanthropy.philanthropyScore}/100.');
-
-        final ugBullet = en
-            ? '${rolledMove?.title ?? "Underground quiet"} • Radar: ${(_radar * 100).round()}% • Difficulty: ${_difficulty.label}.'
-            : '${rolledMove?.title ?? "Yeraltı beklemede"} • Radar: %${(_radar * 100).round()} • Zorluk: ${_difficulty.label}.';
-
-        await NewsFlashDialog.show(
-          context,
-          NewsFlashData(
-            week: _week,
-            editionTag: isMajorEvent
-                ? (en ? 'BREAKING NEWS' : 'SON DAKİKA')
-                : (en ? 'MONTHLY DISPATCH' : 'ÖZEL BASKI'),
-            mainHeadline: mainHeadline,
-            economyBullet: econBullet,
-            politicsBullet: polBullet,
-            undergroundBullet: ugBullet,
-          ),
+        final edition = NewsFlashPoolSeed.buildEdition(
+          week: _week,
+          balance: _balance,
+          radar: _radar,
+          cycleTitle: _currentCycle.localizedTitle,
+          leadAssetName: leadAsset.name,
+          leadAssetPrice: leadAsset.currentPrice,
+          leadAssetChangePercent: leadAsset.changePercent,
+          weeksUntilElection: _politicsState.weeksUntilNextElection(_week),
+          philanthropyScore: _philanthropy.philanthropyScore,
+          hasActivePoliticsTerm: _politicsState.hasActiveTermAt(_week),
+          didWinPoliticsTerm: _politicsState.didWinActiveTerm,
+          rivalMoveTitle: rolledMove?.title ?? 'Yeraltı sessizliğini koruyor',
+          isRivalHostile: rolledMove?.isHostileAction ?? false,
+          cycleShifted: cycleShifted,
+          isInPrison: _isInPrison,
+          difficultyLabel: _difficulty.label,
+          poolService: _contentPool,
+          random: _lifestyleRandom,
         );
+        await NewsFlashDialog.show(context, edition);
       }
 
-      // Kurmay İhanet / Sadakat İkilemi kontrolü (en az 3 hafta arayla)
+      // Kurmay İhanet / Sadakat İkilemi kontrolü (en az 3 hafta arayla, 10 hafta cooldown)
       if (mounted &&
           !_isGameOver &&
           !_isInPrison &&
@@ -4588,6 +4585,7 @@ class _MainGameShellState extends State<MainGameShell> {
           random: _lifestyleRandom,
           triggerChance:
               (0.28 * _difficulty.crisisFrequencyMultiplier).clamp(0.15, 0.70),
+          contentPool: _contentPool,
         );
         if (dilemma != null) {
           _lastAdvisorDilemmaWeek = _week;
@@ -5757,6 +5755,20 @@ class _MainGameShellState extends State<MainGameShell> {
         totalAdvisorsCount: _advisors.length,
         philanthropyScore: _philanthropy.philanthropyScore,
         weeksUntilElection: _politicsState.weeksUntilNextElection(_week),
+        currentRadar: _radar,
+        hostileMovesCount: _rivalHostileMovesCount,
+        suppressedWeeksRemaining:
+            (_rivalSuppressedUntilWeek - _week).clamp(0, 99),
+        isRuthlessDifficulty: _difficulty == GameDifficulty.ruthless,
+        latestRivalMoveTitle: _latestRivalMove?.title,
+        kuzgunStockPrice: _assets
+            .where((a) => a.id == 'kuzgun_holding')
+            .map((a) => a.currentPrice)
+            .firstOrNull,
+        kuzgunStockChangePercent: _assets
+            .where((a) => a.id == 'kuzgun_holding')
+            .map((a) => a.changePercent)
+            .firstOrNull,
         onRecruit: _recruitContact,
         onPayHushMoney: _payContactHushMoney,
         onUseSpecialAction: _useContactSpecialAction,
@@ -5856,10 +5868,16 @@ class _MainGameShellState extends State<MainGameShell> {
 
     return ScreenImpactWrapper(
       controller: _impactController,
-      child: Stack(
-        children: [
-          Scaffold(
-            body: SafeArea(
+      child: AtmosphereTintLayer(
+        cycleType: _currentCycle.type,
+        radar: _radar,
+        isInPrison: _isInPrison,
+        isCrisisTab: _selectedIndex == 3,
+        child: Stack(
+          children: [
+            Scaffold(
+              backgroundColor: Colors.transparent,
+              body: SafeArea(
               child: Column(
                 children: [
                   _buildTopStatusPanel(),
@@ -5955,6 +5973,7 @@ class _MainGameShellState extends State<MainGameShell> {
               ),
             ),
         ],
+      ),
       ),
     );
   }

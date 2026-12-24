@@ -5,6 +5,7 @@ import '../../models/police_model.dart';
 import '../../models/security_model.dart';
 import '../../services/contact_action_service.dart';
 import '../../services/localization_service.dart';
+import '../../widgets/kuzgun_intel_card.dart';
 import '../../widgets/security_section.dart';
 import '../../widgets/tactile_card.dart';
 
@@ -23,6 +24,13 @@ class NetworkScreen extends StatefulWidget {
   final int totalAdvisorsCount;
   final int philanthropyScore;
   final int weeksUntilElection;
+  final double currentRadar;
+  final int hostileMovesCount;
+  final int suppressedWeeksRemaining;
+  final bool isRuthlessDifficulty;
+  final String? latestRivalMoveTitle;
+  final double? kuzgunStockPrice;
+  final double? kuzgunStockChangePercent;
   final void Function(ContactModel contact) onRecruit;
   final void Function(ContactModel contact) onPayHushMoney;
   final void Function(ContactModel contact) onUseSpecialAction;
@@ -50,6 +58,13 @@ class NetworkScreen extends StatefulWidget {
     this.totalAdvisorsCount = 4,
     this.philanthropyScore = 0,
     this.weeksUntilElection = 8,
+    this.currentRadar = 0.0,
+    this.hostileMovesCount = 0,
+    this.suppressedWeeksRemaining = 0,
+    this.isRuthlessDifficulty = false,
+    this.latestRivalMoveTitle,
+    this.kuzgunStockPrice,
+    this.kuzgunStockChangePercent,
     required this.onRecruit,
     required this.onPayHushMoney,
     required this.onUseSpecialAction,
@@ -195,7 +210,21 @@ class _NetworkScreenState extends State<NetworkScreen> {
             totalWeeklyUpkeep: totalWeeklyUpkeep,
             avgLoyalty: avgLoyalty,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+
+          // 1B. Kuzgun Ailesi — Rakip İstihbarat Özet Kartı
+          KuzgunIntelCard(
+            currentRadar: widget.currentRadar,
+            hostileMovesCount: widget.hostileMovesCount,
+            truceWeeksRemaining: widget.truceWeeksRemaining,
+            suppressedWeeksRemaining: widget.suppressedWeeksRemaining,
+            isRuthlessDifficulty: widget.isRuthlessDifficulty,
+            latestMoveTitle: widget.latestRivalMoveTitle,
+            kuzgunStockPrice: widget.kuzgunStockPrice,
+            kuzgunStockChangePercent: widget.kuzgunStockChangePercent,
+            onTap: widget.onOpenRivalOps,
+          ),
+          const SizedBox(height: 11),
 
           // 2. Koyu / Altın Temalı 2x3 Kompakt Modül Izgarası
           _buildCompactModulesGrid(

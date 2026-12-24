@@ -58,15 +58,19 @@ class RivalAiService {
       );
     }
 
+    // İlk 4 haftada ani erken oyun tıkanmasını önlemek için yumuşak başlangıç rampası
+    final earlyRamp = targetWeek <= 4 ? 0.62 : 1.0;
+
     // Karşı operasyonla bastırılmışsa hamle olasılığı ve şiddeti ciddi oranda düşer.
     final suppressionPenalty = isSuppressed ? -0.35 : 0.0;
-    final actionChance = (0.50 +
-            (playerShadowNetwork * 0.25) +
-            gameMode.rivalActionChanceBonus +
-            difficulty.rivalAggressionBonus +
-            suppressionPenalty)
+    final actionChance = ((0.50 +
+                (playerShadowNetwork * 0.25) +
+                gameMode.rivalActionChanceBonus +
+                difficulty.rivalAggressionBonus +
+                suppressionPenalty) *
+            earlyRamp)
         .clamp(
-          0.15,
+          0.12,
           (gameMode == GameMode.hard || difficulty == GameDifficulty.ruthless)
               ? 0.94
               : 0.88,
@@ -95,7 +99,8 @@ class RivalAiService {
     final chosen = availableTypes[_random.nextInt(availableTypes.length)];
     final severity = gameMode.rivalSeverityMultiplier *
         difficulty.crisisPenaltyMultiplier *
-        (isSuppressed ? 0.60 : 1.0);
+        (isSuppressed ? 0.60 : 1.0) *
+        (targetWeek <= 4 ? 0.75 : 1.0);
 
     switch (chosen) {
       case RivalMoveType.radarSabotage:

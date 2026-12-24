@@ -162,19 +162,19 @@ class DepositTermPlan {
     DepositTermPlan(
       weeks: 2,
       label: '2 Hafta (Kısa Vade)',
-      baseWeeklyRate: 0.020,
+      baseWeeklyRate: 0.014,
       color: Color(0xFF38BDF8),
     ),
     DepositTermPlan(
       weeks: 4,
       label: '4 Hafta (Standart)',
-      baseWeeklyRate: 0.028,
+      baseWeeklyRate: 0.020,
       color: Color(0xFF4ADE80),
     ),
     DepositTermPlan(
       weeks: 8,
       label: '8 Hafta (Yüksek Faiz)',
-      baseWeeklyRate: 0.040,
+      baseWeeklyRate: 0.028,
       color: Color(0xFFD4AF37),
     ),
   ];
@@ -190,8 +190,8 @@ class BankInvestmentCatalog {
         riskLevel: 'Düşük',
         description:
             'Resmi ve temiz sabit getiri. Durgunluk dönemlerinde güvenli liman.',
-        weeklyReturnRate: 0.018,
-        volatility: 0.005,
+        weeklyReturnRate: 0.013,
+        volatility: 0.004,
         accentColor: const Color(0xFF38BDF8),
         icon: Icons.verified_user_rounded,
       ),
@@ -201,8 +201,8 @@ class BankInvestmentCatalog {
         riskLevel: 'Orta',
         description:
             'Büyük şehir projelerine ortaklık. Altın Çağ\'da yüksek kira temettüsü.',
-        weeklyReturnRate: 0.032,
-        volatility: 0.022,
+        weeklyReturnRate: 0.022,
+        volatility: 0.018,
         accentColor: const Color(0xFF4ADE80),
         icon: Icons.apartment_rounded,
       ),
@@ -212,8 +212,8 @@ class BankInvestmentCatalog {
         riskLevel: 'Yüksek',
         description:
             'Teknoloji ve enerji girişimleri. Çok yüksek getiri potansiyeli ama düşüş riski var.',
-        weeklyReturnRate: 0.052,
-        volatility: 0.065,
+        weeklyReturnRate: 0.038,
+        volatility: 0.055,
         accentColor: const Color(0xFFFF6B6B),
         icon: Icons.rocket_launch_rounded,
       ),

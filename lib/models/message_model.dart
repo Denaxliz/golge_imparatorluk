@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
+import '../data/intel_messages_seed.dart';
+import '../services/content_pool_service.dart';
 
 /// Gölge Hat şifreli mesaj kategorileri.
 enum ShadowMessageCategory {
@@ -344,18 +346,19 @@ class ShadowMessageGenerator {
     ];
   }
 
-  /// Her hafta geçişinde son 3 mesajla aynı metne sahip olmayacak şekilde
-  /// 1 veya 2 kısa atmosferik şifreli mesaj üretir.
+  /// Her hafta geçişinde cooldown + shuffle bag havuzuyla (en az 9-10 hafta
+  /// tekrarsız) 1 veya 2 kısa şifreli istihbarat/tehdit/tüyo mesajı üretir.
   static List<ShadowMessageModel> generateForWeek({
     required int week,
     required Random random,
     required bool isRivalHostile,
     required bool hasActiveRelationships,
     List<ShadowMessageModel> existingMessages = const [],
+    ContentPoolService? contentPool,
   }) {
-    // Son 3 mesajın metinlerini tekrarı önlemek için kara listeye al
+    // Son 8 mesajın metinlerini tekrarı önlemek için kara listeye al
     final recentBodies =
-        existingMessages.take(3).map((m) => m.body.trim()).toSet();
+        existingMessages.take(8).map((m) => m.body.trim()).toSet();
 
     final rivalTemplates = <ShadowMessageModel Function(String id)>[
       (id) => ShadowMessageModel(
@@ -1081,16 +1084,62 @@ class ShadowMessageGenerator {
           ),
     ];
 
-    final allPool = [...generalTemplates, ...rivalTemplates];
+    // 28 özgün istihbarat şablonu + karakter şablonları tek tekrar-önleyici havuzda birleşir
+    final intelSeed = IntelMessagesSeed.allTemplates();
+    final combinedRivalPool = <IntelMessageTemplate>[
+      ...intelSeed.where((t) => t.isRivalRelated),
+      for (int i = 0; i < rivalTemplates.length; i++)
+        IntelMessageTemplate(
+          templateId: 'char_rival_$i',
+          isRivalRelated: true,
+          build: (id, _) => rivalTemplates[i](id),
+        ),
+    ];
+    final combinedGeneralPool = <IntelMessageTemplate>[
+      ...intelSeed.where((t) => !t.isRivalRelated),
+      for (int i = 0; i < generalTemplates.length; i++)
+        IntelMessageTemplate(
+          templateId: 'char_general_$i',
+          build: (id, _) => generalTemplates[i](id),
+        ),
+    ];
+    final allCombined = [...combinedGeneralPool, ...combinedRivalPool];
     final usedBodies = <String>{...recentBodies};
+    final pickedTemplateIds = <String>{};
 
-    ShadowMessageModel? pickFreshFrom(
-      List<ShadowMessageModel Function(String id)> pool,
+    ShadowMessageModel? pickFreshTemplate(
+      List<IntelMessageTemplate> pool,
       String suffix,
     ) {
+      if (pool.isEmpty) return null;
+      if (contentPool != null) {
+        final chosen = contentPool.pickFresh(
+          pool: pool,
+          idOf: (t) => t.templateId,
+          currentWeek: week,
+          random: random,
+          cooldownWeeks: 10,
+          extraExcludedIds: pickedTemplateIds,
+        );
+        if (chosen != null) {
+          pickedTemplateIds.add(chosen.templateId);
+          final built = chosen.build(
+            'msg_w${week}_${suffix}_${chosen.templateId}_${random.nextInt(999)}',
+            week,
+          );
+          usedBodies.add(built.body.trim());
+          return built;
+        }
+      }
+
       final candidates = <ShadowMessageModel>[];
       for (int i = 0; i < pool.length; i++) {
-        final built = pool[i]('msg_w${week}_${suffix}_${random.nextInt(9999)}');
+        final t = pool[i];
+        if (pickedTemplateIds.contains(t.templateId)) continue;
+        final built = t.build(
+          'msg_w${week}_${suffix}_${t.templateId}_${random.nextInt(999)}',
+          week,
+        );
         if (!usedBodies.contains(built.body.trim())) {
           candidates.add(built);
         }
@@ -1103,16 +1152,17 @@ class ShadowMessageGenerator {
 
     final result = <ShadowMessageModel>[];
     final firstMsg = isRivalHostile
-        ? (pickFreshFrom(rivalTemplates, 'a') ?? pickFreshFrom(allPool, 'a'))
-        : pickFreshFrom(allPool, 'a');
+        ? (pickFreshTemplate(combinedRivalPool, 'a') ??
+            pickFreshTemplate(allCombined, 'a'))
+        : pickFreshTemplate(allCombined, 'a');
     if (firstMsg != null) {
       result.add(firstMsg);
     }
 
-    // %45 ihtimalle (veya aktif ilişki varsa %55) farklı metinli ikinci kısa mesaj gelsin
-    final secondChance = hasActiveRelationships ? 0.55 : 0.42;
+    // %50 ihtimalle (veya aktif ilişki varsa %60) farklı şablondan ikinci mesaj gelsin
+    final secondChance = hasActiveRelationships ? 0.60 : 0.50;
     if (random.nextDouble() < secondChance) {
-      final secondMsg = pickFreshFrom(generalTemplates, 'b');
+      final secondMsg = pickFreshTemplate(combinedGeneralPool, 'b');
       if (secondMsg != null) {
         result.add(secondMsg);
       }

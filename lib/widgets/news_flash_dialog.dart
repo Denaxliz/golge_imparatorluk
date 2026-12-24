@@ -22,9 +22,8 @@ class NewsFlashData {
 }
 
 /// Her 4-5 haftada bir veya büyük kriz/olaylarda açılan "GÖLGE HAVADİS"
-/// tam görsel arka planlı (`assets/images/gazete_manset.jpg`) özel gazete penceresi.
+/// özel gazete penceresi (düz koyu antrasit tema ve ince altın kenarlık).
 class NewsFlashDialog extends StatelessWidget {
-  static const String _bgImage = 'assets/images/gazete_manset.jpg';
   final NewsFlashData data;
 
   const NewsFlashDialog({super.key, required this.data});
@@ -50,10 +49,11 @@ class NewsFlashDialog extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: 450, maxHeight: maxH),
         child: Container(
           decoration: BoxDecoration(
+            color: const Color(0xFF14171D),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: const Color(0xFFD4AF37).withValues(alpha: 0.85),
-              width: 1.5,
+              color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
+              width: 1.2,
             ),
             boxShadow: [
               BoxShadow(
@@ -65,49 +65,9 @@ class NewsFlashDialog extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(17),
-            child: Stack(
-              children: [
-                // Arka Plan Gazete Görseli
-                Positioned.fill(
-                  child: Image.asset(
-                    _bgImage,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color(0xFF1D1812),
-                            Color(0xFF12151E),
-                            Color(0xFF0A0D13),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // Yüksek okunabilirlik için koyu gazete karartma maskesi
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          const Color(0xFF0D0F14).withValues(alpha: 0.78),
-                          const Color(0xFF0E1119).withValues(alpha: 0.88),
-                          const Color(0xFF0A0C12).withValues(alpha: 0.96),
-                        ],
-                        stops: const [0.0, 0.45, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-                // İçerik
-                SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                  child: Column(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -250,12 +210,10 @@ class NewsFlashDialog extends StatelessWidget {
                     ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
+        );
   }
 
   Widget _buildBullet({
