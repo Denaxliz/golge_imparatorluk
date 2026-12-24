@@ -10,8 +10,8 @@ class StoryChaptersSeed {
       title: 'İlk Çatlak',
       subtitle: 'Mahalledeki sessiz yükselişin ilk tanığı',
       narrativeText:
-          'Arka arkaya devraldığın mülkler yerel kulislerde yankılandı. Araştırmacı gazeteci Ece Yılmaz elinde tapu fotokopileriyle masana oturdu: "Bu kadar hızlı büyüyen bir sermaye tesadüf olamaz. Ya bu hikâyeyi beraber yazarız ya da yarın sabah ilk sayfada adın geçer."',
-      speakerName: 'Ece Yılmaz',
+          'Arka arkaya devraldığın mülkler yerel kulislerde yankılandı. Araştırmacı gazeteci Defne Karaca elinde tapu fotokopileriyle masana oturdu: "Bu kadar hızlı büyüyen bir sermaye tesadüf olamaz. Ya bu hikâyeyi beraber yazarız ya da yarın sabah ilk sayfada adın geçer."',
+      speakerName: 'Defne Karaca',
       speakerRole: 'Araştırmacı Gazeteci',
       imagePath: 'assets/images/story_ch1_crack.jpg',
       triggerHint: 'Mahalle Baronu rütbesi veya en az 3 mülk',
@@ -21,7 +21,7 @@ class StoryChaptersSeed {
             '600 TL\'lik özel bir "danışmanlık" anlaşması yap; haber rafa kalksın, istihbarat akışı başlasın.',
         stampText: 'ANLAŞMA YAP',
         outcomeSummary:
-            'Ece dosyayı rafa kaldırdı ve elindeki ilk şantaj dosyasını sana teslim etti.',
+            'Defne dosyayı rafa kaldırdı ve elindeki ilk şantaj dosyasını sana teslim etti.',
         tickerHeadline:
             'HİKÂYE • BÖLÜM 1: Yerel basında konuşulan "gizemli yatırımcı" dosyası aniden geri çekildi.',
         balanceDelta: -600.0,
@@ -51,9 +51,9 @@ class StoryChaptersSeed {
       title: 'Işıklar Altında',
       subtitle: 'Gölgeden cemiyetin sahnesine ilk adım',
       narrativeText:
-          'Lüks tercihlerin ve artan prestijinle artık görünmez değilsin. Ünlü manken Aylin Soydan Boğaz\'daki kapalı gala gecesinden özel davetiye gönderdi: "Bu gece tüm şehir orada olacak. Ya ön masada adını duyurursun ya da perde arkasından izlersin."',
-      speakerName: 'Aylin Soydan',
-      speakerRole: 'Cemiyet & Medya Yüzü',
+          'Lüks tercihlerin ve artan prestijinle artık görünmez değilsin. Boğaz galalarının aranan ismi Ece Yalçın kapalı gala gecesinden özel davetiye gönderdi: "Bu gece tüm şehir orada olacak. Ya ön masada adını duyurursun ya da perde arkasından izlersin."',
+      speakerName: 'Ece Yalçın',
+      speakerRole: 'Cemiyet & Gala',
       imagePath: 'assets/images/story_ch2_lights.jpg',
       triggerHint: 'En az 1 lüks varlık veya Prestij ≥ 40',
       choiceA: StoryChoice(
@@ -92,9 +92,9 @@ class StoryChaptersSeed {
       title: 'Köstebek Kokusu',
       subtitle: 'İçeriden sızan bir telefon kaydı',
       narrativeText:
-          'Avukat Selin Aksoy gece yarısı acil bir dosya getirdi: "Adliye koridorlarından haber geldi. Ağına yakın bir isim, son haftalardaki transferlerden bahsetmiş. Ya sessiz bir temizlikle izleri sileriz ya da karşı tarafa ters tuzak kurarız."',
-      speakerName: 'Selin Aksoy',
-      speakerRole: 'Hırslı Ceza Avukatı',
+          'Kurumsal avukat Av. Maya Demir gece yarısı acil bir dosya getirdi: "Adliye koridorlarından haber geldi. Ağına yakın bir isim, son haftalardaki transferlerden bahsetmiş. Ya sessiz bir temizlikle izleri sileriz ya da karşı tarafa ters tuzak kurarız."',
+      speakerName: 'Av. Maya Demir',
+      speakerRole: 'Kurumsal Avukat',
       imagePath: 'assets/images/story_ch3_mole.jpg',
       triggerHint: 'Hafta ≥ 10 veya en az 2 bağlı kişi',
       choiceA: StoryChoice(
@@ -132,9 +132,9 @@ class StoryChaptersSeed {
       title: 'Büyük Pazarlık',
       subtitle: 'Bölgeler arası gizli konsorsiyum teklifi',
       narrativeText:
-          'Bölgesel gücün artık uluslararası sermayenin radarında. Victoria Demir kapalı toplantıda masaya bir sözleşme koydu: "Bölge ihalelerinde fonlarımızla ortak hareket edersen sermayen katlanır. Ama ortaklık, gölgedeki izini büyütür."',
-      speakerName: 'Victoria Demir',
-      speakerRole: 'Yabancı İş Kadını & Fon Temsilcisi',
+          'Bölgesel gücün artık büyük finans çevrelerinin radarında. Holding Başkan Yardımcısı Selin Arslan kapalı toplantıda masaya bir sözleşme koydu: "Bölge ihalelerinde fonlarımızla ortak hareket edersen sermayen katlanır. Ama ortaklık, gölgedeki izini büyütür."',
+      speakerName: 'Selin Arslan',
+      speakerRole: 'Holding Başkan Yardımcısı',
       imagePath: 'assets/images/story_ch4_bargain.jpg',
       triggerHint: 'Bölge Ağı / Gölge Kurul rütbesi veya en az 2 bölge',
       choiceA: StoryChoice(

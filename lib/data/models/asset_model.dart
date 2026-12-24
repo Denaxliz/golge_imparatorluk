@@ -1,32 +1,44 @@
 class AssetModel {
-  static const int maxHistoryLength = 6;
+  static const int maxHistoryLength = 8;
 
   final String id;
   final String name;
+  final String tickerSymbol;
   final String unit;
-  final String category; // Değerli Maden, Döviz, Enerji, Tarım, Hisse
+  final String category; // Döviz, Değerli Maden, Hisse, Fon, Emtia, Enerji, Kripto, Yüksek Risk
   final double basePrice;
+  final double volatilityFactor;
+  final bool isHighRisk;
   double currentPrice;
   double previousPrice;
   double ownedQuantity;
   double averageCost;
   double playerDemandPressure; // Oyuncu alım baskısı
-  List<double> priceHistory; // Son 6 haftanın fiyat geçmişi
+  List<double> priceHistory; // Son 8 haftanın fiyat geçmişi
 
   AssetModel({
     required this.id,
     required this.name,
+    String? tickerSymbol,
     required this.unit,
     required this.category,
     required this.basePrice,
+    this.volatilityFactor = 1.0,
+    this.isHighRisk = false,
     required this.currentPrice,
     required this.previousPrice,
     this.ownedQuantity = 0,
     this.averageCost = 0,
     this.playerDemandPressure = 0,
     List<double>? priceHistory,
-  }) : priceHistory = (priceHistory != null && priceHistory.isNotEmpty)
-            ? List<double>.from(priceHistory.take(maxHistoryLength))
+  })  : tickerSymbol = tickerSymbol ?? id.toUpperCase(),
+        priceHistory = (priceHistory != null && priceHistory.isNotEmpty)
+            ? List<double>.from(
+                priceHistory.length > maxHistoryLength
+                    ? priceHistory
+                        .sublist(priceHistory.length - maxHistoryLength)
+                    : priceHistory,
+              )
             : <double>[currentPrice];
 
   /// Kara borsa fiyatı %20 daha pahalıdır ama iz bırakmaz.
@@ -43,7 +55,7 @@ class AssetModel {
     return priceHistory.last >= priceHistory.first;
   }
 
-  /// Yeni haftalık fiyatı geçmiş listesine ekler ve son 6 haftayı tutar.
+  /// Yeni haftalık fiyatı geçmiş listesine ekler ve son 8 haftayı tutar.
   void recordPricePoint(double price) {
     priceHistory.add(price);
     if (priceHistory.length > maxHistoryLength) {
@@ -77,6 +89,13 @@ class AssetModel {
       ownedQuantity = 0;
       averageCost = 0;
     }
+  }
+
+  /// Seçili piyasa kuruna göre anlık kâr/zarar tutarını (TL) döner.
+  double profitLossAmount({required bool isBlackMarket}) {
+    if (ownedQuantity <= 0 || averageCost <= 0) return 0.0;
+    final marketPrice = isBlackMarket ? blackMarketPrice : currentPrice;
+    return (marketPrice - averageCost) * ownedQuantity;
   }
 
   /// Seçili piyasa kuruna göre anlık kâr/zarar yüzdesini döner.

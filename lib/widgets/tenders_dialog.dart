@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../models/tender_model.dart';
+import 'dialog_cover_banner.dart';
 
 /// Büyük Kamu İhaleleri penceresi: Nakit teklifi, Siyaset Masası desteği (%20 indirim)
 /// veya Şantaj Dosyası (%35 indirim & kesin onay) ile yüksek gelirli ihaleler kazanılır.
@@ -58,51 +59,18 @@ class TendersDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF161B28),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(17),
-                ),
-                border: Border(
-                  bottom: BorderSide(
-                    color: const Color(0xFFD4AF37).withValues(alpha: 0.4),
-                  ),
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.account_balance_rounded,
-                    size: 21,
-                    color: Color(0xFFD4AF37),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'BÜYÜK KAMU İHALELERİ',
-                          style: TextStyle(
-                            fontSize: 13,
-                            letterSpacing: 1.1,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFFD4AF37),
-                          ),
-                        ),
-                        Text(
-                          'AP: $actionPoints (1 AP) • Siyaset: ${hasPoliticsWinBonus ? "-%20" : "Yok"} • Dosya: $intelFiles',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: Colors.white60,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+            DialogCoverBanner(
+              imagePath: FeatureCoverAssets.tenders,
+              badgeText: 'KAMU İHALELERİ',
+              rightBadgeText: 'AP: $actionPoints • DOSYA: $intelFiles',
+              title: 'Büyük Kamu İhaleleri',
+              subtitle:
+                  'Siyaset Desteği: ${hasPoliticsWinBonus ? "-%20 Aktif" : "Yok"} • Yüksek haftalık pasif gelir',
+              accentColor: const Color(0xFFD4AF37),
+              fallbackIcon: Icons.account_balance_rounded,
+              height: 132,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(17),
               ),
             ),
             Flexible(

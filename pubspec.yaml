@@ -26,9 +26,48 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/asset_currency_forex.jpg
+    - assets/images/asset_euro.jpg
+    - assets/images/asset_gold_bullion.jpg
+    - assets/images/asset_contraband_goods.jpg
+    - assets/images/asset_crude_oil.jpg
+    - assets/images/asset_crypto_mining.jpg
+    - assets/images/asset_textile.jpg
+    - assets/images/asset_kuzgun_holding.jpg
+    - assets/images/asset_port.jpg
+    - assets/images/asset_construction_fund.jpg
+    - assets/images/phone_bg.jpg
+    - assets/images/char_kemal.jpg
+    - assets/images/char_aylin.jpg
+    - assets/images/char_kuzgun.jpg
+    - assets/images/char_serdar.jpg
+    - assets/images/economy_hub.jpg
+    - assets/images/rel_businesswoman.jpg
+    - assets/images/rel_journalist.jpg
+    - assets/images/rel_lawyer.jpg
+    - assets/images/rel_model.jpg
     - assets/images/feat_auction.jpg
     - assets/images/feat_politics.jpg
     - assets/images/feat_legacy.jpg
     - assets/images/feat_sabotage.jpg
     - assets/images/feat_event_container.jpg
+    - assets/images/feat_crisis.jpg
+    - assets/images/feat_tenders.jpg
+    - assets/images/feat_prison.jpg
+    - assets/images/feat_blackmarket.jpg
+    - assets/images/feat_analysis.jpg
+    - assets/images/scenario_classic.jpg
+    - assets/images/scenario_bureaucrat.jpg
+    - assets/images/scenario_heir.jpg
+    - assets/images/net_mudur_rifat.jpg
+    - assets/images/net_arap_selim.jpg
+    - assets/images/net_salih_aga.jpg
+    - assets/images/net_golge_mert.jpg
+    - assets/images/net_turgut_bey.jpg
+    - assets/images/net_buyuk_patron.jpg
+    - assets/images/net_haluk_bey.jpg
+    - assets/images/net_ayse_hanim.jpg
+    - assets/images/net_cemil_bey.jpg
+    - assets/images/sec_night_watch.jpg
+    - assets/images/sec_bodyguard.jpg
     - assets/sounds/

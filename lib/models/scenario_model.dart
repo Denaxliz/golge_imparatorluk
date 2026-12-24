@@ -96,6 +96,17 @@ extension StartingScenarioExtension on StartingScenario {
     }
   }
 
+  String get coverImagePath {
+    switch (this) {
+      case StartingScenario.classic:
+        return 'assets/images/scenario_classic.jpg';
+      case StartingScenario.formerBureaucrat:
+        return 'assets/images/scenario_bureaucrat.jpg';
+      case StartingScenario.bankruptHeir:
+        return 'assets/images/scenario_heir.jpg';
+    }
+  }
+
   static StartingScenario fromStorageKey(String? key) {
     switch (key) {
       case 'former_bureaucrat':

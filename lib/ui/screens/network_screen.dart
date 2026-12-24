@@ -476,13 +476,63 @@ class _NetworkScreenState extends State<NetworkScreen> {
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        accentColor.withValues(alpha: 0.25),
+                        const Color(0xFF0E121B),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: (contact.isRecruited
+                              ? const Color(0xFFD4AF37)
+                              : accentColor)
+                          .withValues(alpha: 0.72),
+                      width: 1.2,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: contact.imagePath != null
+                      ? Image.asset(
+                          contact.imagePath!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Icon(
+                            isBoss
+                                ? Icons.workspace_premium_rounded
+                                : (isUnderground
+                                    ? Icons.visibility_rounded
+                                    : Icons.account_balance_rounded),
+                            size: 22,
+                            color: accentColor,
+                          ),
+                        )
+                      : Icon(
+                          isBoss
+                              ? Icons.workspace_premium_rounded
+                              : (isUnderground
+                                  ? Icons.visibility_rounded
+                                  : Icons.account_balance_rounded),
+                          size: 22,
+                          color: accentColor,
+                        ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         contact.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
@@ -492,6 +542,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
                       const SizedBox(height: 2),
                       Text(
                         contact.role,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 12,
                           color: Colors.white70,

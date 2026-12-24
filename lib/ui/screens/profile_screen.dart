@@ -15,11 +15,13 @@ import '../../models/luxury_asset_model.dart';
 import '../../models/relationship_model.dart';
 import '../../models/scenario_model.dart';
 import '../../models/story_chapter_model.dart';
+import '../../services/localization_service.dart';
 import '../../services/perk_service.dart';
 import '../../services/photo_moderation_service.dart';
 import '../../services/rank_service.dart';
 import '../../widgets/achievements_section.dart';
 import '../../widgets/dialog_cover_banner.dart';
+import '../../widgets/empire_setup_dossier_view.dart';
 import '../../widgets/event_log_section.dart';
 import '../../widgets/game_mode_selector.dart';
 import '../../widgets/luxury_and_relationships_section.dart';
@@ -45,6 +47,7 @@ class ProfileScreen extends StatefulWidget {
   final void Function(GameMode mode, StartingScenario scenario)?
       onStartNewGameWithMode;
   final VoidCallback? onOpenShareCard;
+  final VoidCallback? onOpenEconomyCharts;
   final double currentBalance;
   final int actionPoints;
   final int totalPrestige;
@@ -74,6 +77,8 @@ class ProfileScreen extends StatefulWidget {
   final void Function(AchievementModel achievement)? onClaimAchievement;
   final ValueChanged<bool>? onSfxChanged;
   final ValueChanged<bool>? onMusicChanged;
+  final AppLanguage? currentLanguage;
+  final ValueChanged<AppLanguage>? onLanguageChanged;
   final bool isEditing;
   final bool isEmbedded;
 
@@ -94,6 +99,7 @@ class ProfileScreen extends StatefulWidget {
     this.onScenarioChanged,
     this.onStartNewGameWithMode,
     this.onOpenShareCard,
+    this.onOpenEconomyCharts,
     this.currentBalance = 0.0,
     this.actionPoints = 0,
     this.totalPrestige = 0,
@@ -120,6 +126,8 @@ class ProfileScreen extends StatefulWidget {
     this.onClaimAchievement,
     this.onSfxChanged,
     this.onMusicChanged,
+    this.currentLanguage,
+    this.onLanguageChanged,
     this.isEditing = false,
     this.isEmbedded = false,
   });
@@ -359,11 +367,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildBodyContent() {
+    final loc = LocalizationService.instance;
+    final activeLang = widget.currentLanguage ?? loc.language;
     final selectedIcon = ProfileScreen.avatarIcons[
         _selectedAvatar.clamp(0, ProfileScreen.avatarIcons.length - 1)];
     final selectedColor = ProfileScreen.avatarColors[
         _selectedAvatar.clamp(0, ProfileScreen.avatarColors.length - 1)];
     final primaryPhoto = _primaryPhotoBytes();
+
+    if (!widget.isEditing) {
+      return EmpireSetupDossierView(
+        fullNameController: _fullNameController,
+        codenameController: _codenameController,
+        selectedAvatarIndex: _selectedAvatar,
+        avatarIcons: ProfileScreen.avatarIcons,
+        avatarColors: ProfileScreen.avatarColors,
+        primaryPhotoBytes: primaryPhoto,
+        photoSlots: _photoSlots,
+        isPhotoBusy: _isPhotoBusy,
+        selectedScenario: _selectedScenario,
+        selectedMode: _selectedMode,
+        activeLanguage: activeLang,
+        onAvatarSelected: (i) => setState(() => _selectedAvatar = i),
+        onPickPhoto: _pickPhotoForSlot,
+        onDeletePhoto: _deletePhotoFromSlot,
+        onLockExpired: _handleLockExpired,
+        onScenarioSelected: (scenario) {
+          setState(() => _selectedScenario = scenario);
+          widget.onScenarioChanged?.call(scenario);
+        },
+        onModeSelected: (mode) {
+          setState(() => _selectedMode = mode);
+          widget.onGameModeChanged?.call(mode);
+        },
+        onLanguageChanged: (lang) {
+          if (widget.onLanguageChanged != null) {
+            widget.onLanguageChanged!(lang);
+          } else {
+            loc.setLanguage(lang);
+          }
+          setState(() {});
+        },
+        onStartGame: _submit,
+      );
+    }
 
     return SingleChildScrollView(
       padding: EdgeInsets.all(widget.isEmbedded ? 6 : 20),
@@ -371,11 +418,60 @@ class _ProfileScreenState extends State<ProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!widget.isEditing) ...[
-            const SizedBox(height: 16),
-            const Text(
-              'GÖLGE İMPARATORLUK',
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF141820),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFF2B3244)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: AppLanguage.values.map((lang) {
+                      final selected = activeLang == lang;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(7),
+                        onTap: () {
+                          if (widget.onLanguageChanged != null) {
+                            widget.onLanguageChanged!(lang);
+                          } else {
+                            loc.setLanguage(lang);
+                          }
+                          setState(() {});
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? const Color(0xFFD4AF37)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Text(
+                            lang.label,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w900,
+                              color: selected ? Colors.black : Colors.white60,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              loc.t('app_title'),
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 12,
                 letterSpacing: 2.0,
                 color: Color(0xFFD4AF37),
@@ -383,20 +479,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Kimliğini Oluştur',
+            Text(
+              loc.t('create_identity'),
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'Resmi kayıtlarda sıradan biri, yeraltında ise yeni bir isim.',
+            Text(
+              loc.t('identity_subtitle'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.white54),
+              style: const TextStyle(fontSize: 12, color: Colors.white54),
             ),
             const SizedBox(height: 22),
           ] else if (widget.isEmbedded) ...[
@@ -411,9 +507,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    const Text(
-                      'OYUNCU PROFİLİ & YAŞAM',
-                      style: TextStyle(
+                    Text(
+                      loc.t('profile_and_life'),
+                      style: const TextStyle(
                         fontSize: 12,
                         letterSpacing: 1.2,
                         color: Color(0xFFD4AF37),
@@ -529,22 +625,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (widget.luxuryAssets.isNotEmpty) ...[
               const SizedBox(height: 10),
               SegmentedButton<int>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: 0,
                     label: Text(
-                      'Kimlik & Arşiv',
-                      style: TextStyle(fontSize: 11.5),
+                      loc.t('tab_identity_archive'),
+                      style: const TextStyle(fontSize: 11.5),
                     ),
-                    icon: Icon(Icons.badge_outlined, size: 15),
+                    icon: const Icon(Icons.badge_outlined, size: 15),
                   ),
                   ButtonSegment(
                     value: 1,
                     label: Text(
-                      'Yaşam & İlişkiler',
-                      style: TextStyle(fontSize: 11.5),
+                      loc.t('tab_life_relations'),
+                      style: const TextStyle(fontSize: 11.5),
                     ),
-                    icon: Icon(Icons.diamond_outlined, size: 15),
+                    icon: const Icon(Icons.diamond_outlined, size: 15),
                   ),
                 ],
                 selected: {_activeTab},
@@ -726,8 +822,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   onPressed: widget.onOpenShareCard,
                   icon: const Icon(Icons.share_rounded, size: 16),
+                  label: Text(
+                    loc.t('share_create_btn'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (widget.onOpenEconomyCharts != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 38,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF7DD3FC),
+                    backgroundColor: const Color(0xFF0E1B2B),
+                    side: const BorderSide(color: Color(0xFF38BDF8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onPressed: widget.onOpenEconomyCharts,
+                  icon: const Icon(Icons.analytics_rounded, size: 16),
                   label: const Text(
-                    'İMPARATORLUK KARTINI OLUŞTUR (PAYLAŞ)',
+                    'EKONOMİ & VARLIK ANALİZİ (GRAFİKLER)',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
@@ -813,6 +935,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 musicEnabled: widget.musicEnabled,
                 onSfxChanged: widget.onSfxChanged!,
                 onMusicChanged: widget.onMusicChanged!,
+                currentLanguage: activeLang,
+                onLanguageChanged: widget.onLanguageChanged,
               ),
             ],
             const SizedBox(height: 20),
@@ -879,7 +1003,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               child: Text(
-                widget.isEditing ? 'PROFİLİ KAYDET' : 'OYUNA BAŞLA',
+                widget.isEditing ? loc.t('save_profile') : loc.t('start_game'),
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1.0,

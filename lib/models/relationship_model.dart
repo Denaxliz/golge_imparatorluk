@@ -94,33 +94,35 @@ class RelationshipModel {
 }
 
 /// Oyundaki 4 görselli cemiyet karakterini oluşturur.
+/// Mevcut kayıt uyumluluğu için karakter ID'leri sabit tutulur.
 class RelationshipCatalog {
   static List<RelationshipModel> createInitialRelationships() {
     return [
       RelationshipModel(
-        id: 'rel_model',
-        name: 'Aylin Soydan',
-        title: 'Ünlü Manken',
+        id: 'rel_businesswoman',
+        name: 'Selin Arslan',
+        title: 'Holding Başkan Yardımcısı',
         description:
-            'Podyumların ve Boğaz davetlerinin en çok konuşulan yüzü; yanında göründüğünde cemiyette tüm kapılar açılır.',
-        upkeepCost: 150.0,
-        prestigeBonus: 35,
-        perkDescription: 'İlişkide +35 Prestij • İlgi %70+: Haftalık Gölge Ağı +%1',
-        imagePath: 'assets/images/rel_model.jpg',
-        tabloidRisk: 0.40,
-        accentColor: const Color(0xFFF472B6),
-        icon: Icons.auto_awesome_rounded,
+            'Boğaz\'daki büyük finans çevrelerinin güvenini kazanmış soğukkanlı bir yatırımcı. Yalnızca kazananlarla masaya oturur.',
+        upkeepCost: 380.0,
+        prestigeBonus: 80,
+        perkDescription:
+            'Sermaye & İhale Fırsatları • +80 Prestij • İlgi %70+: Haftalık +650 TL Gelir',
+        imagePath: 'assets/images/rel_businesswoman.jpg',
+        tabloidRisk: 0.22,
+        accentColor: const Color(0xFFD4AF37),
+        icon: Icons.business_center_rounded,
       ),
       RelationshipModel(
         id: 'rel_journalist',
-        name: 'Ece Yılmaz',
+        name: 'Defne Karaca',
         title: 'Araştırmacı Gazeteci',
         description:
-            'Ulusal basının kulislerine hâkim; sana yakın durduğunda aleyhindeki haberler baskıya girmeden rafa kalkar.',
+            'Gece vardiyasında dosya biriktiren inatçı bir muhabir. Rakiplerin hamlelerini herkesten önce öğrenir.',
         upkeepCost: 90.0,
         prestigeBonus: 25,
         perkDescription:
-            'İlişkide +25 Prestij • İlgi %70+: Radar -%3/hf ve 4 haftada +1 Şantaj Dosyası',
+            'Kriz Öncesi Sızıntı & +Ağ • İlgi %70+: Radar -%3/hf ve 4 haftada +1 Şantaj Dosyası',
         imagePath: 'assets/images/rel_journalist.jpg',
         tabloidRisk: 0.25,
         accentColor: const Color(0xFF38BDF8),
@@ -128,33 +130,33 @@ class RelationshipCatalog {
       ),
       RelationshipModel(
         id: 'rel_lawyer',
-        name: 'Selin Aksoy',
-        title: 'Hırslı Avukat',
+        name: 'Av. Maya Demir',
+        title: 'Kurumsal Avukat',
         description:
-            'İstanbul ve Ankara adliyelerinde etkili ceza avukatı; mali soruşturmalarda arkandaki en sağlam hukuki kalkan.',
+            'İstanbul\'un en zorlu davalarını sessizce kapatan hukukçu. Soruşturma ve cezaevi riskinde en güçlü kalkanın.',
         upkeepCost: 220.0,
         prestigeBonus: 45,
         perkDescription:
-            'İlişkide +45 Prestij • İlgi %70+: Haftalık Radar -%2 ve Genel Sadakat +%2',
+            '-Radar & Yasal Koruma • +45 Prestij • İlgi %70+: Haftalık Radar -%2 ve Sadakat +%2',
         imagePath: 'assets/images/rel_lawyer.jpg',
         tabloidRisk: 0.16,
         accentColor: const Color(0xFFC084FC),
         icon: Icons.gavel_rounded,
       ),
       RelationshipModel(
-        id: 'rel_businesswoman',
-        name: 'Victoria Demir',
-        title: 'Yabancı İş Kadını',
+        id: 'rel_model',
+        name: 'Ece Yalçın',
+        title: 'Cemiyet & Gala',
         description:
-            'Uluslararası fonlar ve kapalı ihalelere erişimi olan güçlü yatırımcı; sermaye çevrelerine doğrudan köprü kurar.',
-        upkeepCost: 380.0,
-        prestigeBonus: 80,
+            'Boğaz galalarının aranan ismi. Kapalı kapılar ardındaki elit davetlere giriş bileti.',
+        upkeepCost: 150.0,
+        prestigeBonus: 35,
         perkDescription:
-            'İlişkide +80 Prestij • İlgi %70+: Haftalık +650 TL İş Geliri',
-        imagePath: 'assets/images/rel_businesswoman.jpg',
-        tabloidRisk: 0.22,
-        accentColor: const Color(0xFFD4AF37),
-        icon: Icons.business_center_rounded,
+            '+İtibar & +Ağ Bağlantıları • +35 Prestij • İlgi %70+: Haftalık Gölge Ağı +%1',
+        imagePath: 'assets/images/rel_model.jpg',
+        tabloidRisk: 0.40,
+        accentColor: const Color(0xFFF472B6),
+        icon: Icons.auto_awesome_rounded,
       ),
     ];
   }

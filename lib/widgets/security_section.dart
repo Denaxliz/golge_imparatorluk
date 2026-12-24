@@ -126,13 +126,32 @@ class _SecuritySectionState extends State<SecuritySection> {
       child: Row(
         children: [
           Container(
-            width: 32,
-            height: 32,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  accent.withValues(alpha: 0.25),
+                  const Color(0xFF0E121B),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(
+                color: accent.withValues(alpha: unit.isHired ? 0.85 : 0.45),
+                width: 1.1,
+              ),
             ),
-            child: Icon(unit.icon, size: 17, color: accent),
+            clipBehavior: Clip.antiAlias,
+            child: unit.imagePath != null
+                ? Image.asset(
+                    unit.imagePath!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        Icon(unit.icon, size: 20, color: accent),
+                  )
+                : Icon(unit.icon, size: 20, color: accent),
           ),
           const SizedBox(width: 9),
           Expanded(

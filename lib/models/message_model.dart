@@ -213,28 +213,131 @@ class ShadowMessageGenerator {
   static List<ShadowMessageModel> createInitialMessages() {
     return [
       ShadowMessageModel(
-        id: 'msg_welcome_w1',
+        id: 'msg_welcome_selin_w1',
         week: 1,
-        senderName: 'Kör Kemal',
-        senderRole: 'Yeraltı / Sokak Gücü',
-        category: ShadowMessageCategory.intelBrief,
+        senderName: 'Selin Arslan',
+        senderRole: 'Holding Başkan Yardımcısı',
+        category: ShadowMessageCategory.marketTip,
+        avatarImagePath: 'assets/images/rel_businesswoman.jpg',
         body:
-            'Gölge Hat aktif. Şifreli kanal üzerinden piyasa tüyoları, cemiyet davetleri ve rakiplerden gelen tehditler buraya düşecek. Kulaklarını açık tut.',
+            'Boğaz\'daki fon masasında adın geçmeye başladı. İlk hamleni doğru yaparsan kapalı ihale kapılarını sana aralayabilirim.',
         isRead: false,
         quickReplies: const [
           MessageQuickReply(
             id: 'A',
-            label: 'Hattı doğruladım, takipteyim.',
-            effectHint: '+Ağ %1',
-            replyFeedback: 'Kör Kemal: "Güzel. İlk fırsatta haber uçururum."',
-            networkDelta: 0.01,
+            label: 'Ortak piyasa analizine gir',
+            effectHint: '+900 TL • +Ağ %2 • Selin +6',
+            replyFeedback: 'Selin Arslan hızlı bir finans komisyonu açtı (+900 TL).',
+            balanceDelta: 900.0,
+            networkDelta: 0.02,
+            relationshipId: 'rel_businesswoman',
+            relationshipDelta: 6,
           ),
           MessageQuickReply(
             id: 'B',
-            label: 'İz bırakma, sadece acilse yaz.',
-            effectHint: 'Radar -%1',
-            replyFeedback: 'Şifreleme katmanı sıkılaştırıldı (Radar -%1).',
+            label: 'Şimdilik sessiz izle',
+            effectHint: 'Radar -%1 • Selin +2',
+            replyFeedback: 'Selin soğukkanlı duruşunu beğendi (Radar -%1).',
             radarDelta: -0.01,
+            relationshipId: 'rel_businesswoman',
+            relationshipDelta: 2,
+          ),
+        ],
+      ),
+      ShadowMessageModel(
+        id: 'msg_welcome_defne_w1',
+        week: 1,
+        senderName: 'Defne Karaca',
+        senderRole: 'Araştırmacı Gazeteci',
+        category: ShadowMessageCategory.intelBrief,
+        avatarImagePath: 'assets/images/rel_journalist.jpg',
+        body:
+            'Gece vardiyasından yazıyorum. Kuzgun Ailesi\'nin liman çevresindeki son hareketlerini yakaladım; haberi önce seninle paylaşayım dedim.',
+        isRead: false,
+        quickReplies: const [
+          MessageQuickReply(
+            id: 'A',
+            label: 'Kaynak desteğini gönder',
+            effectHint: '-250 TL • +Ağ %3 • Defne +6',
+            replyFeedback: 'Defne Karaca kulis ağını sana açtı (+Ağ %3).',
+            balanceDelta: -250.0,
+            networkDelta: 0.03,
+            relationshipId: 'rel_journalist',
+            relationshipDelta: 6,
+          ),
+          MessageQuickReply(
+            id: 'B',
+            label: 'Not aldım, iz bırakma',
+            effectHint: 'Radar -%2 • Defne +2',
+            replyFeedback: 'İletişim kanalı şifrelendi (Radar -%2).',
+            radarDelta: -0.02,
+            relationshipId: 'rel_journalist',
+            relationshipDelta: 2,
+          ),
+        ],
+      ),
+      ShadowMessageModel(
+        id: 'msg_welcome_maya_w1',
+        week: 1,
+        senderName: 'Av. Maya Demir',
+        senderRole: 'Kurumsal Avukat',
+        category: ShadowMessageCategory.intelBrief,
+        avatarImagePath: 'assets/images/rel_lawyer.jpg',
+        body:
+            'Yeni kurduğun ticari ağda herhangi bir mali inceleme veya soruşturma ihtimaline karşı koruyucu evrakları hazırladım.',
+        isRead: false,
+        quickReplies: const [
+          MessageQuickReply(
+            id: 'A',
+            label: 'Hukuki kalkanı onayla',
+            effectHint: '-300 TL • Radar -%4 • Maya +6',
+            replyFeedback: 'Av. Maya Demir dosyalarını güvenceye aldı (Radar -%4).',
+            balanceDelta: -300.0,
+            radarDelta: -0.04,
+            relationshipId: 'rel_lawyer',
+            relationshipDelta: 6,
+          ),
+          MessageQuickReply(
+            id: 'B',
+            label: 'Yalnızca acil durumda devreye gir',
+            effectHint: 'Radar -%1 • Maya +3',
+            replyFeedback: 'Maya acil müdahale hattını hazırda tuttu.',
+            radarDelta: -0.01,
+            relationshipId: 'rel_lawyer',
+            relationshipDelta: 3,
+          ),
+        ],
+      ),
+      ShadowMessageModel(
+        id: 'msg_welcome_ece_w1',
+        week: 1,
+        senderName: 'Ece Yalçın',
+        senderRole: 'Cemiyet & Gala',
+        category: ShadowMessageCategory.societyInvite,
+        avatarImagePath: 'assets/images/rel_model.jpg',
+        body:
+            'Boğaz\'daki özel gala listesi bu akşam kapanıyor. Masamda senin için bir yer ayırttım; şehrin elitleriyle tanışmak ister misin?',
+        isRead: false,
+        quickReplies: const [
+          MessageQuickReply(
+            id: 'A',
+            label: 'VIP davetiyeyi kabul et',
+            effectHint: '-350 TL • +Ağ %3 • Ece +8',
+            replyFeedback: 'Ece Yalçın seni cemiyetin en güçlü isimleriyle tanıştırdı.',
+            balanceDelta: -350.0,
+            networkDelta: 0.03,
+            relationshipId: 'rel_model',
+            relationshipDelta: 8,
+          ),
+          MessageQuickReply(
+            id: 'B',
+            label: 'Çiçek gönder, gölgede kal',
+            effectHint: '-100 TL • Radar -%2 • Ece +3',
+            replyFeedback: 'Zarif jestin Ece\'nin hoşuna gitti, kameralardan uzak kaldın.',
+            balanceDelta: -100.0,
+            radarDelta: -0.02,
+            relationshipId: 'rel_model',
+            relationshipDelta: 3,
           ),
         ],
       ),
@@ -470,12 +573,12 @@ class ShadowMessageGenerator {
             ],
           ),
 
-      // --- AYLİN SOYDAN (4 farklı varyasyon) ---
+      // --- ECE YALÇIN (Cemiyet & Gala • rel_model.jpg) ---
       (id) => ShadowMessageModel(
             id: id,
             week: week,
-            senderName: 'Aylin Soydan',
-            senderRole: 'Ünlü Manken',
+            senderName: 'Ece Yalçın',
+            senderRole: 'Cemiyet & Gala',
             category: ShadowMessageCategory.societyInvite,
             avatarImagePath: 'assets/images/rel_model.jpg',
             body:
@@ -484,8 +587,8 @@ class ShadowMessageGenerator {
               MessageQuickReply(
                 id: 'A',
                 label: 'VIP masa ayırtıyorum',
-                effectHint: '-300 TL • Aylin +8',
-                replyFeedback: 'Aylin çok sevindi (İlgi +8).',
+                effectHint: '-300 TL • Ece +8',
+                replyFeedback: 'Ece Yalçın çok sevindi (İlgi +8).',
                 balanceDelta: -300.0,
                 relationshipId: 'rel_model',
                 relationshipDelta: 8,
@@ -493,7 +596,7 @@ class ShadowMessageGenerator {
               MessageQuickReply(
                 id: 'B',
                 label: 'Bu gece gölgede kalalım',
-                effectHint: 'Radar -%2 • Aylin -2',
+                effectHint: 'Radar -%2 • Ece -2',
                 replyFeedback: 'Kameralardan uzak durdun (Radar -%2).',
                 radarDelta: -0.02,
                 relationshipId: 'rel_model',
@@ -504,8 +607,8 @@ class ShadowMessageGenerator {
       (id) => ShadowMessageModel(
             id: id,
             week: week,
-            senderName: 'Aylin Soydan',
-            senderRole: 'Ünlü Manken',
+            senderName: 'Ece Yalçın',
+            senderRole: 'Cemiyet & Gala',
             category: ShadowMessageCategory.societyInvite,
             avatarImagePath: 'assets/images/rel_model.jpg',
             body:
@@ -514,7 +617,7 @@ class ShadowMessageGenerator {
               MessageQuickReply(
                 id: 'A',
                 label: 'Ön sıradan katıl',
-                effectHint: '-220 TL • +Ağ %2 • Aylin +7',
+                effectHint: '-220 TL • +Ağ %2 • Ece +7',
                 replyFeedback: 'Defile kulisinde güçlü isimlerle tanıştın.',
                 balanceDelta: -220.0,
                 networkDelta: 0.02,
@@ -524,8 +627,8 @@ class ShadowMessageGenerator {
               MessageQuickReply(
                 id: 'B',
                 label: 'Çiçek gönder, gelemeyeceğini yaz',
-                effectHint: '-100 TL • Aylin +3',
-                replyFeedback: 'Zarif jestin Aylin\'in hoşuna gitti.',
+                effectHint: '-100 TL • Ece +3',
+                replyFeedback: 'Zarif jestin Ece\'nin hoşuna gitti.',
                 balanceDelta: -100.0,
                 relationshipId: 'rel_model',
                 relationshipDelta: 3,
@@ -535,8 +638,8 @@ class ShadowMessageGenerator {
       (id) => ShadowMessageModel(
             id: id,
             week: week,
-            senderName: 'Aylin Soydan',
-            senderRole: 'Ünlü Manken',
+            senderName: 'Ece Yalçın',
+            senderRole: 'Cemiyet & Gala',
             category: ShadowMessageCategory.societyInvite,
             avatarImagePath: 'assets/images/rel_model.jpg',
             body:
@@ -545,7 +648,7 @@ class ShadowMessageGenerator {
               MessageQuickReply(
                 id: 'A',
                 label: 'Birlikte uğrayalım',
-                effectHint: '-280 TL • +Ağ %2 • Aylin +6',
+                effectHint: '-280 TL • +Ağ %2 • Ece +6',
                 replyFeedback: 'Teras partisinde yeni bağlantılar edindin.',
                 balanceDelta: -280.0,
                 networkDelta: 0.02,
@@ -564,8 +667,8 @@ class ShadowMessageGenerator {
       (id) => ShadowMessageModel(
             id: id,
             week: week,
-            senderName: 'Aylin Soydan',
-            senderRole: 'Ünlü Manken',
+            senderName: 'Ece Yalçın',
+            senderRole: 'Cemiyet & Gala',
             category: ShadowMessageCategory.societyInvite,
             avatarImagePath: 'assets/images/rel_model.jpg',
             body:
@@ -574,8 +677,8 @@ class ShadowMessageGenerator {
               MessageQuickReply(
                 id: 'A',
                 label: '"Sadece iş ve cemiyet dostuyuz" de',
-                effectHint: 'Radar -%2 • Aylin +4',
-                replyFeedback: 'Aylin muhabiri ustaca geçiştirdi (Radar -%2).',
+                effectHint: 'Radar -%2 • Ece +4',
+                replyFeedback: 'Ece muhabiri ustaca geçiştirdi (Radar -%2).',
                 radarDelta: -0.02,
                 relationshipId: 'rel_model',
                 relationshipDelta: 4,
@@ -583,7 +686,7 @@ class ShadowMessageGenerator {
               MessageQuickReply(
                 id: 'B',
                 label: 'Gülümse ve gizemli bırak',
-                effectHint: '+Ağ %1 • Radar +%1 • Aylin +6',
+                effectHint: '+Ağ %1 • Radar +%1 • Ece +6',
                 replyFeedback: 'Cemiyet kulislerinde merak tavan yaptı.',
                 networkDelta: 0.01,
                 radarDelta: 0.01,
@@ -593,11 +696,11 @@ class ShadowMessageGenerator {
             ],
           ),
 
-      // --- ECE YILMAZ (4 farklı varyasyon) ---
+      // --- DEFNE KARACA (Araştırmacı Gazeteci • rel_journalist.jpg) ---
       (id) => ShadowMessageModel(
             id: id,
             week: week,
-            senderName: 'Ece Yılmaz',
+            senderName: 'Defne Karaca',
             senderRole: 'Araştırmacı Gazeteci',
             category: ShadowMessageCategory.intelBrief,
             avatarImagePath: 'assets/images/rel_journalist.jpg',
@@ -607,8 +710,8 @@ class ShadowMessageGenerator {
               MessageQuickReply(
                 id: 'A',
                 label: 'Haberi sümen altı et',
-                effectHint: '-250 TL • Radar -%3 • Ece +6',
-                replyFeedback: 'Ece ihbarı yayın kurulundan çekti (Radar -%3).',
+                effectHint: '-250 TL • Radar -%3 • Defne +6',
+                replyFeedback: 'Defne ihbarı yayın kurulundan çekti (Radar -%3).',
                 balanceDelta: -250.0,
                 radarDelta: -0.03,
                 relationshipId: 'rel_journalist',
@@ -627,7 +730,7 @@ class ShadowMessageGenerator {
       (id) => ShadowMessageModel(
             id: id,
             week: week,
-            senderName: 'Ece Yılmaz',
+            senderName: 'Defne Karaca',
             senderRole: 'Araştırmacı Gazeteci',
             category: ShadowMessageCategory.intelBrief,
             avatarImagePath: 'assets/images/rel_journalist.jpg',
@@ -637,7 +740,7 @@ class ShadowMessageGenerator {
               MessageQuickReply(
                 id: 'A',
                 label: 'Taslağı incele & önlem al',
-                effectHint: '-180 TL • Radar -%3 • Ece +5',
+                effectHint: '-180 TL • Radar -%3 • Defne +5',
                 replyFeedback: 'Denetimden önce evraklarını temizledin.',
                 balanceDelta: -180.0,
                 radarDelta: -0.03,
@@ -647,8 +750,8 @@ class ShadowMessageGenerator {
               MessageQuickReply(
                 id: 'B',
                 label: 'Teşekkür et, bilgiyi sakla',
-                effectHint: '+Ağ %1 • Ece +3',
-                replyFeedback: 'Ece bu güveni not etti (+Ağ %1).',
+                effectHint: '+Ağ %1 • Defne +3',
+                replyFeedback: 'Defne bu güveni not etti (+Ağ %1).',
                 networkDelta: 0.01,
                 relationshipId: 'rel_journalist',
                 relationshipDelta: 3,
@@ -658,18 +761,18 @@ class ShadowMessageGenerator {
       (id) => ShadowMessageModel(
             id: id,
             week: week,
-            senderName: 'Ece Yılmaz',
+            senderName: 'Defne Karaca',
             senderRole: 'Araştırmacı Gazeteci',
             category: ShadowMessageCategory.marketTip,
             avatarImagePath: 'assets/images/rel_journalist.jpg',
             body:
-                'Ekonomi kanalındaki kaynaklarım yarın tarım ve buğday kotalarıyla ilgili açıklama bekliyor.',
+                'Ekonomi kanalındaki kaynaklarım yarın liman ve tekstil kotalarıyla ilgili açıklama bekliyor.',
             quickReplies: const [
               MessageQuickReply(
                 id: 'A',
                 label: 'Kulis haberini paylaşmaya devam et',
-                effectHint: '+Ağ %2 • Ece +5',
-                replyFeedback: 'Ece yeni piyasa notlarını öncelikli yollayacak.',
+                effectHint: '+Ağ %2 • Defne +5',
+                replyFeedback: 'Defne yeni piyasa notlarını öncelikli yollayacak.',
                 networkDelta: 0.02,
                 relationshipId: 'rel_journalist',
                 relationshipDelta: 5,
@@ -686,7 +789,7 @@ class ShadowMessageGenerator {
       (id) => ShadowMessageModel(
             id: id,
             week: week,
-            senderName: 'Ece Yılmaz',
+            senderName: 'Defne Karaca',
             senderRole: 'Araştırmacı Gazeteci',
             category: ShadowMessageCategory.intelBrief,
             avatarImagePath: 'assets/images/rel_journalist.jpg',
@@ -696,7 +799,7 @@ class ShadowMessageGenerator {
               MessageQuickReply(
                 id: 'A',
                 label: 'Haberi destekle',
-                effectHint: '-200 TL • +Ağ %3 • Ece +7',
+                effectHint: '-200 TL • +Ağ %3 • Defne +7',
                 replyFeedback: 'Basın rüzgârı senin lehine döndü (+Ağ %3).',
                 balanceDelta: -200.0,
                 networkDelta: 0.03,
@@ -707,29 +810,29 @@ class ShadowMessageGenerator {
                 id: 'B',
                 label: 'Adımı hiç karıştırma',
                 effectHint: 'Radar -%2',
-                replyFeedback: 'Ece ismini dosyadan tamamen çıkardı.',
+                replyFeedback: 'Defne ismini dosyadan tamamen çıkardı.',
                 radarDelta: -0.02,
               ),
             ],
           ),
 
-      // --- VİCTORİA DEMİR & SELİN AKSOY ---
+      // --- SELİN ARSLAN (Holding Başkan Yardımcısı • rel_businesswoman.jpg) ---
       (id) => ShadowMessageModel(
             id: id,
             week: week,
-            senderName: 'Victoria Demir',
-            senderRole: 'Yabancı İş Kadını',
+            senderName: 'Selin Arslan',
+            senderRole: 'Holding Başkan Yardımcısı',
             category: ShadowMessageCategory.marketTip,
             avatarImagePath: 'assets/images/rel_businesswoman.jpg',
             body:
-                'Kapalıçarşı ve döviz masalarında yeni bir dalga başlıyor. Kısa vadeli komisyon paslaşmak ister misin?',
+                'Kapalıçarşı ve Boğaz fonlarında yeni bir sermaye dalgası başlıyor. Kısa vadeli komisyon paslaşmak ister misin?',
             quickReplies: const [
               MessageQuickReply(
                 id: 'A',
                 label: 'Komisyonu kabul et',
-                effectHint: '+350 TL • Radar +%1 • Victoria +6',
-                replyFeedback: 'Hızlı döviz aracılığından +350 TL kazandın.',
-                balanceDelta: 350.0,
+                effectHint: '+950 TL • Radar +%1 • Selin +6',
+                replyFeedback: 'Selin Arslan ile hızlı finans aracılığından +950 TL kazandın.',
+                balanceDelta: 950.0,
                 radarDelta: 0.01,
                 relationshipId: 'rel_businesswoman',
                 relationshipDelta: 6,
@@ -746,30 +849,94 @@ class ShadowMessageGenerator {
       (id) => ShadowMessageModel(
             id: id,
             week: week,
-            senderName: 'Selin Aksoy',
-            senderRole: 'Hırslı Avukat',
+            senderName: 'Selin Arslan',
+            senderRole: 'Holding Başkan Yardımcısı',
+            category: ShadowMessageCategory.marketTip,
+            avatarImagePath: 'assets/images/rel_businesswoman.jpg',
+            body:
+                'İnşaat ve liman ihalelerinde büyük ortaklık açıldı; sermaye desteği sağlarsan kâr payı hemen yansır.',
+            quickReplies: const [
+              MessageQuickReply(
+                id: 'A',
+                label: 'Konsorsiyuma katıl',
+                effectHint: '+1.250 TL • +Ağ %2 • Radar +%2',
+                replyFeedback: 'Selin Arslan konsorsiyum kârını hesabına aktardı.',
+                balanceDelta: 1250.0,
+                networkDelta: 0.02,
+                radarDelta: 0.02,
+                relationshipId: 'rel_businesswoman',
+                relationshipDelta: 6,
+              ),
+              MessageQuickReply(
+                id: 'B',
+                label: 'Sadece piyasa raporunu al',
+                effectHint: '+Ağ %1 • Selin +3',
+                replyFeedback: 'Selin gizli piyasa notlarını iletti.',
+                networkDelta: 0.01,
+                relationshipId: 'rel_businesswoman',
+                relationshipDelta: 3,
+              ),
+            ],
+          ),
+
+      // --- AV. MAYA DEMİR (Kurumsal Avukat • rel_lawyer.jpg) ---
+      (id) => ShadowMessageModel(
+            id: id,
+            week: week,
+            senderName: 'Av. Maya Demir',
+            senderRole: 'Kurumsal Avukat',
             category: ShadowMessageCategory.intelBrief,
             avatarImagePath: 'assets/images/rel_lawyer.jpg',
             body:
-                'Vergi dairesindeki eski bir sınıf arkadaşım aradı; bu ay küçük şirket faturaları taranıyor, dikkatli ol.',
+                'Vergi dairesindeki eski bir sınıf arkadaşım aradı; bu hafta şirket faturaları taranıyor, hemen önlem alalım.',
             quickReplies: const [
               MessageQuickReply(
                 id: 'A',
                 label: 'Önleyici hukuk dosyası aç',
-                effectHint: '-200 TL • Radar -%3 • Selin +6',
-                replyFeedback: 'Selin koruyucu evrakları hazırladı (Radar -%3).',
-                balanceDelta: -200.0,
-                radarDelta: -0.03,
+                effectHint: '-250 TL • Radar -%4 • Maya +6',
+                replyFeedback: 'Av. Maya Demir koruyucu evrakları hazırladı (Radar -%4).',
+                balanceDelta: -250.0,
+                radarDelta: -0.04,
                 relationshipId: 'rel_lawyer',
                 relationshipDelta: 6,
               ),
               MessageQuickReply(
                 id: 'B',
                 label: 'Bilgi için teşekkür et',
-                effectHint: 'Selin +3',
-                replyFeedback: 'Selin memnun kaldı (İlgi +3).',
+                effectHint: 'Radar -%1 • Maya +3',
+                replyFeedback: 'Maya memnun kaldı (İlgi +3).',
+                radarDelta: -0.01,
                 relationshipId: 'rel_lawyer',
                 relationshipDelta: 3,
+              ),
+            ],
+          ),
+      (id) => ShadowMessageModel(
+            id: id,
+            week: week,
+            senderName: 'Av. Maya Demir',
+            senderRole: 'Kurumsal Avukat',
+            category: ShadowMessageCategory.intelBrief,
+            avatarImagePath: 'assets/images/rel_lawyer.jpg',
+            body:
+                'Adliye koridorlarında yeni bir savcılık listesi dolaşıyor. Dosyanı erken kapatmak için resmi itiraz sunabilirim.',
+            quickReplies: const [
+              MessageQuickReply(
+                id: 'A',
+                label: 'İtiraz dilekçesini ver',
+                effectHint: '-300 TL • Radar -%5 • Maya +7',
+                replyFeedback: 'Av. Maya Demir incelemeyi büyümeden kapattı (Radar -%5).',
+                balanceDelta: -300.0,
+                radarDelta: -0.05,
+                relationshipId: 'rel_lawyer',
+                relationshipDelta: 7,
+              ),
+              MessageQuickReply(
+                id: 'B',
+                label: 'Sessizce takip et',
+                effectHint: 'Radar -%1',
+                replyFeedback: 'Maya süreci gölgeden izlemeye aldı.',
+                radarDelta: -0.01,
               ),
             ],
           ),

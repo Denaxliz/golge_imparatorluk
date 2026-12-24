@@ -89,7 +89,7 @@ extension GameModeExtension on GameMode {
   double get startingBalance {
     switch (this) {
       case GameMode.hard:
-        return 85000.0;
+        return 75000.0;
       case GameMode.standard:
       case GameMode.endless:
         return 100000.0;
@@ -100,7 +100,7 @@ extension GameModeExtension on GameMode {
   double get startingRadar {
     switch (this) {
       case GameMode.hard:
-        return 0.14;
+        return 0.18;
       case GameMode.standard:
       case GameMode.endless:
         return 0.08;
@@ -111,10 +111,21 @@ extension GameModeExtension on GameMode {
   double get radarGainMultiplier {
     switch (this) {
       case GameMode.hard:
-        return 1.35;
+        return 1.50;
       case GameMode.standard:
       case GameMode.endless:
         return 1.0;
+    }
+  }
+
+  /// Zor modda her hafta ek pasif radar baskısı.
+  double get weeklyPassiveRadarHeat {
+    switch (this) {
+      case GameMode.hard:
+        return 0.02;
+      case GameMode.standard:
+      case GameMode.endless:
+        return 0.0;
     }
   }
 
@@ -122,10 +133,22 @@ extension GameModeExtension on GameMode {
   double get crisisPenaltyMultiplier {
     switch (this) {
       case GameMode.hard:
-        return 1.30;
+        return 1.45;
       case GameMode.standard:
       case GameMode.endless:
         return 1.0;
+    }
+  }
+
+  /// Zor modda magazin/hikâye krizi tetiklenme sıklığı bonusu.
+  double get crisisFrequencyBonus {
+    switch (this) {
+      case GameMode.hard:
+        return 0.22;
+      case GameMode.endless:
+        return 0.06;
+      case GameMode.standard:
+        return 0.0;
     }
   }
 
@@ -133,9 +156,9 @@ extension GameModeExtension on GameMode {
   double get rivalActionChanceBonus {
     switch (this) {
       case GameMode.hard:
-        return 0.18;
+        return 0.26;
       case GameMode.endless:
-        return 0.06;
+        return 0.08;
       case GameMode.standard:
         return 0.0;
     }
@@ -145,7 +168,7 @@ extension GameModeExtension on GameMode {
   double get rivalSeverityMultiplier {
     switch (this) {
       case GameMode.hard:
-        return 1.35;
+        return 1.55;
       case GameMode.standard:
       case GameMode.endless:
         return 1.0;

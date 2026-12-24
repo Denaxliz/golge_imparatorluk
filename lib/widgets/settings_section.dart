@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+import '../services/localization_service.dart';
 
-/// Profil ekranında ses efektleri ve arka plan atmosfer müziği
-/// tercihlerini yöneten modüler Ayarlar bileşeni.
+/// Profil ekranında ses efektleri, arka plan atmosfer müziği ve
+/// TR / EN uygulama dili tercihlerini yöneten modüler Ayarlar bileşeni.
 class SettingsSection extends StatelessWidget {
   final bool sfxEnabled;
   final bool musicEnabled;
   final ValueChanged<bool> onSfxChanged;
   final ValueChanged<bool> onMusicChanged;
+  final AppLanguage? currentLanguage;
+  final ValueChanged<AppLanguage>? onLanguageChanged;
 
   const SettingsSection({
     super.key,
@@ -14,10 +17,15 @@ class SettingsSection extends StatelessWidget {
     required this.musicEnabled,
     required this.onSfxChanged,
     required this.onMusicChanged,
+    this.currentLanguage,
+    this.onLanguageChanged,
   });
 
   @override
   Widget build(BuildContext context) {
+    final loc = LocalizationService.instance;
+    final activeLang = currentLanguage ?? loc.language;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -28,9 +36,9 @@ class SettingsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'AYARLAR & SES',
-            style: TextStyle(
+          Text(
+            loc.t('settings_title'),
+            style: const TextStyle(
               fontSize: 11,
               letterSpacing: 1.1,
               color: Color(0xFFD4AF37),
@@ -38,9 +46,13 @@ class SettingsSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Tercihleriniz otomatik olarak kaydedilir ve bir sonraki açılışta korunur.',
-            style: TextStyle(fontSize: 11, color: Colors.white54, height: 1.35),
+          Text(
+            loc.t('settings_subtitle'),
+            style: const TextStyle(
+              fontSize: 11,
+              color: Colors.white54,
+              height: 1.35,
+            ),
           ),
           const SizedBox(height: 12),
           _buildSwitchRow(
@@ -48,8 +60,8 @@ class SettingsSection extends StatelessWidget {
                 ? Icons.volume_up_rounded
                 : Icons.volume_off_rounded,
             accentColor: const Color(0xFF4ADE80),
-            title: 'Ses Efektleri',
-            subtitle: 'Mülk alımı, yükseltme, hafta geçişi ve uyarı sesleri',
+            title: loc.t('settings_sfx'),
+            subtitle: loc.t('settings_sfx_sub'),
             value: sfxEnabled,
             onChanged: onSfxChanged,
           ),
@@ -62,13 +74,116 @@ class SettingsSection extends StatelessWidget {
                 ? Icons.music_note_rounded
                 : Icons.music_off_rounded,
             accentColor: const Color(0xFF38BDF8),
-            title: 'Müzik / Atmosfer',
-            subtitle: 'Arka plan gerilim ve karanlık atmosfer müziği',
+            title: loc.t('settings_music'),
+            subtitle: loc.t('settings_music_sub'),
             value: musicEnabled,
             onChanged: onMusicChanged,
           ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Divider(color: Color(0xFF232937), height: 1),
+          ),
+          _buildLanguageRow(
+            loc: loc,
+            activeLang: activeLang,
+          ),
         ],
       ),
+    );
+  }
+
+  Widget _buildLanguageRow({
+    required LocalizationService loc,
+    required AppLanguage activeLang,
+  }) {
+    return Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: const Color(0xFFD4AF37).withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: const Color(0xFFD4AF37).withValues(alpha: 0.5),
+            ),
+          ),
+          child: const Icon(
+            Icons.language_rounded,
+            size: 18,
+            color: Color(0xFFD4AF37),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                loc.t('settings_language'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                loc.t('settings_language_sub'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Colors.white60,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF0E121A),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFF2C3446)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: AppLanguage.values.map((lang) {
+              final selected = activeLang == lang;
+              return InkWell(
+                borderRadius: BorderRadius.circular(7),
+                onTap: () {
+                  if (onLanguageChanged != null) {
+                    onLanguageChanged!(lang);
+                  } else {
+                    loc.setLanguage(lang);
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? const Color(0xFFD4AF37)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    lang.label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: selected ? Colors.black : Colors.white60,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
     );
   }
 

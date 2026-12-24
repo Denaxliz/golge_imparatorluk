@@ -6,6 +6,7 @@ import '../../data/models/contact_model.dart';
 import '../../data/models/crisis_card_model.dart';
 import '../../models/game_mode_model.dart';
 import '../../widgets/crisis_history_section.dart';
+import '../../widgets/dialog_cover_banner.dart';
 
 class CrisisScreen extends StatefulWidget {
   final CrisisCardModel currentCard;
@@ -194,6 +195,22 @@ class _CrisisScreenState extends State<CrisisScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Kriz Masası Üst Kapak Görseli (feat_crisis.jpg + karanlık kırmızı overlay)
+          DialogCoverBanner(
+            imagePath: FeatureCoverAssets.crisis,
+            badgeText: isLifestyleStory
+                ? 'CEMİYET KRİZİ'
+                : 'KRİZ MASASI • ${widget.cardNumber}/${widget.totalCards}',
+            rightBadgeText: card.source,
+            title: card.title,
+            subtitle: 'Stratejik kararını ver — her hamle Radar ve Sadakati etkiler.',
+            accentColor:
+                isLifestyleStory ? const Color(0xFFF472B6) : severityColor,
+            fallbackIcon: Icons.gavel_rounded,
+            height: 106,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          const SizedBox(height: 9),
           // Üst Bilgi Satırı: Dosya No + Ciddiyet Seviyesi + Kaynak
           Wrap(
             alignment: WrapAlignment.spaceBetween,

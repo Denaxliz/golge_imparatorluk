@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
+import '../services/localization_service.dart';
 
 /// Siyah-altın temalı, panoya kopyalanabilir "Karanlık Profil / İmparatorluk Başarı Kartı".
 class ShareCardDialog extends StatefulWidget {
@@ -15,6 +16,7 @@ class ShareCardDialog extends StatefulWidget {
   final int advisorsCount;
   final String generationLabel;
   final bool isVip;
+  final bool isDarkModeConqueror;
 
   const ShareCardDialog({
     super.key,
@@ -29,6 +31,7 @@ class ShareCardDialog extends StatefulWidget {
     required this.advisorsCount,
     required this.generationLabel,
     this.isVip = false,
+    this.isDarkModeConqueror = false,
   });
 
   static Future<void> show(
@@ -44,6 +47,7 @@ class ShareCardDialog extends StatefulWidget {
     required int advisorsCount,
     required String generationLabel,
     bool isVip = false,
+    bool isDarkModeConqueror = false,
   }) {
     return showDialog<void>(
       context: context,
@@ -60,6 +64,7 @@ class ShareCardDialog extends StatefulWidget {
         advisorsCount: advisorsCount,
         generationLabel: generationLabel,
         isVip: isVip,
+        isDarkModeConqueror: isDarkModeConqueror,
       ),
     );
   }
@@ -72,15 +77,20 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
   bool _copied = false;
 
   String _buildShareSummaryText() {
-    return '👑 GÖLGE İMPARATORLUK • KARANLIK PROFİL KARTI\n'
+    final l10n = LocalizationService.instance;
+    final conquerorLine = widget.isDarkModeConqueror
+        ? '🔥 ${l10n.t('dark_mode_conqueror')}\n'
+        : '';
+    return '👑 ${l10n.t('app_title')} • ${l10n.t('end_report_card')}\n'
         '━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
-        '🕶️ Kod Adı: ${widget.codename.toUpperCase()}${widget.isVip ? " [VIP]" : ""}\n'
-        '🎖️ Rütbe: ${widget.rankTitle} (${widget.generationLabel})\n'
-        '💎 Cemiyet Statüsü: ${widget.prestigeTitle} (${widget.totalPrestige} Prestij)\n'
-        '💰 Toplam Servet: ${MoneyFormatter.formatTl(widget.totalWealth)}\n'
-        '📅 Süre: Hafta ${widget.week}\n'
-        '🗺️ Kontrol Edilen Bölge: ${widget.conqueredRegions} / ${widget.totalRegions}\n'
-        '🤝 Gölge Kurmay Ekibi: ${widget.advisorsCount} / 4\n'
+        '🕶️ ${widget.codename.toUpperCase()}${widget.isVip ? " [VIP]" : ""}\n'
+        '$conquerorLine'
+        '🎖️ ${widget.rankTitle} (${widget.generationLabel})\n'
+        '💎 ${widget.prestigeTitle} (${widget.totalPrestige} P)\n'
+        '💰 ${l10n.t('share_total_wealth')}: ${MoneyFormatter.formatTl(widget.totalWealth)}\n'
+        '📅 ${l10n.t('share_week')}: ${widget.week}\n'
+        '🗺️ ${l10n.t('share_regions')}: ${widget.conqueredRegions} / ${widget.totalRegions}\n'
+        '🤝 ${l10n.t('share_advisors')}: ${widget.advisorsCount} / 4\n'
         '━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
         '#Gölgeİmparatorluk';
   }
@@ -93,6 +103,8 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = LocalizationService.instance;
+
     return Dialog(
       backgroundColor: Colors.transparent,
       child: ConstrainedBox(
@@ -129,9 +141,9 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'GÖLGE İMPARATORLUK',
-                      style: TextStyle(
+                    Text(
+                      l10n.t('app_title'),
+                      style: const TextStyle(
                         fontSize: 10,
                         letterSpacing: 2.0,
                         fontWeight: FontWeight.w900,
@@ -178,34 +190,71 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
                     color: Color(0xFFD4AF37),
                   ),
                 ),
+                if (widget.isDarkModeConqueror) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF3E1216), Color(0xFF2D200C)],
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFFF4D4F)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.local_fire_department_rounded,
+                          size: 14,
+                          color: Color(0xFFFF6B6B),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          l10n.t('dark_mode_conqueror'),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            letterSpacing: 1.1,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFFD4AF37),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 12),
                   child: Divider(color: Color(0xFF3A311C), height: 1),
                 ),
                 _statGridRow(
-                  leftLabel: 'TOPLAM SERVET',
+                  leftLabel: l10n.t('share_total_wealth'),
                   leftValue: MoneyFormatter.formatTl(widget.totalWealth),
                   leftColor: const Color(0xFF4ADE80),
-                  rightLabel: 'HAFTA',
-                  rightValue: 'Hafta ${widget.week}',
+                  rightLabel: l10n.t('share_week'),
+                  rightValue: '${l10n.t('hud_week_short')} ${widget.week}',
                   rightColor: Colors.white,
                 ),
                 const SizedBox(height: 10),
                 _statGridRow(
-                  leftLabel: 'BÖLGE KONTROLÜ',
+                  leftLabel: l10n.t('share_regions'),
                   leftValue: '${widget.conqueredRegions} / ${widget.totalRegions}',
                   leftColor: const Color(0xFF38BDF8),
-                  rightLabel: 'KURMAY EKİBİ',
+                  rightLabel: l10n.t('share_advisors'),
                   rightValue: '${widget.advisorsCount} / 4',
                   rightColor: const Color(0xFFC084FC),
                 ),
                 const SizedBox(height: 10),
                 _statGridRow(
-                  leftLabel: 'PRESTİJ PUANI',
+                  leftLabel: l10n.t('share_prestige'),
                   leftValue: '${widget.totalPrestige} P',
                   leftColor: const Color(0xFFD4AF37),
-                  rightLabel: 'ÜYELİK',
-                  rightValue: widget.isVip ? 'VIP DESTEKÇİ' : 'GÖLGE ÜYE',
+                  rightLabel: l10n.t('share_membership'),
+                  rightValue: widget.isVip ? 'VIP' : 'GÖLGE',
                   rightColor: const Color(0xFFF472B6),
                 ),
                 const SizedBox(height: 16),
@@ -227,8 +276,8 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
                   ),
                   label: Text(
                     _copied
-                        ? 'PANOYA KOPYALANDI! PAYLAŞABİLİRSİN'
-                        : 'PANOYA KOPYALA (ÖZET PAYLAŞ)',
+                        ? l10n.t('share_copied_btn')
+                        : l10n.t('share_copy_btn'),
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w900,
@@ -238,9 +287,9 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text(
-                    'Kapat',
-                    style: TextStyle(color: Colors.white60),
+                  child: Text(
+                    l10n.t('close'),
+                    style: const TextStyle(color: Colors.white60),
                   ),
                 ),
               ],

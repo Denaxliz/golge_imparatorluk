@@ -13,6 +13,7 @@ class ContactModel {
   final double radarImpact; // Bağlayınca Devlet Radarı'na etkisi (- azaltır, + artırır)
   final double networkGain; // Gölge Ağı'na katkısı
   final String perk; // Sağladığı avantaj
+  final String? imagePath; // Karakter portre görseli (opsiyonel)
   final double upkeep; // Haftalık sus payı / bakım gideri (Oyun TL)
   bool isRecruited;
   double loyalty; // Kişi bazlı sadakat (0..100)
@@ -27,6 +28,7 @@ class ContactModel {
     required this.radarImpact,
     required this.networkGain,
     required this.perk,
+    this.imagePath,
     double? upkeep,
     this.isRecruited = false,
     double loyalty = defaultLoyalty,

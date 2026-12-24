@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
+import 'dialog_cover_banner.dart';
 
 /// Cezaevindeyken oyuncunun yapabileceği yeraltı etkileşimleri.
 enum PrisonActionType {
@@ -43,7 +44,6 @@ class PrisonOverlay extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
             child: Container(
-              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: const Color(0xFF131620),
                 borderRadius: BorderRadius.circular(18),
@@ -58,54 +58,29 @@ class PrisonOverlay extends StatelessWidget {
                   ),
                 ],
               ),
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFF4D4F).withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(
-                            color: const Color(0xFFFF4D4F).withValues(alpha: 0.7),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.lock_person_rounded,
-                          size: 24,
-                          color: Color(0xFFFF4D4F),
-                        ),
-                      ),
-                      const SizedBox(width: 11),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'CEZAEVİ • YERALTI İTİBARI',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                letterSpacing: 1.2,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFFFF6B6B),
-                              ),
-                            ),
-                            Text(
-                              'Tahliyeye Kalan Süre: $weeksLeft Hafta',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  DialogCoverBanner(
+                    imagePath: FeatureCoverAssets.prison,
+                    badgeText: 'CEZAEVİ • SORGU',
+                    rightBadgeText: 'KALAN: $weeksLeft HAFTA',
+                    title: 'Cezaevi & Yeraltı İtibarı',
+                    subtitle:
+                        'Tahliyeye $weeksLeft hafta • Koğuş bağlantılarını kullan veya kefaletle çık',
+                    accentColor: const Color(0xFFFF4D4F),
+                    fallbackIcon: Icons.lock_person_rounded,
+                    height: 132,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(17),
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                   Container(
                     padding: const EdgeInsets.all(11),
                     decoration: BoxDecoration(
@@ -219,6 +194,9 @@ class PrisonOverlay extends StatelessWidget {
                           fontWeight: FontWeight.w900,
                         ),
                       ),
+                    ),
+                  ),
+                      ],
                     ),
                   ),
                 ],

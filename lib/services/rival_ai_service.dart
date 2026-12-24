@@ -62,7 +62,7 @@ class RivalAiService {
             (playerShadowNetwork * 0.25) +
             gameMode.rivalActionChanceBonus +
             suppressionPenalty)
-        .clamp(0.15, 0.88);
+        .clamp(0.15, gameMode == GameMode.hard ? 0.94 : 0.88);
     if (_random.nextDouble() > actionChance) {
       return RivalMoveModel(
         week: targetWeek,
@@ -90,9 +90,10 @@ class RivalAiService {
 
     switch (chosen) {
       case RivalMoveType.radarSabotage:
-        // Standart: +%2..%4, Zor modda daha sert (+%3..%5)
+        // Standart: +%2..%4, Zor modda daha sert (+%4..%8)
         final basePercent = 2 + _random.nextInt(3);
-        final percent = (basePercent * severity).round().clamp(2, 6);
+        final maxPct = gameMode == GameMode.hard ? 9 : 6;
+        final percent = (basePercent * severity).round().clamp(2, maxPct);
         final delta = percent / 100.0;
         return RivalMoveModel(
           week: targetWeek,
@@ -106,9 +107,11 @@ class RivalAiService {
         );
 
       case RivalMoveType.incomeSkim:
-        // Standart: %10-%16, Zor modda daha sert kesinti
+        // Standart: %10-%16, Zor modda daha agresif kesinti
         final cutRatio = (0.10 + (_random.nextDouble() * 0.06)) * severity;
-        final penalty = (expectedWeeklyIncome * cutRatio).clamp(0.50, 3500.0);
+        final maxPenalty = gameMode == GameMode.hard ? 5500.0 : 3500.0;
+        final penalty =
+            (expectedWeeklyIncome * cutRatio).clamp(0.50, maxPenalty);
         final formatted = MoneyFormatter.format(penalty);
         return RivalMoveModel(
           week: targetWeek,

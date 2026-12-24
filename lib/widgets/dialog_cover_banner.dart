@@ -7,6 +7,12 @@ class FeatureCoverAssets {
   static const String legacy = 'assets/images/feat_legacy.jpg';
   static const String sabotage = 'assets/images/feat_sabotage.jpg';
   static const String eventContainer = 'assets/images/feat_event_container.jpg';
+  static const String economyHub = 'assets/images/economy_hub.jpg';
+  static const String crisis = 'assets/images/feat_crisis.jpg';
+  static const String tenders = 'assets/images/feat_tenders.jpg';
+  static const String prison = 'assets/images/feat_prison.jpg';
+  static const String blackmarket = 'assets/images/feat_blackmarket.jpg';
+  static const String analysis = 'assets/images/feat_analysis.jpg';
 }
 
 /// Strateji pencereleri ve kartları için sinematik koyu altın degrade geçişli üst kapak görseli.

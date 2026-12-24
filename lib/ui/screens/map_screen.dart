@@ -5,6 +5,7 @@ import '../../models/rival_move_model.dart';
 import '../../services/economy_cycle_service.dart';
 import '../../services/synergy_service.dart';
 import '../../widgets/floating_feedback_overlay.dart';
+import '../../widgets/map_economy_sidebar.dart';
 import '../../widgets/news_ticker.dart';
 
 class MapScreen extends StatefulWidget {
@@ -19,12 +20,21 @@ class MapScreen extends StatefulWidget {
   final RivalMoveModel? latestRivalMove;
   final EconomicCycleInfo? economicCycle;
   final String? latestTabloidHeadline;
+  final double weeklyGrossIncome;
+  final double weeklyExpense;
+  final bool isAuctionOpen;
   final void Function(RegionModel region, PropertyModel property) onBuyProperty;
   final void Function(RegionModel region, PropertyModel property)
       onUpgradeProperty;
   final void Function(RegionModel region, PropertyModel property)
       onTogglePropertySilent;
   final VoidCallback? onOpenRivalOps;
+  final VoidCallback? onOpenAuction;
+  final VoidCallback? onOpenPolitics;
+  final VoidCallback? onOpenTenders;
+  final VoidCallback? onOpenSabotage;
+  final VoidCallback? onOpenAdvisors;
+  final VoidCallback? onOpenEconomyCharts;
 
   const MapScreen({
     super.key,
@@ -39,10 +49,19 @@ class MapScreen extends StatefulWidget {
     this.latestRivalMove,
     this.economicCycle,
     this.latestTabloidHeadline,
+    this.weeklyGrossIncome = 0.0,
+    this.weeklyExpense = 0.0,
+    this.isAuctionOpen = false,
     required this.onBuyProperty,
     required this.onUpgradeProperty,
     required this.onTogglePropertySilent,
     this.onOpenRivalOps,
+    this.onOpenAuction,
+    this.onOpenPolitics,
+    this.onOpenTenders,
+    this.onOpenSabotage,
+    this.onOpenAdvisors,
+    this.onOpenEconomyCharts,
   });
 
   @override
@@ -189,17 +208,81 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       color: Colors.transparent,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final mapHeight = (constraints.maxHeight * 0.33).clamp(140.0, 182.0);
+          final isWideDesktop = constraints.maxWidth >= 780;
+          final mapHeight = (constraints.maxHeight * (isWideDesktop ? 0.30 : 0.32))
+              .clamp(136.0, 178.0);
           final useScrollFallback = constraints.maxHeight < 500;
+          final activeSynergy =
+              _synergyService.activeSynergyForRegion(selectedRegion);
 
-          final propertyStrip = ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: selectedRegion.properties.length,
-            itemBuilder: (context, index) {
-              final prop = selectedRegion.properties[index];
-              return _buildVisualPropertyCard(selectedRegion, prop, isLocked);
-            },
-          );
+          Widget buildPropertyArea() {
+            if (!isWideDesktop) {
+              return ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: selectedRegion.properties.length,
+                itemBuilder: (context, index) {
+                  final prop = selectedRegion.properties[index];
+                  return _buildVisualPropertyCard(
+                    selectedRegion,
+                    prop,
+                    isLocked,
+                  );
+                },
+              );
+            }
+
+            final sidebarWidth =
+                constraints.maxWidth >= 1120 ? 278.0 : 252.0;
+            final gridWidth =
+                (constraints.maxWidth - sidebarWidth - 12).clamp(320.0, 2000.0);
+            final crossAxisCount = gridWidth >= 680 ? 3 : 2;
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: GridView.builder(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: crossAxisCount,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      mainAxisExtent: 254,
+                    ),
+                    itemCount: selectedRegion.properties.length,
+                    itemBuilder: (context, index) {
+                      final prop = selectedRegion.properties[index];
+                      return _buildVisualPropertyCard(
+                        selectedRegion,
+                        prop,
+                        isLocked,
+                        fillGridCell: true,
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: sidebarWidth,
+                  child: MapEconomySidebar(
+                    selectedRegion: selectedRegion,
+                    isRegionLocked: isLocked,
+                    activeSynergy: activeSynergy,
+                    weeklyGrossIncome: widget.weeklyGrossIncome,
+                    weeklyExpense: widget.weeklyExpense,
+                    isAuctionOpen: widget.isAuctionOpen,
+                    onOpenAuction: widget.onOpenAuction,
+                    onOpenPolitics: widget.onOpenPolitics,
+                    onOpenTenders: widget.onOpenTenders,
+                    onOpenSabotage: widget.onOpenSabotage,
+                    onOpenAdvisors: widget.onOpenAdvisors,
+                    onOpenEconomyCharts: widget.onOpenEconomyCharts,
+                  ),
+                ),
+              ],
+            );
+          }
+
+          final propertySection = buildPropertyArea();
 
           final content = Column(
             mainAxisSize:
@@ -301,9 +384,12 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               _buildSelectedRegionHeader(selectedRegion, isLocked),
               const SizedBox(height: 6),
               if (useScrollFallback)
-                SizedBox(height: 226, child: propertyStrip)
+                SizedBox(
+                  height: isWideDesktop ? 310 : 244,
+                  child: propertySection,
+                )
               else
-                Expanded(child: propertyStrip),
+                Expanded(child: propertySection),
               const SizedBox(height: 2),
             ],
           );
@@ -700,9 +786,24 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   Widget _buildVisualPropertyCard(
     RegionModel region,
     PropertyModel prop,
-    bool isLocked,
-  ) {
+    bool isLocked, {
+    bool fillGridCell = false,
+  }) {
     final weeklyIncome = prop.weeklyIncome;
+    final weeklyNet = prop.isSilent
+        ? -prop.weeklyUpkeep
+        : (weeklyIncome - prop.weeklyUpkeep);
+    final efficiencyRatio = isLocked
+        ? 0.0
+        : (prop.isOwned
+            ? (prop.isSilent
+                ? 0.0
+                : (PropertyModel.incomeMultiplierForLevel(prop.level) /
+                        PropertyModel.incomeMultiplierForLevel(
+                          PropertyModel.maxLevel,
+                        ))
+                    .clamp(0.0, 1.0))
+            : 0.42);
     final accent = _accentForIcon(prop.iconKey);
     final isSilentMode = prop.isOwned && prop.isSilent;
     final silentBorderColor = const Color(0xFF64748B);
@@ -722,8 +823,10 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
         return Transform.scale(
           scale: 1.0 + (glow * 0.04),
           child: Container(
-            width: 228,
-            margin: const EdgeInsets.only(right: 12),
+            width: fillGridCell ? null : 234,
+            margin: fillGridCell
+                ? EdgeInsets.zero
+                : const EdgeInsets.only(right: 12),
             decoration: BoxDecoration(
               color: isSilentMode
                   ? const Color(0xFF131822)
@@ -937,23 +1040,84 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                   ),
                 ),
                 const SizedBox(height: 4),
+                // Verimlilik / Ciro Çubuğu & Haftalık Net Özeti
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Flexible(
                       child: Text(
                         isSilentMode
-                            ? 'Gelir %0 (Paravan)'
-                            : '+${MoneyFormatter.format(weeklyIncome)}/hf',
+                            ? 'Verimlilik %0 (Paravan)'
+                            : 'Verimlilik %${(efficiencyRatio * 100).round()}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 9.8,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 8.8,
+                          fontWeight: FontWeight.w700,
                           color: isLocked
                               ? Colors.white24
                               : (isSilentMode
                                   ? const Color(0xFF7DD3FC)
+                                  : Colors.white60),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        isSilentMode
+                            ? 'Radar -%3/hf'
+                            : 'Net ${weeklyNet >= 0 ? '+' : ''}${MoneyFormatter.format(weeklyNet)}/hf',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 9.0,
+                          fontWeight: FontWeight.w800,
+                          color: isLocked
+                              ? Colors.white24
+                              : (isSilentMode
+                                  ? const Color(0xFF7DD3FC)
+                                  : (weeklyNet >= 0
+                                      ? const Color(0xFF4ADE80)
+                                      : const Color(0xFFFF6B6B))),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: efficiencyRatio,
+                    minHeight: 4,
+                    backgroundColor: const Color(0xFF0E131D),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      isSilentMode
+                          ? const Color(0xFF64748B)
+                          : (prop.isOwned ? levelBadgeColor : accent),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        isSilentMode
+                            ? 'Ciro: 0 TL'
+                            : 'Ciro +${MoneyFormatter.format(weeklyIncome)}/hf',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 9.4,
+                          fontWeight: FontWeight.w600,
+                          color: isLocked
+                              ? Colors.white24
+                              : (isSilentMode
+                                  ? Colors.white54
                                   : const Color(0xFF4ADE80)),
                         ),
                       ),
@@ -962,18 +1126,18 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                     Flexible(
                       child: Text(
                         isSilentMode
-                            ? 'Radar -%3/hf'
+                            ? 'Bakım -${MoneyFormatter.format(prop.weeklyUpkeep)}'
                             : (prop.canUpgrade
                                 ? 'Sv.${prop.level + 1}: Ağ +${(prop.upgradeNetworkGain * 100).round()}%'
                                 : 'Ağ +${(prop.totalNetworkContribution * 100).round()}%'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 9.8,
+                          fontSize: 9.4,
                           color: isLocked
                               ? Colors.white24
                               : (isSilentMode
-                                  ? const Color(0xFF7DD3FC)
+                                  ? const Color(0xFF94A3B8)
                                   : const Color(0xFFD4AF37)),
                         ),
                       ),

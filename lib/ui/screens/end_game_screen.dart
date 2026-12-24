@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
 import '../../models/end_game_stats_model.dart';
 import '../../models/game_mode_model.dart';
+import '../../services/localization_service.dart';
 import '../../widgets/game_mode_selector.dart';
 
 class EndGameScreen extends StatefulWidget {
@@ -35,9 +36,12 @@ class _EndGameScreenState extends State<EndGameScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = LocalizationService.instance;
     final accent =
         widget.isVictory ? const Color(0xFFD4AF37) : const Color(0xFFE74C3C);
     final stats = widget.stats;
+    final isDarkModeConqueror =
+        widget.isVictory && stats.gameMode == GameMode.hard;
 
     return Scaffold(
       backgroundColor: const Color(0xFF0D0F14),
@@ -62,7 +66,9 @@ class _EndGameScreenState extends State<EndGameScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      widget.isVictory ? 'ZAFER' : 'OYUN BİTTİ',
+                      widget.isVictory
+                          ? l10n.t('end_victory')
+                          : l10n.t('end_game_over'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
@@ -81,6 +87,65 @@ class _EndGameScreenState extends State<EndGameScreen> {
                         color: Colors.white,
                       ),
                     ),
+                    if (isDarkModeConqueror) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF3A1216), Color(0xFF2B200B)],
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFFFF4D4F),
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFFF4D4F)
+                                  .withValues(alpha: 0.35),
+                              blurRadius: 16,
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.local_fire_department_rounded,
+                                  size: 18,
+                                  color: Color(0xFFFF6B6B),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  l10n.t('dark_mode_conqueror'),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    letterSpacing: 1.4,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFFD4AF37),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              l10n.t('dark_mode_conqueror_sub'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     Text(
                       widget.description,
@@ -110,9 +175,9 @@ class _EndGameScreenState extends State<EndGameScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
-                                'İMPARATORLUK KARNESİ',
-                                style: TextStyle(
+                              Text(
+                                l10n.t('end_report_card'),
+                                style: const TextStyle(
                                   fontSize: 11,
                                   letterSpacing: 1.2,
                                   fontWeight: FontWeight.w900,
@@ -150,7 +215,7 @@ class _EndGameScreenState extends State<EndGameScreen> {
                           _buildReportRow(
                             icon: stats.highestRank.icon,
                             iconColor: stats.highestRank.color,
-                            label: 'Ulaşılan En Yüksek Rütbe',
+                            label: l10n.t('end_highest_rank'),
                             value: stats.highestRank.title,
                             valueColor: stats.highestRank.color,
                           ),
@@ -158,7 +223,7 @@ class _EndGameScreenState extends State<EndGameScreen> {
                           _buildReportRow(
                             icon: Icons.trending_up_rounded,
                             iconColor: const Color(0xFF4ADE80),
-                            label: 'En Yüksek Haftalık Gelir',
+                            label: l10n.t('end_peak_income'),
                             value:
                                 '+${MoneyFormatter.format(stats.peakWeeklyIncome)}/hf',
                             valueColor: const Color(0xFF4ADE80),
@@ -167,7 +232,7 @@ class _EndGameScreenState extends State<EndGameScreen> {
                           _buildReportRow(
                             icon: Icons.account_balance_wallet_outlined,
                             iconColor: const Color(0xFF4ADE80),
-                            label: 'Kalan Bakiye',
+                            label: l10n.t('end_remaining_balance'),
                             value: MoneyFormatter.format(stats.finalBalance),
                             valueColor: const Color(0xFF4ADE80),
                           ),
@@ -175,36 +240,36 @@ class _EndGameScreenState extends State<EndGameScreen> {
                           _buildReportRow(
                             icon: Icons.domain_rounded,
                             iconColor: const Color(0xFF38BDF8),
-                            label: 'Mülk & Yükseltme',
+                            label: l10n.t('end_properties_upgrades'),
                             value:
-                                '${stats.ownedPropertiesCount}/${stats.totalPropertiesCount} Mülk • ${stats.totalUpgradesCount} Yükseltme',
+                                '${stats.ownedPropertiesCount}/${stats.totalPropertiesCount} • ${stats.totalUpgradesCount} Sv.',
                             valueColor: Colors.white,
                           ),
                           const SizedBox(height: 9),
                           _buildReportRow(
                             icon: Icons.map_outlined,
                             iconColor: const Color(0xFFD4AF37),
-                            label: 'Kontrol Edilen Bölge',
+                            label: l10n.t('end_conquered_regions'),
                             value:
-                                '${stats.conqueredRegionsCount}/${stats.totalRegionsCount} Bölge',
+                                '${stats.conqueredRegionsCount}/${stats.totalRegionsCount}',
                             valueColor: const Color(0xFFF3E5AB),
                           ),
                           const SizedBox(height: 9),
                           _buildReportRow(
                             icon: Icons.groups_rounded,
                             iconColor: const Color(0xFFC084FC),
-                            label: 'Bağlanan Kişi & Çözülen Kriz',
+                            label: l10n.t('end_contacts_crises'),
                             value:
-                                '${stats.recruitedContactsCount}/${stats.totalContactsCount} Kişi • ${stats.resolvedCrisesCount} Kriz',
+                                '${stats.recruitedContactsCount}/${stats.totalContactsCount} • ${stats.resolvedCrisesCount}',
                             valueColor: Colors.white,
                           ),
                           const SizedBox(height: 9),
                           _buildReportRow(
                             icon: Icons.visibility_rounded,
                             iconColor: const Color(0xFFFF6B6B),
-                            label: 'Kuzgun Ailesine Karşı Süre',
+                            label: l10n.t('end_rival_duration'),
                             value:
-                                '${stats.weeksSurvived} Hafta • ${stats.rivalHostileMovesCount} Hamle',
+                                '${stats.weeksSurvived} • ${stats.rivalHostileMovesCount}',
                             valueColor: const Color(0xFFE9D5FF),
                           ),
                         ],
@@ -215,7 +280,7 @@ class _EndGameScreenState extends State<EndGameScreen> {
                     // Yeni Oyun Modu Seçimi
                     GameModeSelector(
                       selectedMode: _nextGameMode,
-                      headerTitle: 'YENİ OYUN İÇİN MOD SEÇ',
+                      headerTitle: l10n.t('end_select_next_mode'),
                       onModeSelected: (mode) {
                         setState(() => _nextGameMode = mode);
                       },
@@ -233,7 +298,7 @@ class _EndGameScreenState extends State<EndGameScreen> {
                       ),
                       onPressed: () => widget.onRestart(_nextGameMode),
                       child: Text(
-                        'YENİDEN BAŞLA (${_nextGameMode.shortTag})',
+                        '${l10n.t('end_restart')} (${_nextGameMode.shortTag})',
                         style: const TextStyle(
                           fontWeight: FontWeight.w900,
                           letterSpacing: 1.0,

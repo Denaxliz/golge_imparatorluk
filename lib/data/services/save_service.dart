@@ -11,6 +11,7 @@ import '../../models/event_chain_model.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/loan_model.dart';
 import '../../models/luxury_asset_model.dart';
+import '../../models/market_asset_model.dart';
 import '../../models/message_model.dart';
 import '../../models/politics_model.dart';
 import '../../models/relationship_model.dart';
@@ -72,6 +73,7 @@ class SaveService {
     required Set<String> wonTenderIds,
     required StartingScenario startingScenario,
     required bool hasSeenOnboarding,
+    List<EconomySnapshot> economyHistory = const [],
     required List<AssetModel> assets,
     required List<ContactModel> contacts,
     required List<RegionModel> regions,
@@ -166,6 +168,10 @@ class SaveService {
       'wonTenderIds': wonTenderIds.toList(),
       'startingScenario': startingScenario.storageKey,
       'hasSeenOnboarding': hasSeenOnboarding,
+      'economyHistory': economyHistory
+          .take(EconomySnapshot.maxSnapshots)
+          .map((e) => e.toJson())
+          .toList(),
       'ownedProperties': ownedProperties,
       'propertyLevels': propertyLevels,
       'silentProperties': silentProperties,

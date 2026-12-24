@@ -1,70 +1,16 @@
 import 'dart:math';
 import '../data/models/asset_model.dart';
+import '../models/market_asset_model.dart';
 import '../services/economy_cycle_service.dart';
 
 class EconomyEngine {
   final Random _random = Random();
 
   List<AssetModel> createInitialAssets() {
-    return [
-      AssetModel(
-        id: 'gold_kg',
-        name: 'Külçe Altın',
-        unit: 'kg',
-        category: 'Değerli Maden',
-        basePrice: 3.50,
-        currentPrice: 3.50,
-        previousPrice: 3.50,
-      ),
-      AssetModel(
-        id: 'gold_gr',
-        name: 'Gram Altın',
-        unit: 'gr',
-        category: 'Değerli Maden',
-        basePrice: 0.0035, // 35 Pul
-        currentPrice: 0.0035,
-        previousPrice: 0.0035,
-      ),
-      AssetModel(
-        id: 'usd_100',
-        name: 'ABD Doları (100\$)',
-        unit: 'paket',
-        category: 'Döviz',
-        basePrice: 0.0040, // 40 Pul
-        currentPrice: 0.0040,
-        previousPrice: 0.0040,
-      ),
-      AssetModel(
-        id: 'oil_barrel',
-        name: 'Ham Petrol',
-        unit: 'varil',
-        category: 'Enerji',
-        basePrice: 0.0030, // 30 Pul
-        currentPrice: 0.0030,
-        previousPrice: 0.0030,
-      ),
-      AssetModel(
-        id: 'wheat_ton',
-        name: 'Buğday',
-        unit: 'ton',
-        category: 'Tarım',
-        basePrice: 0.0120, // 1,20 Kuruş
-        currentPrice: 0.0120,
-        previousPrice: 0.0120,
-      ),
-      AssetModel(
-        id: 'local_stock',
-        name: 'Bölge Holding Hissesi',
-        unit: 'lot',
-        category: 'Hisse',
-        basePrice: 0.50, // 50 Kuruş
-        currentPrice: 0.50,
-        previousPrice: 0.50,
-      ),
-    ];
+    return MarketAssetCatalog.createInitialAssets();
   }
 
-  /// Her turda (haftada) fiyatları ekonomik döngüye göre günceller
+  /// Her turda (haftada) fiyatları ekonomik döngüye ve varlık oynaklığına göre günceller.
   void tickPrices(
     List<AssetModel> assets, {
     EconomicCycleInfo? cycle,
@@ -75,12 +21,15 @@ class EconomyEngine {
     for (final asset in assets) {
       asset.previousPrice = asset.currentPrice;
 
-      // % -7 ile % +7 arası doğal dalgalanma (ekonomik döngü oynaklığıyla ölçekli)
-      final noise = ((_random.nextDouble() * 0.14) - 0.07) * volatility;
+      // Varlık bazlı oynaklık katsayısı ve ekonomik döngüyle doğal dalgalanma
+      final noise = ((_random.nextDouble() * 0.14) - 0.07) *
+          volatility *
+          asset.volatilityFactor;
 
-      // Durgunlukta Altın ve ABD Doları güvenli liman olarak yukarı eğilimlidir.
-      final isSafeHaven =
-          asset.id == 'gold_kg' || asset.id == 'gold_gr' || asset.id == 'usd_100';
+      // Durgunlukta Altın, Dolar ve Euro güvenli liman olarak yukarı eğilimlidir.
+      final isSafeHaven = asset.id == 'gold_kg' ||
+          asset.id == 'usd_100' ||
+          asset.id == 'eur_100';
       final cycleBias = isSafeHaven ? safeHavenBias : 0.0;
 
       // Oyuncu baskısı zamanla yumuşar
@@ -88,16 +37,45 @@ class EconomyEngine {
           (asset.playerDemandPressure * 0.6).clamp(0.0, 0.8);
 
       final multiplier =
-          (1.0 + noise + cycleBias + asset.playerDemandPressure).clamp(0.4, 2.5);
-      asset.currentPrice = asset.basePrice * multiplier;
+          (1.0 + noise + cycleBias + asset.playerDemandPressure)
+              .clamp(0.35, 2.8);
+      asset.currentPrice = (asset.basePrice * multiplier).roundToDouble();
       asset.recordPricePoint(asset.currentPrice);
     }
   }
 
-  /// Oyuncu alım yaptığında fiyatı yukarı iter
+  /// Kriz veya flaş haber çıktığında piyasada kısa süreli dinamik şok uygular.
+  void applyMarketShock(
+    List<AssetModel> assets, {
+    double intensity = 0.06,
+    bool isNegative = true,
+  }) {
+    for (final asset in assets) {
+      final isSafeHaven = asset.id == 'gold_kg' ||
+          asset.id == 'usd_100' ||
+          asset.id == 'eur_100';
+      final direction = isSafeHaven
+          ? (isNegative ? 1.0 : -0.4)
+          : (isNegative ? -1.0 : 1.0);
+      final delta = direction *
+          intensity *
+          (0.6 + _random.nextDouble() * 0.8) *
+          asset.volatilityFactor.clamp(0.7, 1.8);
+      asset.previousPrice = asset.currentPrice;
+      asset.currentPrice = (asset.currentPrice * (1.0 + delta))
+          .clamp(asset.basePrice * 0.35, asset.basePrice * 2.8)
+          .roundToDouble();
+      asset.syncLatestPricePoint(asset.currentPrice);
+    }
+  }
+
+  /// Oyuncu alım yaptığında fiyatı kontrollü biçimde yukarı iter.
   void applyBuyPressure(AssetModel asset, double amountMultiplier) {
-    asset.playerDemandPressure = (asset.playerDemandPressure + amountMultiplier).clamp(0.0, 0.8);
-    asset.currentPrice = asset.basePrice * (1.0 + asset.playerDemandPressure);
+    asset.playerDemandPressure =
+        (asset.playerDemandPressure + amountMultiplier).clamp(0.0, 0.8);
+    asset.currentPrice = (asset.basePrice * (1.0 + asset.playerDemandPressure))
+        .clamp(asset.basePrice * 0.35, asset.basePrice * 2.8)
+        .roundToDouble();
     asset.syncLatestPricePoint(asset.currentPrice);
   }
 }

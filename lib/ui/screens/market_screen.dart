@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
 import '../../data/models/asset_model.dart';
+import '../../models/market_asset_model.dart';
 import '../../services/economy_cycle_service.dart';
+import '../../widgets/dialog_cover_banner.dart';
 import '../../widgets/price_sparkline.dart';
 
 class MarketScreen extends StatefulWidget {
   final List<AssetModel> assets;
+  final double currentBalance;
   final EconomicCycleInfo economicCycle;
   final int cycleWeeksRemaining;
   final bool hasActiveLoan;
@@ -17,10 +20,12 @@ class MarketScreen extends StatefulWidget {
   final VoidCallback onOpenBank;
   final VoidCallback? onOpenAuction;
   final VoidCallback? onOpenTenders;
+  final VoidCallback? onOpenCharts;
 
   const MarketScreen({
     super.key,
     required this.assets,
+    this.currentBalance = 0.0,
     required this.economicCycle,
     required this.cycleWeeksRemaining,
     required this.hasActiveLoan,
@@ -32,6 +37,7 @@ class MarketScreen extends StatefulWidget {
     required this.onOpenBank,
     this.onOpenAuction,
     this.onOpenTenders,
+    this.onOpenCharts,
   });
 
   @override
@@ -40,6 +46,7 @@ class MarketScreen extends StatefulWidget {
 
 class _MarketScreenState extends State<MarketScreen> {
   bool _isBlackMarket = false;
+  String _selectedFilter = 'Tümü';
 
   @override
   Widget build(BuildContext context) {
@@ -57,9 +64,34 @@ class _MarketScreenState extends State<MarketScreen> {
     final totalPnlPercent =
         hasPortfolio ? (totalPnlValue / totalCostBasis) * 100 : 0.0;
 
+    final filteredAssets = widget.assets
+        .where((a) => MarketAssetCatalog.matchesFilter(a, _selectedFilter))
+        .toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Borsa / Kara Borsa Sinematik Üst Banner (feat_blackmarket.jpg + karanlık overlay)
+        DialogCoverBanner(
+          imagePath: FeatureCoverAssets.blackmarket,
+          badgeText: _isBlackMarket ? 'KARA BORSA • İZSİZ' : 'BORSA TERMİNALİ',
+          rightBadgeText: '${widget.economicCycle.shortTag} • ${widget.cycleWeeksRemaining}hf',
+          title: _isBlackMarket
+              ? 'Yeraltı & Kara Borsa Kanalı'
+              : 'Gölge Borsa & Emtia Piyasası',
+          subtitle: _isBlackMarket
+              ? '%20 primli ama Devlet Radarını artırmaz; satış geliri İzli Para olur.'
+              : 'Resmi Kur: Daha ucuz ancak her alım kayda geçer (Radar +).',
+          accentColor: _isBlackMarket
+              ? const Color(0xFFC084FC)
+              : const Color(0xFFD4AF37),
+          fallbackIcon: _isBlackMarket
+              ? Icons.visibility_off_rounded
+              : Icons.candlestick_chart_rounded,
+          height: 82,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        const SizedBox(height: 7),
         // Üst Satır: Mod Seçimi (Resmi / Kara Borsa) + Tur Atla
         Row(
           children: [
@@ -122,19 +154,9 @@ class _MarketScreenState extends State<MarketScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        Text(
-          _isBlackMarket
-              ? 'Kara Borsa: %20 pahalı ama Devlet Radarını artırmaz.'
-              : 'Resmi Kur: Daha ucuz ama her alım kayda geçer (Radar +).',
-          style: TextStyle(
-            fontSize: 11,
-            color: _isBlackMarket ? const Color(0xFFD8B4FE) : Colors.white60,
-          ),
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 7),
 
-        // Ekonomik Dönem Rozeti & Banka / Müzayede / İhaleler Şeridi
+        // Ekonomik Dönem Rozeti & Banka / Müzayede / İhaleler / Analiz Şeridi
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -263,6 +285,33 @@ class _MarketScreenState extends State<MarketScreen> {
                   ),
                 ),
               ),
+            if (widget.onOpenCharts != null)
+              SizedBox(
+                height: 30,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF7DD3FC),
+                    backgroundColor:
+                        const Color(0xFF38BDF8).withValues(alpha: 0.12),
+                    side: BorderSide(
+                      color: const Color(0xFF38BDF8).withValues(alpha: 0.6),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                  ),
+                  onPressed: widget.onOpenCharts,
+                  icon: const Icon(Icons.analytics_rounded, size: 13),
+                  label: const Text(
+                    'Grafikler',
+                    style: TextStyle(
+                      fontSize: 9.8,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
         const SizedBox(height: 8),
@@ -274,14 +323,80 @@ class _MarketScreenState extends State<MarketScreen> {
           totalPnlPercent: totalPnlPercent,
           totalPnlValue: totalPnlValue,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
 
-        // Emtia ve Yatırım Listesi
-        Expanded(
-          child: ListView.builder(
-            itemCount: widget.assets.length,
+        // Kategori Filtre Çipleri
+        SizedBox(
+          height: 30,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: MarketAssetCatalog.filterCategories.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
             itemBuilder: (context, index) {
-              return _buildAssetTerminalCard(widget.assets[index]);
+              final cat = MarketAssetCatalog.filterCategories[index];
+              final selected = _selectedFilter == cat;
+              return ChoiceChip(
+                label: Text(
+                  cat,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                    color: selected ? Colors.black : Colors.white70,
+                  ),
+                ),
+                selected: selected,
+                selectedColor: const Color(0xFFD4AF37),
+                backgroundColor: const Color(0xFF141820),
+                side: BorderSide(
+                  color: selected
+                      ? const Color(0xFFD4AF37)
+                      : const Color(0xFF2A3244),
+                ),
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                onSelected: (_) => setState(() => _selectedFilter = cat),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+
+        // Geniş ekranda 2 sütunlu, mobilde tek sütunlu Borsa Terminal Listesi
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isWide = constraints.maxWidth >= 780;
+              if (!isWide) {
+                return ListView.builder(
+                  itemCount: filteredAssets.length,
+                  itemBuilder: (context, index) {
+                    return _buildAssetTerminalCard(filteredAssets[index]);
+                  },
+                );
+              }
+
+              final pairCount = (filteredAssets.length / 2).ceil();
+              return ListView.builder(
+                itemCount: pairCount,
+                itemBuilder: (context, rowIdx) {
+                  final firstIdx = rowIdx * 2;
+                  final secondIdx = firstIdx + 1;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _buildAssetTerminalCard(filteredAssets[firstIdx]),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: secondIdx < filteredAssets.length
+                            ? _buildAssetTerminalCard(filteredAssets[secondIdx])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  );
+                },
+              );
             },
           ),
         ),
@@ -301,7 +416,7 @@ class _MarketScreenState extends State<MarketScreen> {
         : const Color(0xFFFF4D4F);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: const Color(0xFF121620),
         borderRadius: BorderRadius.circular(11),
@@ -402,34 +517,45 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   String? _imagePathForAsset(AssetModel asset) {
+    return MarketAssetCatalog.imagePathForAsset(asset);
+  }
+
+  (IconData, Color) _fallbackVisualForAsset(AssetModel asset) {
     switch (asset.id) {
-      case 'gold_kg':
-      case 'gold_gr':
-        return 'assets/images/market_gold.jpg';
-      case 'usd_100':
-        return 'assets/images/market_usd.jpg';
-      case 'oil_barrel':
-        return 'assets/images/market_oil.jpg';
-      case 'wheat_ton':
-        return 'assets/images/market_wheat.jpg';
-      case 'local_stock':
-        return 'assets/images/market_stock.jpg';
+      case 'eur_100':
+        return (Icons.euro_rounded, const Color(0xFF38BDF8));
+      case 'shadow_coin_mkt':
+        return (Icons.currency_bitcoin_rounded, const Color(0xFFC084FC));
+      case 'construction_fund':
+        return (Icons.apartment_rounded, const Color(0xFF4ADE80));
+      case 'contraband_goods':
+        return (Icons.warning_amber_rounded, const Color(0xFFFF6B6B));
       default:
-        return null;
+        return (Icons.candlestick_chart_rounded, const Color(0xFFD4AF37));
     }
   }
 
   Widget _buildAssetThumbnail(AssetModel asset) {
     final imagePath = _imagePathForAsset(asset);
-    final borderColor = _isBlackMarket
-        ? const Color(0xFFA855F7).withValues(alpha: 0.65)
-        : const Color(0xFFD4AF37).withValues(alpha: 0.55);
+    final (fallbackIcon, fallbackColor) = _fallbackVisualForAsset(asset);
+    final borderColor = asset.isHighRisk
+        ? const Color(0xFFFF4D4F).withValues(alpha: 0.75)
+        : (_isBlackMarket
+            ? const Color(0xFFA855F7).withValues(alpha: 0.65)
+            : const Color(0xFFD4AF37).withValues(alpha: 0.55));
 
     return Container(
-      width: 44,
-      height: 44,
+      width: 42,
+      height: 42,
       decoration: BoxDecoration(
-        color: const Color(0xFF10141C),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            fallbackColor.withValues(alpha: 0.25),
+            const Color(0xFF10141C),
+          ],
+        ),
         borderRadius: BorderRadius.circular(9),
         border: Border.all(color: borderColor, width: 1.1),
       ),
@@ -438,16 +564,16 @@ class _MarketScreenState extends State<MarketScreen> {
           ? Image.asset(
               imagePath,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const Icon(
-                Icons.candlestick_chart_rounded,
+              errorBuilder: (_, _, _) => Icon(
+                fallbackIcon,
                 size: 20,
-                color: Color(0xFFD4AF37),
+                color: fallbackColor,
               ),
             )
-          : const Icon(
-              Icons.candlestick_chart_rounded,
+          : Icon(
+              fallbackIcon,
               size: 20,
-              color: Color(0xFFD4AF37),
+              color: fallbackColor,
             ),
     );
   }
@@ -457,7 +583,11 @@ class _MarketScreenState extends State<MarketScreen> {
     final isUp = asset.changePercent >= 0;
     final hasOwned = asset.ownedQuantity >= 1;
     final ownedInt = asset.ownedQuantity.floor();
+    final maxAffordable = unitPrice > 0
+        ? (widget.currentBalance / unitPrice).floor().clamp(0, 50)
+        : 0;
     final pnlPercent = asset.profitLossPercent(isBlackMarket: _isBlackMarket);
+    final pnlAmount = asset.profitLossAmount(isBlackMarket: _isBlackMarket);
     final isPnlUp = pnlPercent >= 0;
     final sparklinePrices = _isBlackMarket
         ? asset.priceHistory.map((p) => p * 1.20).toList()
@@ -469,55 +599,91 @@ class _MarketScreenState extends State<MarketScreen> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: _isBlackMarket
-              ? const Color(0xFF6B21A8).withValues(alpha: 0.5)
-              : const Color(0xFF262C3A),
+          color: asset.isHighRisk
+              ? const Color(0xFFFF4D4F).withValues(alpha: 0.45)
+              : (_isBlackMarket
+                  ? const Color(0xFF6B21A8).withValues(alpha: 0.5)
+                  : const Color(0xFF262C3A)),
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(11),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Üst Satır: Önizleme Görseli + Ad/Kategori + Mini Grafik + Güncel TL Fiyatı
+            // Üst Satır: Görsel + Ad/Sembol/Kategori + Son 8 Hafta Sparkline + Fiyat & % Değişim
             Row(
               children: [
                 _buildAssetThumbnail(asset),
-                const SizedBox(width: 10),
+                const SizedBox(width: 9),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '${asset.name} (${asset.unit})',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13.5,
-                          color: Colors.white,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              asset.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          if (asset.isHighRisk) ...[
+                            const SizedBox(width: 5),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF4D4F)
+                                    .withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: const Color(0xFFFF4D4F)
+                                      .withValues(alpha: 0.7),
+                                ),
+                              ),
+                              child: const Text(
+                                'RİSKLİ',
+                                style: TextStyle(
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFFF6B6B),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        asset.category,
+                        '${asset.tickerSymbol} • ${asset.category} (${asset.unit})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 10.2,
                           color: Colors.white60,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                // Son 6 hafta mini çizgi grafiği (Sparkline)
+                const SizedBox(width: 6),
+                // Son 8 hafta mini çizgi grafiği (Sparkline)
                 PriceSparkline(
                   prices: sparklinePrices,
                   isPositive: asset.isTrendPositive,
-                  width: 62,
-                  height: 26,
+                  width: 64,
+                  height: 28,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -527,17 +693,32 @@ class _MarketScreenState extends State<MarketScreen> {
                         fontFamily: 'monospace',
                         fontWeight: FontWeight.bold,
                         color: Color(0xFFD4AF37),
-                        fontSize: 13,
+                        fontSize: 12.5,
                       ),
                     ),
-                    Text(
-                      '${isUp ? '+' : ''}%${asset.changePercent.toStringAsFixed(1)}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isUp
-                            ? const Color(0xFF4ADE80)
-                            : const Color(0xFFFF4D4F),
-                        fontWeight: FontWeight.bold,
+                    Container(
+                      margin: const EdgeInsets.only(top: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (isUp
+                                ? const Color(0xFF4ADE80)
+                                : const Color(0xFFFF4D4F))
+                            .withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        '${isUp ? '▲ +' : '▼ '}%${asset.changePercent.toStringAsFixed(1)}',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 9.8,
+                          color: isUp
+                              ? const Color(0xFF4ADE80)
+                              : const Color(0xFFFF4D4F),
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
                   ],
@@ -545,7 +726,7 @@ class _MarketScreenState extends State<MarketScreen> {
               ],
             ),
 
-            // Elde varsa Maliyet & Anlık Kâr/Zarar Satırı
+            // Elde varsa Maliyet & Anlık Kâr/Zarar (TL ve %) Satırı
             if (hasOwned) ...[
               const SizedBox(height: 8),
               Container(
@@ -559,11 +740,11 @@ class _MarketScreenState extends State<MarketScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Elde: $ownedInt • Ort. Maliyet: ${MoneyFormatter.formatTl(asset.averageCost)}',
+                        'Elde: $ownedInt • Ort: ${MoneyFormatter.formatTl(asset.averageCost)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 10.2,
                           color: Colors.white70,
                         ),
                       ),
@@ -582,10 +763,10 @@ class _MarketScreenState extends State<MarketScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        '${isPnlUp ? '+' : ''}%${pnlPercent.toStringAsFixed(1)}',
+                        '${isPnlUp ? '+' : ''}${MoneyFormatter.formatTl(pnlAmount)} (${isPnlUp ? '+' : ''}%${pnlPercent.toStringAsFixed(1)})',
                         style: TextStyle(
                           fontFamily: 'monospace',
-                          fontSize: 10.5,
+                          fontSize: 9.8,
                           fontWeight: FontWeight.bold,
                           color: isPnlUp
                               ? const Color(0xFF4ADE80)
@@ -597,20 +778,20 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 10),
+            const SizedBox(height: 9),
 
-            // Gelişmiş Al-Sat Buton Çubuğu (Overflow Korumalı)
+            // Hızlı Al (x1 / x5 / Maks) ve Sat (x1 / Hepsi) Buton Çubuğu
             Row(
               children: [
                 Expanded(
                   child: SizedBox(
-                    height: 34,
+                    height: 32,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
-                        disabledForegroundColor: Colors.white38,
+                        disabledForegroundColor: Colors.white30,
                         side: const BorderSide(color: Color(0xFF3A4356)),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -620,25 +801,25 @@ class _MarketScreenState extends State<MarketScreen> {
                           : null,
                       child: const FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text('Sat (1)', style: TextStyle(fontSize: 11.5)),
+                        child: Text('Sat x1', style: TextStyle(fontSize: 10.8)),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 Expanded(
                   child: SizedBox(
-                    height: 34,
+                    height: 32,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFFFF6B6B),
-                        disabledForegroundColor: Colors.white38,
+                        disabledForegroundColor: Colors.white30,
                         side: BorderSide(
                           color: hasOwned
                               ? const Color(0xFFFF4D4F).withValues(alpha: 0.65)
                               : const Color(0xFF2D3444),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -649,25 +830,25 @@ class _MarketScreenState extends State<MarketScreen> {
                       child: const FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Sat (Tümü)',
+                          'Hepsi',
                           style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 10.8,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 Expanded(
                   child: SizedBox(
-                    height: 34,
+                    height: 32,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFD4AF37),
                         foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -676,9 +857,9 @@ class _MarketScreenState extends State<MarketScreen> {
                       child: const FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Al (1)',
+                          'Al x1',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 10.8,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -686,27 +867,59 @@ class _MarketScreenState extends State<MarketScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 Expanded(
                   child: SizedBox(
-                    height: 34,
+                    height: 32,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF2B3242),
                         foregroundColor: const Color(0xFFD4AF37),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      onPressed: () => widget.onBuy(asset, 10, _isBlackMarket),
+                      onPressed: () => widget.onBuy(asset, 5, _isBlackMarket),
                       child: const FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Al (10)',
+                          'Al x5',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 10.8,
                             fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: SizedBox(
+                    height: 32,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1D3B2A),
+                        foregroundColor: const Color(0xFF4ADE80),
+                        disabledBackgroundColor: const Color(0xFF1A1F2B),
+                        disabledForegroundColor: Colors.white30,
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: maxAffordable >= 1
+                          ? () =>
+                              widget.onBuy(asset, maxAffordable, _isBlackMarket)
+                          : null,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          maxAffordable >= 1 ? 'Maks ($maxAffordable)' : 'Maks',
+                          style: const TextStyle(
+                            fontSize: 10.4,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                       ),

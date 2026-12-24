@@ -12,6 +12,7 @@ List<ContactModel> createInitialContacts() {
       radarImpact: -0.04,
       networkGain: 0.04,
       perk: 'Küçük hesap hareketlerini raporlamaz.',
+      imagePath: 'assets/images/net_cemil_bey.jpg',
     ),
     ContactModel(
       id: 'tax_inspector',
@@ -22,6 +23,7 @@ List<ContactModel> createInitialContacts() {
       radarImpact: -0.07,
       networkGain: 0.06,
       perk: 'Rutin denetim dosyalarını sümen altı eder.',
+      imagePath: 'assets/images/net_ayse_hanim.jpg',
     ),
     ContactModel(
       id: 'street_boss',
@@ -32,6 +34,7 @@ List<ContactModel> createInitialContacts() {
       radarImpact: 0.05,
       networkGain: 0.08,
       perk: 'Şantaj dosyası toplar ve rakipleri korkutur.',
+      imagePath: 'assets/images/char_kemal.jpg',
     ),
     ContactModel(
       id: 'local_boss_1',
@@ -42,6 +45,7 @@ List<ContactModel> createInitialContacts() {
       radarImpact: 0.06,
       networkGain: 0.14,
       perk: 'Devralındığında mahalle galerileri ve yerel ağ sana geçer.',
+      imagePath: 'assets/images/net_salih_aga.jpg',
     ),
 
     // --- 2. AŞAMA: ŞEHİR ---
@@ -54,6 +58,7 @@ List<ContactModel> createInitialContacts() {
       radarImpact: -0.05,
       networkGain: 0.09,
       perk: 'Ruhsat ve imar izinlerini tek imzayla geçirir.',
+      imagePath: 'assets/images/net_haluk_bey.jpg',
     ),
     ContactModel(
       id: 'police_chief',
@@ -64,6 +69,7 @@ List<ContactModel> createInitialContacts() {
       radarImpact: -0.14,
       networkGain: 0.12,
       perk: 'Şafak operasyonlarını önceden haber verir, radarı düşürür.',
+      imagePath: 'assets/images/net_mudur_rifat.jpg',
     ),
 
     // --- 3. AŞAMA: BÖLGE ---
@@ -76,6 +82,7 @@ List<ContactModel> createInitialContacts() {
       radarImpact: 0.07,
       networkGain: 0.13,
       perk: 'Kayıt dışı döviz ve emtia transferini hızlandırır.',
+      imagePath: 'assets/images/net_arap_selim.jpg',
     ),
     ContactModel(
       id: 'hacker_mert',
@@ -86,6 +93,7 @@ List<ContactModel> createInitialContacts() {
       radarImpact: -0.12,
       networkGain: 0.15,
       perk: 'Banka sistemindeki şüpheli izleri temizler.',
+      imagePath: 'assets/images/net_golge_mert.jpg',
     ),
     ContactModel(
       id: 'regional_boss_2',
@@ -96,6 +104,7 @@ List<ContactModel> createInitialContacts() {
       radarImpact: 0.09,
       networkGain: 0.18,
       perk: 'Tüm bölge ticaretini ve nakit akışını kontrolüne verir.',
+      imagePath: 'assets/images/net_turgut_bey.jpg',
     ),
 
     // --- 4. AŞAMA: ÜLKE ---
@@ -108,6 +117,7 @@ List<ContactModel> createInitialContacts() {
       radarImpact: -0.10,
       networkGain: 0.25,
       perk: 'Devralındığında ülke bürokrasisi ve medya tamamen senin olur.',
+      imagePath: 'assets/images/net_buyuk_patron.jpg',
     ),
   ];
 }
