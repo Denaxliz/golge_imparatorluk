@@ -3,6 +3,8 @@ import '../core/utils/money_formatter.dart';
 import '../models/rival_move_model.dart';
 import '../services/economy_cycle_service.dart';
 import '../services/synergy_service.dart';
+import '../services/weekly_simulation_service.dart';
+import 'weekly_summary_card.dart';
 
 /// Haftalık "GÖLGE POSTASI" gazete kupürüne aktarılan tüm mali ve şehir özeti verileri.
 class NewspaperReportData {
@@ -43,6 +45,7 @@ class NewspaperReportData {
   final String? partyReportTitle;
   final String? partyReportDetail;
   final String? latestStoryOrEventHeadline;
+  final WeeklySimulationReport? simulationSummary;
 
   const NewspaperReportData({
     required this.currentWeek,
@@ -82,6 +85,7 @@ class NewspaperReportData {
     this.partyReportTitle,
     this.partyReportDetail,
     this.latestStoryOrEventHeadline,
+    this.simulationSummary,
   });
 
   double get totalUpkeep => expectedUpkeepExcludingSecurity + securitySalaries;
@@ -331,6 +335,12 @@ class NewspaperDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
+
+              // HAFTALIK SİMÜLASYON DÖNGÜSÜ ÖZETİ (4 KOMPAKT BLOK)
+              if (data.simulationSummary != null) ...[
+                WeeklySummaryCard(report: data.simulationSummary!),
+                const SizedBox(height: 10),
+              ],
 
               // 2 KOMPAKT BÖLÜM: MALİ ÖZET & ŞEHİR / CEMİYET
               _buildFinancialColumn(

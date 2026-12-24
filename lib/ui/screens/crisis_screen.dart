@@ -5,6 +5,7 @@ import '../../data/crisis_data.dart';
 import '../../data/models/contact_model.dart';
 import '../../data/models/crisis_card_model.dart';
 import '../../models/game_mode_model.dart';
+import '../../services/alignment_service.dart';
 import '../../widgets/crisis_history_section.dart';
 import '../../widgets/dialog_cover_banner.dart';
 
@@ -568,6 +569,11 @@ class _CrisisScreenState extends State<CrisisScreen>
     List<String> extraPositiveBadges = const [],
     String? extraNegativeBadge,
   }) {
+    final isDarkPath = choice.pathType == MoralPathType.darkPath;
+    final isCleanPath = choice.pathType == MoralPathType.cleanHands;
+    final effectiveAccent = isDarkPath
+        ? const Color(0xFFFF4D4F)
+        : (isCleanPath ? const Color(0xFF38BDF8) : accentColor);
     final impactBadges = _buildImpactBadges(
       choice,
       extraPositiveBadges: extraPositiveBadges,
@@ -583,22 +589,62 @@ class _CrisisScreenState extends State<CrisisScreen>
         child: Ink(
           padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
-            color: helperTag != null
-                ? const Color(0xFF10202C)
-                : const Color(0xFF12151C),
+            color: isDarkPath
+                ? const Color(0xFF1F1216)
+                : (isCleanPath
+                    ? const Color(0xFF0E1D28)
+                    : (helperTag != null
+                        ? const Color(0xFF10202C)
+                        : const Color(0xFF12151C))),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: accentColor.withValues(alpha: helperTag != null ? 0.85 : 0.6),
-              width: helperTag != null ? 1.4 : 1.0,
+              color: effectiveAccent.withValues(
+                alpha: (helperTag != null || isDarkPath || isCleanPath)
+                    ? 0.85
+                    : 0.6,
+              ),
+              width: (helperTag != null || isDarkPath || isCleanPath)
+                  ? 1.4
+                  : 1.0,
             ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (helperTag != null) ...[
+              if (isDarkPath || isCleanPath) ...[
                 Row(
                   children: [
-                    Icon(Icons.handshake_rounded, size: 13, color: accentColor),
+                    Icon(
+                      isDarkPath
+                          ? Icons.local_fire_department_rounded
+                          : Icons.shield_rounded,
+                      size: 13,
+                      color: effectiveAccent,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        isDarkPath
+                            ? 'KARANLIK YOL • YÜKSEK NAKİT & RİSK'
+                            : 'TEMİZ ELLER / DEVLETÇİ YOL • EMNİYET & İTİBAR',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 9.2,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.7,
+                          color: effectiveAccent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+              ] else if (helperTag != null) ...[
+                Row(
+                  children: [
+                    Icon(Icons.handshake_rounded,
+                        size: 13, color: effectiveAccent),
                     const SizedBox(width: 5),
                     Expanded(
                       child: Text(
@@ -609,7 +655,7 @@ class _CrisisScreenState extends State<CrisisScreen>
                           fontSize: 9.5,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.7,
-                          color: accentColor,
+                          color: effectiveAccent,
                         ),
                       ),
                     ),
@@ -630,9 +676,9 @@ class _CrisisScreenState extends State<CrisisScreen>
                     padding:
                         const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                     decoration: BoxDecoration(
-                      border: Border.all(color: accentColor, width: 1.6),
+                      border: Border.all(color: effectiveAccent, width: 1.6),
                       borderRadius: BorderRadius.circular(6),
-                      color: accentColor.withValues(alpha: 0.12),
+                      color: effectiveAccent.withValues(alpha: 0.12),
                     ),
                     child: Text(
                       choice.stampText,
@@ -640,7 +686,7 @@ class _CrisisScreenState extends State<CrisisScreen>
                         fontSize: 10.5,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.9,
-                        color: accentColor,
+                        color: effectiveAccent,
                       ),
                     ),
                   ),
@@ -708,6 +754,35 @@ class _CrisisScreenState extends State<CrisisScreen>
         _impactChip(
           text: 'Ağ ${pct > 0 ? '+' : ''}%$pct',
           isPositive: choice.networkDelta > 0,
+        ),
+      );
+    }
+
+    if (choice.philanthropyDelta != 0) {
+      final v = choice.philanthropyDelta;
+      badges.add(
+        _impactChip(
+          text: 'İtibar ${v > 0 ? '+' : ''}$v',
+          isPositive: v > 0,
+        ),
+      );
+    }
+
+    if (choice.policeDelta != 0) {
+      final v = choice.policeDelta;
+      badges.add(
+        _impactChip(
+          text: 'Emniyet ${v > 0 ? '+' : ''}$v',
+          isPositive: v > 0,
+        ),
+      );
+    }
+
+    if (choice.rivalSuppressWeeks > 0) {
+      badges.add(
+        _impactChip(
+          text: 'Kuzgun Darbe: ${choice.rivalSuppressWeeks}hf',
+          isPositive: true,
         ),
       );
     }

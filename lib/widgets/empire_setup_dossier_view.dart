@@ -4,6 +4,7 @@ import '../data/models/profile_photo_slot_model.dart';
 import '../models/game_mode_model.dart';
 import '../models/scenario_model.dart';
 import '../services/localization_service.dart';
+import 'mode_locked_dialog.dart';
 import 'profile_photo_slots_section.dart';
 
 /// Yeni Oyun / Profil Kurulumu ekranının iki sütunlu, modern "İmparatorluk Dosyası"
@@ -19,6 +20,9 @@ class EmpireSetupDossierView extends StatelessWidget {
   final bool isPhotoBusy;
   final StartingScenario selectedScenario;
   final GameMode selectedMode;
+  final ModeUnlockProgress modeUnlockProgress;
+  final bool isVip;
+  final VoidCallback? onOpenVipStore;
   final AppLanguage activeLanguage;
   final ValueChanged<int> onAvatarSelected;
   final void Function(int slotIndex) onPickPhoto;
@@ -41,6 +45,9 @@ class EmpireSetupDossierView extends StatelessWidget {
     required this.isPhotoBusy,
     required this.selectedScenario,
     required this.selectedMode,
+    this.modeUnlockProgress = const ModeUnlockProgress(),
+    this.isVip = false,
+    this.onOpenVipStore,
     required this.activeLanguage,
     required this.onAvatarSelected,
     required this.onPickPhoto,
@@ -86,6 +93,7 @@ class EmpireSetupDossierView extends StatelessWidget {
                         Expanded(
                           flex: 7,
                           child: _buildRightStrategyColumn(
+                            context,
                             useThreeColumns: true,
                           ),
                         ),
@@ -95,6 +103,7 @@ class EmpireSetupDossierView extends StatelessWidget {
                     _buildLeftIdentityColumn(),
                     const SizedBox(height: 16),
                     _buildRightStrategyColumn(
+                      context,
                       useThreeColumns: isMedium,
                     ),
                   ],
@@ -148,7 +157,7 @@ class EmpireSetupDossierView extends StatelessWidget {
             children: [
               _buildHeaderBadge(
                 icon: Icons.terminal_rounded,
-                label: 'v2.7 GÖLGE OS',
+                label: loc.t('setup_os_badge'),
                 color: const Color(0xFFD4AF37),
               ),
               Row(
@@ -156,7 +165,7 @@ class EmpireSetupDossierView extends StatelessWidget {
                 children: [
                   _buildHeaderBadge(
                     icon: Icons.verified_user_rounded,
-                    label: 'GÜVENLİ BAĞLANTI',
+                    label: loc.t('setup_secure_link'),
                     color: const Color(0xFF2DD4BF),
                   ),
                   const SizedBox(width: 8),
@@ -177,10 +186,10 @@ class EmpireSetupDossierView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'YENİ İMPARATORLUK KURULUMU • Yeraltı Dünyasına İlk Adım',
+          Text(
+            loc.t('setup_subtitle'),
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 11.5,
               letterSpacing: 0.8,
               color: Colors.white70,
@@ -261,6 +270,7 @@ class EmpireSetupDossierView extends StatelessWidget {
 
   /// 2A. SOL SÜTUN — KİMLİK & DOSYA
   Widget _buildLeftIdentityColumn() {
+    final loc = LocalizationService.instance;
     final safeIdx = selectedAvatarIndex.clamp(0, avatarIcons.length - 1);
     final selectedIcon = avatarIcons[safeIdx];
     final selectedColor = avatarColors[safeIdx];
@@ -304,12 +314,12 @@ class EmpireSetupDossierView extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Column(
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'KİMLİK & DOSYA',
-                        style: TextStyle(
+                        loc.t('setup_identity_dossier'),
+                        style: const TextStyle(
                           fontSize: 12,
                           letterSpacing: 1.2,
                           fontWeight: FontWeight.w900,
@@ -317,8 +327,8 @@ class EmpireSetupDossierView extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Gizli profil & biyometrik kayıtlar',
-                        style: TextStyle(fontSize: 10, color: Colors.white54),
+                        loc.t('setup_identity_sub'),
+                        style: const TextStyle(fontSize: 10, color: Colors.white54),
                       ),
                     ],
                   ),
@@ -328,9 +338,9 @@ class EmpireSetupDossierView extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text(
-                    'Yedek Simge',
-                    style: TextStyle(
+                  Text(
+                    loc.t('setup_backup_icon'),
+                    style: const TextStyle(
                       fontSize: 9,
                       color: Colors.white54,
                       fontWeight: FontWeight.w600,
@@ -399,9 +409,9 @@ class EmpireSetupDossierView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'KİMLİK BİLGİLERİ',
-                  style: TextStyle(
+                Text(
+                  loc.t('setup_identity_info'),
+                  style: const TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.1,
                     fontWeight: FontWeight.w900,
@@ -413,12 +423,12 @@ class EmpireSetupDossierView extends StatelessWidget {
                   controller: fullNameController,
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                   decoration: InputDecoration(
-                    labelText: 'Ad Soyad (Resmi Kimlik)',
+                    labelText: loc.t('field_full_name_label'),
                     labelStyle: const TextStyle(
                       color: Colors.white70,
                       fontSize: 12,
                     ),
-                    hintText: 'Örn: Ahmet Yılmaz',
+                    hintText: loc.t('field_full_name_hint'),
                     hintStyle: const TextStyle(color: Colors.white30),
                     prefixIcon: const Icon(
                       Icons.badge_outlined,
@@ -449,12 +459,12 @@ class EmpireSetupDossierView extends StatelessWidget {
                   controller: codenameController,
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                   decoration: InputDecoration(
-                    labelText: 'Takma Ad / Kod Adı (Yeraltı)',
+                    labelText: loc.t('field_codename_label'),
                     labelStyle: const TextStyle(
                       color: Colors.white70,
                       fontSize: 12,
                     ),
-                    hintText: 'Örn: KARA ŞAHİN',
+                    hintText: loc.t('field_codename_hint'),
                     hintStyle: const TextStyle(color: Colors.white30),
                     prefixIcon: const Icon(
                       Icons.masks_outlined,
@@ -489,7 +499,11 @@ class EmpireSetupDossierView extends StatelessWidget {
   }
 
   /// 2B. SAĞ SÜTUN — BAŞLANGIÇ SENARYOSU & ZORLUK
-  Widget _buildRightStrategyColumn({required bool useThreeColumns}) {
+  Widget _buildRightStrategyColumn(
+    BuildContext context, {
+    required bool useThreeColumns,
+  }) {
+    final loc = LocalizationService.instance;
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
@@ -501,17 +515,17 @@ class EmpireSetupDossierView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Bölüm 1: BAŞLANGIÇ SENARYOSU SEÇ
-          const Row(
+          Row(
             children: [
-              Icon(
+              const Icon(
                 Icons.auto_stories_rounded,
                 size: 15,
                 color: Color(0xFFD4AF37),
               ),
-              SizedBox(width: 6),
+              const SizedBox(width: 6),
               Text(
-                'BAŞLANGIÇ SENARYOSU SEÇ',
-                style: TextStyle(
+                loc.t('setup_choose_scenario'),
+                style: const TextStyle(
                   fontSize: 11.5,
                   letterSpacing: 1.1,
                   fontWeight: FontWeight.w900,
@@ -550,17 +564,17 @@ class EmpireSetupDossierView extends StatelessWidget {
           const SizedBox(height: 18),
 
           // Bölüm 2: ZORLUK / OYUN MODU SEÇ
-          const Row(
+          Row(
             children: [
-              Icon(
+              const Icon(
                 Icons.tune_rounded,
                 size: 15,
                 color: Color(0xFFD4AF37),
               ),
-              SizedBox(width: 6),
+              const SizedBox(width: 6),
               Text(
-                'ZORLUK / OYUN MODU SEÇ',
-                style: TextStyle(
+                loc.t('setup_choose_mode'),
+                style: const TextStyle(
                   fontSize: 11.5,
                   letterSpacing: 1.1,
                   fontWeight: FontWeight.w900,
@@ -571,25 +585,44 @@ class EmpireSetupDossierView extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (useThreeColumns)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (int i = 0; i < GameMode.values.length; i++) ...[
-                    Expanded(
-                      child: _buildGameModeCard(GameMode.values[i]),
-                    ),
-                    if (i < GameMode.values.length - 1)
+            Column(
+              children: [
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _buildGameModeCard(context, GameMode.standard),
+                      ),
                       const SizedBox(width: 10),
-                  ],
-                ],
-              ),
+                      Expanded(
+                        child: _buildGameModeCard(context, GameMode.hard),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _buildGameModeCard(context, GameMode.endless),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _buildGameModeCard(context, GameMode.sandbox),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             )
           else
             Column(
               children: [
                 for (int i = 0; i < GameMode.values.length; i++) ...[
-                  _buildGameModeCard(GameMode.values[i]),
+                  _buildGameModeCard(context, GameMode.values[i]),
                   if (i < GameMode.values.length - 1)
                     const SizedBox(height: 10),
                 ],
@@ -748,7 +781,7 @@ class EmpireSetupDossierView extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     _buildMiniStatBar(
-                      label: 'Nakit',
+                      label: LocalizationService.instance.t('setup_stat_cash'),
                       valueText:
                           '${(scenario.startingBalance / 1000).round()}K TL',
                       ratio: cashNorm,
@@ -756,14 +789,18 @@ class EmpireSetupDossierView extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     _buildMiniStatBar(
-                      label: 'Ağ',
+                      label:
+                          LocalizationService.instance.t('setup_stat_network'),
                       valueText: '%${(scenario.startingNetwork * 100).round()}',
                       ratio: networkNorm,
                       color: const Color(0xFFD4AF37),
                     ),
                     const SizedBox(height: 6),
                     _buildMiniStatBar(
-                      label: isHeir ? 'Borç / Risk' : 'Radar',
+                      label: isHeir
+                          ? LocalizationService.instance
+                              .t('setup_stat_debt_risk')
+                          : LocalizationService.instance.t('setup_stat_radar'),
                       valueText: isHeir
                           ? '40K • %${(scenario.startingRadar * 100).round()}'
                           : '%${(scenario.startingRadar * 100).round()}',
@@ -829,28 +866,44 @@ class EmpireSetupDossierView extends StatelessWidget {
     );
   }
 
-  Widget _buildGameModeCard(GameMode mode) {
-    final isSelected = selectedMode == mode;
+  Widget _buildGameModeCard(BuildContext context, GameMode mode) {
+    final isUnlocked = modeUnlockProgress.isModeUnlocked(mode, isVip: isVip);
+    final isSelected = isUnlocked && selectedMode == mode;
     final accent = mode.accentColor;
 
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        onTap: () => onModeSelected(mode),
+        onTap: () {
+          if (isUnlocked) {
+            onModeSelected(mode);
+          } else {
+            ModeLockedDialog.show(
+              context,
+              mode: mode,
+              unlockProgress: modeUnlockProgress,
+              onOpenVipStore: onOpenVipStore,
+            );
+          }
+        },
         borderRadius: BorderRadius.circular(12),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
-            color: isSelected
-                ? const Color(0xFFD4AF37).withValues(alpha: 0.12)
-                : const Color(0xFF0E121B),
+            color: !isUnlocked
+                ? const Color(0xFF0A0D14)
+                : (isSelected
+                    ? const Color(0xFFD4AF37).withValues(alpha: 0.12)
+                    : const Color(0xFF0E121B)),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected
-                  ? const Color(0xFFD4AF37)
-                  : const Color(0xFF262F42),
+              color: !isUnlocked
+                  ? const Color(0xFF212838)
+                  : (isSelected
+                      ? const Color(0xFFD4AF37)
+                      : const Color(0xFF262F42)),
               width: isSelected ? 1.6 : 1.0,
             ),
             boxShadow: isSelected
@@ -862,50 +915,91 @@ class EmpireSetupDossierView extends StatelessWidget {
                   ]
                 : null,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(8),
+          child: Opacity(
+            opacity: isUnlocked ? 1.0 : 0.62,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: (!isUnlocked ? Colors.white24 : accent)
+                            .withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        isUnlocked ? mode.icon : Icons.lock_rounded,
+                        size: 16,
+                        color: isUnlocked ? accent : Colors.white54,
+                      ),
                     ),
-                    child: Icon(mode.icon, size: 16, color: accent),
+                    const Spacer(),
+                    if (!isUnlocked)
+                      const Icon(
+                        Icons.lock_rounded,
+                        size: 16,
+                        color: Color(0xFFD4AF37),
+                      )
+                    else if (isSelected)
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        size: 17,
+                        color: Color(0xFFD4AF37),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  mode.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.2,
+                    fontWeight: FontWeight.w900,
+                    color: !isUnlocked
+                        ? Colors.white60
+                        : (isSelected ? Colors.white : Colors.white70),
                   ),
-                  const Spacer(),
-                  if (isSelected)
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      size: 17,
-                      color: Color(0xFFD4AF37),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  mode.description,
+                  style: const TextStyle(
+                    fontSize: 9.8,
+                    color: Colors.white60,
+                    height: 1.35,
+                  ),
+                ),
+                if (!isUnlocked) ...[
+                  const SizedBox(height: 7),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2.5,
                     ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.55),
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Text(
+                      modeUnlockProgress.lockBadgeLabel(mode),
+                      style: const TextStyle(
+                        fontSize: 8.8,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFF3E5AB),
+                      ),
+                    ),
+                  ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                mode.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.2,
-                  fontWeight: FontWeight.w900,
-                  color: isSelected ? Colors.white : Colors.white70,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                mode.description,
-                style: const TextStyle(
-                  fontSize: 9.8,
-                  color: Colors.white60,
-                  height: 1.35,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

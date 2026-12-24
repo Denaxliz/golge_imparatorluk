@@ -13,6 +13,9 @@ class FeatureCoverAssets {
   static const String prison = 'assets/images/feat_prison.jpg';
   static const String blackmarket = 'assets/images/feat_blackmarket.jpg';
   static const String analysis = 'assets/images/feat_analysis.jpg';
+  static const String rivalOps = 'assets/images/karsi_operasyonlar.jpg';
+  static const String philanthropy = 'assets/images/hayirseverlik_vakif.jpg';
+  static const String electionFund = 'assets/images/golge_secim_fonu.jpg';
 }
 
 /// Strateji pencereleri ve kartları için sinematik koyu altın degrade geçişli üst kapak görseli.
@@ -88,36 +91,43 @@ class DialogCoverBanner extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.74),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: accentColor.withValues(alpha: 0.85),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.74),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: accentColor.withValues(alpha: 0.85),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(fallbackIcon, size: 11, color: accentColor),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              badgeText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 9,
+                                letterSpacing: 0.9,
+                                fontWeight: FontWeight.w900,
+                                color: accentColor,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(fallbackIcon, size: 11, color: accentColor),
-                        const SizedBox(width: 4),
-                        Text(
-                          badgeText,
-                          style: TextStyle(
-                            fontSize: 9,
-                            letterSpacing: 0.9,
-                            fontWeight: FontWeight.w900,
-                            color: accentColor,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
-                  if (rightBadgeText != null)
+                  if (rightBadgeText != null) ...[
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -132,6 +142,8 @@ class DialogCoverBanner extends StatelessWidget {
                       ),
                       child: Text(
                         rightBadgeText!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 9,
@@ -140,6 +152,7 @@ class DialogCoverBanner extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ],
                 ],
               ),
             ),

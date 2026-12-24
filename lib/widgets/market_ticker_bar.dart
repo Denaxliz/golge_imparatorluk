@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../data/models/asset_model.dart';
+import '../services/localization_service.dart';
 
 /// Üst barın altında yatay akan ve elle de kaydırılabilen Canlı Piyasa Şeridi.
 /// Dolar, Euro, Altın, Gölge Coin, Liman, Tekstil ve Kuzgun Holding gibi
@@ -59,6 +60,7 @@ class _MarketTickerBarState extends State<MarketTickerBar> {
   @override
   Widget build(BuildContext context) {
     if (widget.assets.isEmpty) return const SizedBox.shrink();
+    final loc = LocalizationService.instance;
 
     // Kesintisiz döngü hissi için varlıkları iki kez diziyoruz.
     final repeated = [...widget.assets, ...widget.assets];
@@ -84,18 +86,18 @@ class _MarketTickerBarState extends State<MarketTickerBar> {
                   right: BorderSide(color: Color(0xFF263044), width: 1.0),
                 ),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.circle,
                     size: 7,
                     color: Color(0xFF4ADE80),
                   ),
-                  SizedBox(width: 5),
+                  const SizedBox(width: 5),
                   Text(
-                    'BORSA',
-                    style: TextStyle(
+                    loc.t('ticker_market'),
+                    style: const TextStyle(
                       fontSize: 9,
                       letterSpacing: 0.9,
                       fontWeight: FontWeight.w900,
@@ -148,7 +150,10 @@ class _MarketTickerBarState extends State<MarketTickerBar> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            asset.tickerSymbol,
+                            loc.tickerSymbolForAsset(
+                              asset.id,
+                              asset.tickerSymbol,
+                            ),
                             style: const TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w800,
@@ -196,18 +201,18 @@ class _MarketTickerBarState extends State<MarketTickerBar> {
                     left: BorderSide(color: Color(0xFF263044), width: 1.0),
                   ),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.show_chart_rounded,
                       size: 13,
                       color: Color(0xFF38BDF8),
                     ),
-                    SizedBox(width: 3),
+                    const SizedBox(width: 3),
                     Text(
-                      'ANALİZ',
-                      style: TextStyle(
+                      loc.t('ticker_analysis'),
+                      style: const TextStyle(
                         fontSize: 8.8,
                         fontWeight: FontWeight.w900,
                         color: Color(0xFF7DD3FC),

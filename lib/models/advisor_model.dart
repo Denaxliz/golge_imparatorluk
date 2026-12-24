@@ -22,6 +22,7 @@ class AdvisorModel {
   final double baseWeeklySalary;
   final Color accentColor;
   final IconData icon;
+  final String imagePath;
 
   bool isHired;
   int level; // 1..5
@@ -37,6 +38,7 @@ class AdvisorModel {
     required this.baseWeeklySalary,
     required this.accentColor,
     required this.icon,
+    required this.imagePath,
     this.isHired = false,
     int level = 1,
     double loyalty = 80.0,
@@ -102,6 +104,7 @@ class AdvisorCatalog {
         baseWeeklySalary: 220.0,
         accentColor: const Color(0xFF4ADE80),
         icon: Icons.calculate_rounded,
+        imagePath: 'assets/images/serdar_ozturk.jpg',
       ),
       AdvisorModel(
         id: 'adv_media',
@@ -113,6 +116,7 @@ class AdvisorCatalog {
         baseWeeklySalary: 280.0,
         accentColor: const Color(0xFFF472B6),
         icon: Icons.live_tv_rounded,
+        imagePath: 'assets/images/nazli_karahan.jpg',
       ),
       AdvisorModel(
         id: 'adv_legal',
@@ -124,6 +128,7 @@ class AdvisorCatalog {
         baseWeeklySalary: 320.0,
         accentColor: const Color(0xFF38BDF8),
         icon: Icons.gavel_rounded,
+        imagePath: 'assets/images/savci_emre.jpg',
       ),
       AdvisorModel(
         id: 'adv_logistics',
@@ -135,6 +140,7 @@ class AdvisorCatalog {
         baseWeeklySalary: 250.0,
         accentColor: const Color(0xFFD4AF37),
         icon: Icons.local_shipping_rounded,
+        imagePath: 'assets/images/kaptan_murat.jpg',
       ),
     ];
   }

@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'sound_service.dart';
+
+export 'sound_service.dart' show BgmTrack;
 
 /// Tüm oyun içi ses efektlerini (tıklama, para kazanma, kriz/alarm, ihale,
 /// cezaevi/kilit, zafer) ve arka plan ambiyansını tek merkezden, güvenli
@@ -15,27 +18,32 @@ class AudioService {
   Future<void> init() async {
     try {
       await _engine.init();
-    } catch (_) {
-      // Ses motoru başlatılamazsa sessiz modda devam edilir.
+    } catch (e) {
+      debugPrint('[AudioService] init hatası: $e');
     }
   }
 
   Future<void> setSfxEnabled(bool enabled) async {
     try {
       await _engine.setSfxEnabled(enabled);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AudioService] setSfxEnabled hatası: $e');
+    }
   }
 
   Future<void> setMusicEnabled(bool enabled) async {
     try {
       await _engine.setMusicEnabled(enabled);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AudioService] setMusicEnabled hatası: $e');
+    }
   }
 
   Future<bool> toggleSfx() async {
     try {
       return await _engine.toggleSfx();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[AudioService] toggleSfx hatası: $e');
       return isSfxEnabled;
     }
   }
@@ -43,8 +51,32 @@ class AudioService {
   Future<bool> toggleMusic() async {
     try {
       return await _engine.toggleMusic();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[AudioService] toggleMusic hatası: $e');
       return isMusicEnabled;
+    }
+  }
+
+  /// Aktif ekran/pencereye göre arka plan müziğini yumuşak geçişle değiştirir.
+  Future<void> setBgmTrack(
+    BgmTrack track, {
+    bool forceRestart = false,
+  }) async {
+    try {
+      await _engine.setBgmTrack(track, forceRestart: forceRestart);
+    } catch (e) {
+      debugPrint('[AudioService] setBgmTrack hatası ($track): $e');
+    }
+  }
+
+  /// Anlaşma, ihale veya büyük başarı anlarında zafer müziği geçişi çalar.
+  Future<void> playTriumphMoment({
+    Duration duration = const Duration(seconds: 12),
+  }) async {
+    try {
+      await _engine.playTriumphMoment(duration: duration);
+    } catch (e) {
+      debugPrint('[AudioService] playTriumphMoment hatası: $e');
     }
   }
 
@@ -52,14 +84,18 @@ class AudioService {
   Future<void> playClick() async {
     try {
       await _engine.playClick();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AudioService] playClick hatası: $e');
+    }
   }
 
   /// Para kazanma, alım-satım ve nakit akışı sesi.
   Future<void> playCashGain() async {
     try {
       await _engine.playPurchaseOrCash();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AudioService] playCashGain hatası: $e');
+    }
   }
 
   /// Mülk alımı / nakit harcama uyumluluk metodu.
@@ -69,21 +105,27 @@ class AudioService {
   Future<void> playUpgrade() async {
     try {
       await _engine.playUpgrade();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AudioService] playUpgrade hatası: $e');
+    }
   }
 
   /// Hafta atlama geçiş sesi.
   Future<void> playWeekTransition() async {
     try {
       await _engine.playWeekTransition();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AudioService] playWeekTransition hatası: $e');
+    }
   }
 
   /// Kriz çıkması, yüksek radar veya rakip hamlesi alarm sesi.
   Future<void> playCrisisAlarm() async {
     try {
       await _engine.playAlert();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AudioService] playCrisisAlarm hatası: $e');
+    }
   }
 
   /// Genel uyarı sesi uyumluluk metodu.
@@ -93,54 +135,73 @@ class AudioService {
   Future<void> playTenderWin() async {
     try {
       await _engine.playReward();
-    } catch (_) {}
+      await _engine.playTriumphMoment();
+    } catch (e) {
+      debugPrint('[AudioService] playTenderWin hatası: $e');
+    }
   }
 
   /// Cezaevine düşme / kilitlenme sesi.
   Future<void> playPrisonLock() async {
     try {
       await _engine.playAlert();
-    } catch (_) {}
+      await _engine.setBgmTrack(BgmTrack.crisis);
+    } catch (e) {
+      debugPrint('[AudioService] playPrisonLock hatası: $e');
+    }
   }
 
   /// Oyun zaferi / büyük başarı sesi.
   Future<void> playVictory() async {
     try {
       await _engine.playReward();
-    } catch (_) {}
+      await _engine.setBgmTrack(BgmTrack.triumph, forceRestart: true);
+    } catch (e) {
+      debugPrint('[AudioService] playVictory hatası: $e');
+    }
   }
 
   /// Ödül / görev tamamlama sesi.
   Future<void> playReward() async {
     try {
       await _engine.playReward();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AudioService] playReward hatası: $e');
+    }
   }
 
   /// Yeni şifreli mesaj bildirim sesi.
   Future<void> playMessageReceived() async {
     try {
       await _engine.playMessageReceived();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AudioService] playMessageReceived hatası: $e');
+    }
   }
 
   /// Hızlı yanıt gönderme sesi.
   Future<void> playQuickReply() async {
     try {
       await _engine.playQuickReply();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AudioService] playQuickReply hatası: $e');
+    }
   }
 
   /// Kriz kapatma sonuç sesi.
   Future<void> playCrisisClosed({required bool isCleanClosure}) async {
     try {
       await _engine.playCrisisClosed(isCleanClosure: isCleanClosure);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AudioService] playCrisisClosed hatası: $e');
+    }
   }
 
   Future<void> dispose() async {
     try {
       await _engine.dispose();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AudioService] dispose hatası: $e');
+    }
   }
 }

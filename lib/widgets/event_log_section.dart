@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/event_log_model.dart';
+import '../services/localization_service.dart';
 
 /// Oyundaki son 15 kritik olayı hafta numarasıyla birlikte şık bir
 /// zaman tüneli (timeline) biçiminde gösteren İstihbarat Arşivi kartı.
@@ -13,6 +14,7 @@ class EventLogSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = LocalizationService.instance;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -26,10 +28,10 @@ class EventLogSection extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'İSTİHBARAT ARŞİVİ (SON 15 OLAY)',
-                  style: TextStyle(
+                  loc.t('log_archive_title'),
+                  style: const TextStyle(
                     fontSize: 11,
                     letterSpacing: 1.1,
                     color: Color(0xFFD4AF37),
@@ -48,9 +50,9 @@ class EventLogSection extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Mülk hamleleri, paravan geçişleri, bölge açılışları, kriz kararları, rakip faaliyetleri ve rütbe yükselişleri.',
-            style: TextStyle(fontSize: 11, color: Colors.white54, height: 1.35),
+          Text(
+            loc.t('log_archive_desc'),
+            style: const TextStyle(fontSize: 11, color: Colors.white54, height: 1.35),
           ),
           const SizedBox(height: 12),
           if (events.isEmpty)
@@ -62,10 +64,10 @@ class EventLogSection extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: const Color(0xFF232937)),
               ),
-              child: const Text(
-                'Henüz kaydedilmiş bir istihbarat olayı yok. İlk hamleni yaptığında zaman tüneli burada dolmaya başlayacak.',
+              child: Text(
+                loc.t('log_archive_empty'),
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 11.5,
                   color: Colors.white54,
                   height: 1.4,
@@ -146,7 +148,7 @@ class EventLogSection extends StatelessWidget {
                           borderRadius: BorderRadius.circular(5),
                         ),
                         child: Text(
-                          'HF ${event.week} • ${event.category.labelTr}',
+                          '${LocalizationService.instance.t('hud_week_short')} ${event.week} • ${event.category.localizedLabel}',
                           style: TextStyle(
                             fontSize: 9,
                             fontWeight: FontWeight.w900,
@@ -159,17 +161,17 @@ class EventLogSection extends StatelessWidget {
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    event.title,
+                    event.localizedTitle,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
                   ),
-                  if (event.detail.isNotEmpty) ...[
+                  if (event.localizedDetail.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
-                      event.detail,
+                      event.localizedDetail,
                       style: const TextStyle(
                         fontSize: 11,
                         color: Colors.white60,

@@ -15,6 +15,7 @@ import '../../models/luxury_asset_model.dart';
 import '../../models/relationship_model.dart';
 import '../../models/scenario_model.dart';
 import '../../models/story_chapter_model.dart';
+import '../../services/alignment_service.dart';
 import '../../services/localization_service.dart';
 import '../../services/perk_service.dart';
 import '../../services/photo_moderation_service.dart';
@@ -41,6 +42,7 @@ class ProfileScreen extends StatefulWidget {
   final List<CompletedStoryRecord> completedStoryRecords;
   final bool showEventLog;
   final GameMode selectedGameMode;
+  final ModeUnlockProgress modeUnlockProgress;
   final StartingScenario selectedScenario;
   final ValueChanged<GameMode>? onGameModeChanged;
   final ValueChanged<StartingScenario>? onScenarioChanged;
@@ -48,6 +50,9 @@ class ProfileScreen extends StatefulWidget {
       onStartNewGameWithMode;
   final VoidCallback? onOpenShareCard;
   final VoidCallback? onOpenEconomyCharts;
+  final VoidCallback? onOpenPhilanthropy;
+  final int philanthropyScore;
+  final PlayerAlignmentInfo? alignmentInfo;
   final double currentBalance;
   final int actionPoints;
   final int totalPrestige;
@@ -94,12 +99,16 @@ class ProfileScreen extends StatefulWidget {
     this.completedStoryRecords = const [],
     this.showEventLog = false,
     this.selectedGameMode = GameMode.standard,
+    this.modeUnlockProgress = const ModeUnlockProgress(),
     this.selectedScenario = StartingScenario.classic,
     this.onGameModeChanged,
     this.onScenarioChanged,
     this.onStartNewGameWithMode,
     this.onOpenShareCard,
     this.onOpenEconomyCharts,
+    this.onOpenPhilanthropy,
+    this.philanthropyScore = 0,
+    this.alignmentInfo,
     this.currentBalance = 0.0,
     this.actionPoints = 0,
     this.totalPrestige = 0,
@@ -387,6 +396,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         isPhotoBusy: _isPhotoBusy,
         selectedScenario: _selectedScenario,
         selectedMode: _selectedMode,
+        modeUnlockProgress: widget.modeUnlockProgress,
+        isVip: widget.isVip,
+        onOpenVipStore: widget.onOpenVipStore,
         activeLanguage: activeLang,
         onAvatarSelected: (i) => setState(() => _selectedAvatar = i),
         onPickPhoto: _pickPhotoForSlot,
@@ -608,7 +620,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                           ),
                           child: Text(
-                            'Prestij: ${widget.totalPrestige} P',
+                            loc.tf('profile_prestige_label', {
+                              'val': '${widget.totalPrestige}',
+                            }),
                             style: const TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w900,
@@ -776,8 +790,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             children: [
                               Text(
                                 widget.isVip
-                                    ? 'VIP / DESTEKÇİ ÜYELİK AKTİF'
-                                    : 'VIP / DESTEKÇİ PAKETİ',
+                                    ? loc.t('profile_vip_active')
+                                    : loc.t('profile_vip_pack'),
                                 style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w900,
@@ -786,8 +800,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                               Text(
                                 widget.isVip
-                                    ? 'Tüm ödüller beklemeden anlık • Altın tema çerçevesi aktif'
-                                    : 'Reklamsız anlık ödüller, VIP rozeti ve altın tema çerçevesi',
+                                    ? loc.t('profile_vip_active_sub')
+                                    : loc.t('profile_vip_pack_sub'),
                                 style: const TextStyle(
                                   fontSize: 10,
                                   color: Colors.white60,
@@ -848,9 +862,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   onPressed: widget.onOpenEconomyCharts,
                   icon: const Icon(Icons.analytics_rounded, size: 16),
-                  label: const Text(
-                    'EKONOMİ & VARLIK ANALİZİ (GRAFİKLER)',
-                    style: TextStyle(
+                  label: Text(
+                    loc.t('profile_economy_btn'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (widget.onOpenPhilanthropy != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 38,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF86EFAC),
+                    backgroundColor: const Color(0xFF0E211B),
+                    side: const BorderSide(color: Color(0xFF4ADE80)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onPressed: widget.onOpenPhilanthropy,
+                  icon: const Icon(Icons.volunteer_activism_rounded, size: 16),
+                  label: Text(
+                    loc.tf('profile_philanthropy_btn', {
+                      'score': '${widget.philanthropyScore}',
+                    }),
+                    style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 0.5,
@@ -863,11 +905,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 14),
               _buildRankBadgeCard(widget.currentRank!),
             ],
+            if (widget.alignmentInfo != null) ...[
+              const SizedBox(height: 10),
+              _buildAlignmentBadgeCard(widget.alignmentInfo!),
+            ],
             const SizedBox(height: 14),
-            const Text(
-              'Yedek Simge Avatarı Seç',
+            Text(
+              loc.t('profile_backup_avatar'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.white70),
+              style: const TextStyle(fontSize: 12, color: Colors.white70),
             ),
             const SizedBox(height: 10),
             Wrap(
@@ -944,8 +990,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               controller: _fullNameController,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                labelText: 'Ad Soyad (Resmi Kimlik)',
-                hintText: 'Örn: Ahmet Yılmaz',
+                labelText: loc.t('field_full_name_label'),
+                hintText: loc.t('field_full_name_hint'),
                 prefixIcon:
                     const Icon(Icons.badge_outlined, color: Color(0xFFD4AF37)),
                 filled: true,
@@ -961,8 +1007,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               controller: _codenameController,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                labelText: 'Takma Ad / Kod Adı (Yeraltı)',
-                hintText: 'Örn: KARA ŞAHİN',
+                labelText: loc.t('field_codename_label'),
+                hintText: loc.t('field_codename_hint'),
                 prefixIcon:
                     const Icon(Icons.masks_outlined, color: Color(0xFFC0392B)),
                 filled: true,
@@ -985,6 +1031,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 16),
               GameModeSelector(
                 selectedMode: _selectedMode,
+                unlockProgress: widget.modeUnlockProgress,
+                isVip: widget.isVip,
+                onOpenVipStore: widget.onOpenVipStore,
                 onModeSelected: (mode) {
                   setState(() => _selectedMode = mode);
                   widget.onGameModeChanged?.call(mode);
@@ -1026,7 +1075,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onPressed: _showNewGameModeDialog,
                 icon: const Icon(Icons.restart_alt_rounded, size: 18),
                 label: Text(
-                  'YENİ OYUN / MOD DEĞİŞTİR (${widget.selectedGameMode.shortTag})',
+                  loc.tf('profile_new_game_btn', {
+                    'mode': widget.selectedGameMode.shortTag,
+                  }),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -1087,7 +1138,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 12),
                   GameModeSelector(
                     selectedMode: chosen,
-                    headerTitle: 'OYUN MODU',
+                    unlockProgress: widget.modeUnlockProgress,
+                    isVip: widget.isVip,
+                    onOpenVipStore: () {
+                      Navigator.of(ctx).pop(false);
+                      widget.onOpenVipStore?.call();
+                    },
                     onModeSelected: (mode) =>
                         setDialogState(() => chosen = mode),
                   ),
@@ -1267,7 +1323,99 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _buildAlignmentBadgeCard(PlayerAlignmentInfo alignment) {
+    final loc = LocalizationService.instance;
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: const Color(0xFF131823),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: alignment.color.withValues(alpha: 0.65),
+          width: 1.1,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: alignment.color.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(alignment.icon, size: 18, color: alignment.color),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  loc.t('profile_alignment_header'),
+                  style: const TextStyle(
+                    fontSize: 8.8,
+                    letterSpacing: 1.0,
+                    color: Colors.white54,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  alignment.title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    color: alignment.color,
+                  ),
+                ),
+                Text(
+                  alignment.subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: Colors.white60,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                loc.tf('profile_dark_count', {
+                  'count': '${alignment.darkChoices}',
+                }),
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 9.2,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFFFF6B6B),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                loc.tf('profile_clean_count', {
+                  'count': '${alignment.cleanChoices}',
+                }),
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 9.2,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF38BDF8),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildRankBadgeCard(RankInfo rank) {
+    final loc = LocalizationService.instance;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1302,9 +1450,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'GÜNCEL RÜTBE / UNVAN',
-                      style: TextStyle(
+                    Text(
+                      loc.t('profile_rank_header'),
+                      style: const TextStyle(
                         fontSize: 9,
                         letterSpacing: 1.1,
                         color: Colors.white54,
@@ -1312,7 +1460,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     Text(
-                      rank.title,
+                      rank.localizedTitle,
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
@@ -1330,7 +1478,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   border: Border.all(color: rank.color.withValues(alpha: 0.55)),
                 ),
                 child: Text(
-                  'Kademe ${rank.tier + 1}/5',
+                  loc.tf('profile_rank_tier', {'tier': '${rank.tier + 1}'}),
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.bold,
@@ -1352,16 +1500,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            rank.nextRequirementHint,
+            rank.localizedNextHint,
             style: const TextStyle(fontSize: 10.5, color: Colors.white60),
           ),
           if (widget.activePerks.isNotEmpty) ...[
             const SizedBox(height: 10),
             const Divider(color: Color(0xFF252D3D), height: 1),
             const SizedBox(height: 8),
-            const Text(
-              'AKTİF RÜTBE YETENEKLERİ',
-              style: TextStyle(
+            Text(
+              loc.t('profile_active_perks'),
+              style: const TextStyle(
                 fontSize: 9,
                 letterSpacing: 1.0,
                 fontWeight: FontWeight.bold,

@@ -3,6 +3,7 @@ import '../../core/utils/money_formatter.dart';
 import '../../data/models/asset_model.dart';
 import '../../models/market_asset_model.dart';
 import '../../services/economy_cycle_service.dart';
+import '../../services/localization_service.dart';
 import '../../widgets/dialog_cover_banner.dart';
 import '../../widgets/price_sparkline.dart';
 
@@ -50,6 +51,8 @@ class _MarketScreenState extends State<MarketScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = LocalizationService.instance;
+    final wkUnit = loc.isEnglish ? 'wk' : 'hf';
     double totalMarketValue = 0.0;
     double totalCostBasis = 0.0;
     for (final asset in widget.assets) {
@@ -74,14 +77,17 @@ class _MarketScreenState extends State<MarketScreen> {
         // Borsa / Kara Borsa Sinematik Üst Banner (feat_blackmarket.jpg + karanlık overlay)
         DialogCoverBanner(
           imagePath: FeatureCoverAssets.blackmarket,
-          badgeText: _isBlackMarket ? 'KARA BORSA • İZSİZ' : 'BORSA TERMİNALİ',
-          rightBadgeText: '${widget.economicCycle.shortTag} • ${widget.cycleWeeksRemaining}hf',
+          badgeText: _isBlackMarket
+              ? loc.t('mkt_badge_black')
+              : loc.t('mkt_badge_official'),
+          rightBadgeText:
+              '${widget.economicCycle.localizedShortTag} • ${widget.cycleWeeksRemaining}$wkUnit',
           title: _isBlackMarket
-              ? 'Yeraltı & Kara Borsa Kanalı'
-              : 'Gölge Borsa & Emtia Piyasası',
+              ? loc.t('mkt_title_black')
+              : loc.t('mkt_title_official'),
           subtitle: _isBlackMarket
-              ? '%20 primli ama Devlet Radarını artırmaz; satış geliri İzli Para olur.'
-              : 'Resmi Kur: Daha ucuz ancak her alım kayda geçer (Radar +).',
+              ? loc.t('mkt_sub_black')
+              : loc.t('mkt_sub_official'),
           accentColor: _isBlackMarket
               ? const Color(0xFFC084FC)
               : const Color(0xFFD4AF37),
@@ -97,16 +103,22 @@ class _MarketScreenState extends State<MarketScreen> {
           children: [
             Expanded(
               child: SegmentedButton<bool>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: false,
-                    label: Text('Resmi Kur', style: TextStyle(fontSize: 12)),
-                    icon: Icon(Icons.account_balance, size: 16),
+                    label: Text(
+                      loc.t('mkt_official_rate'),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    icon: const Icon(Icons.account_balance, size: 16),
                   ),
                   ButtonSegment(
                     value: true,
-                    label: Text('Kara Borsa', style: TextStyle(fontSize: 12)),
-                    icon: Icon(Icons.visibility_off, size: 16),
+                    label: Text(
+                      loc.t('mkt_black_market'),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    icon: const Icon(Icons.visibility_off, size: 16),
                   ),
                 ],
                 selected: {_isBlackMarket},
@@ -148,7 +160,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 backgroundColor: const Color(0xFFD4AF37),
                 foregroundColor: Colors.black,
               ),
-              tooltip: '1 Hafta İlerle (Fiyatları Güncelle)',
+              tooltip: loc.t('mkt_next_week_tooltip'),
               onPressed: widget.onNextTurn,
               icon: const Icon(Icons.fast_forward),
             ),
@@ -181,7 +193,7 @@ class _MarketScreenState extends State<MarketScreen> {
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    '${widget.economicCycle.title} (${widget.cycleWeeksRemaining} hf)',
+                    '${widget.economicCycle.localizedTitle} (${widget.cycleWeeksRemaining} $wkUnit)',
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
@@ -216,7 +228,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 onPressed: widget.onOpenBank,
                 icon: const Icon(Icons.account_balance_rounded, size: 13),
                 label: Text(
-                  widget.hasActiveLoan ? 'Banka (Borç)' : 'Banka',
+                  widget.hasActiveLoan ? loc.t('mkt_bank_debt') : loc.t('mkt_bank'),
                   style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
@@ -249,8 +261,10 @@ class _MarketScreenState extends State<MarketScreen> {
                   icon: const Icon(Icons.gavel_rounded, size: 13),
                   label: Text(
                     widget.isAuctionOpen
-                        ? 'Müzayede!'
-                        : 'Müzayede (${widget.weeksUntilAuction}hf)',
+                        ? loc.t('mkt_auction_open')
+                        : loc.tf('mkt_auction_wait', {
+                            'weeks': '${widget.weeksUntilAuction}',
+                          }),
                     style: const TextStyle(
                       fontSize: 9.5,
                       fontWeight: FontWeight.w900,
@@ -276,9 +290,9 @@ class _MarketScreenState extends State<MarketScreen> {
                   ),
                   onPressed: widget.onOpenTenders,
                   icon: const Icon(Icons.domain_verification_rounded, size: 13),
-                  label: const Text(
-                    'İhaleler',
-                    style: TextStyle(
+                  label: Text(
+                    loc.t('mkt_tenders'),
+                    style: const TextStyle(
                       fontSize: 9.8,
                       fontWeight: FontWeight.w900,
                     ),
@@ -303,9 +317,9 @@ class _MarketScreenState extends State<MarketScreen> {
                   ),
                   onPressed: widget.onOpenCharts,
                   icon: const Icon(Icons.analytics_rounded, size: 13),
-                  label: const Text(
-                    'Grafikler',
-                    style: TextStyle(
+                  label: Text(
+                    loc.t('mkt_charts'),
+                    style: const TextStyle(
                       fontSize: 9.8,
                       fontWeight: FontWeight.w900,
                     ),
@@ -337,7 +351,7 @@ class _MarketScreenState extends State<MarketScreen> {
               final selected = _selectedFilter == cat;
               return ChoiceChip(
                 label: Text(
-                  cat,
+                  loc.t('mkt_cat_$cat'),
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.bold,
@@ -410,6 +424,7 @@ class _MarketScreenState extends State<MarketScreen> {
     required double totalPnlPercent,
     required double totalPnlValue,
   }) {
+    final loc = LocalizationService.instance;
     final isProfit = totalPnlPercent >= 0;
     final pnlColor = isProfit
         ? const Color(0xFF4ADE80)
@@ -432,9 +447,9 @@ class _MarketScreenState extends State<MarketScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'PORTFÖY ÖZETİ • TOPLAM DEĞER',
-                  style: TextStyle(
+                Text(
+                  loc.t('mkt_portfolio_summary'),
+                  style: const TextStyle(
                     fontSize: 9,
                     letterSpacing: 0.9,
                     color: Colors.white54,
@@ -460,9 +475,9 @@ class _MarketScreenState extends State<MarketScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const Text(
-                'GENEL KÂR / ZARAR',
-                style: TextStyle(
+              Text(
+                loc.t('mkt_total_pnl'),
+                style: const TextStyle(
                   fontSize: 9,
                   letterSpacing: 0.8,
                   color: Colors.white54,
@@ -471,9 +486,9 @@ class _MarketScreenState extends State<MarketScreen> {
               ),
               const SizedBox(height: 2),
               if (!hasPortfolio)
-                const Text(
-                  'Portföy Boş',
-                  style: TextStyle(
+                Text(
+                  loc.t('mkt_portfolio_empty'),
+                  style: const TextStyle(
                     fontSize: 12,
                     color: Colors.white38,
                     fontWeight: FontWeight.w600,
@@ -579,6 +594,7 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   Widget _buildAssetTerminalCard(AssetModel asset) {
+    final loc = LocalizationService.instance;
     final unitPrice = _isBlackMarket ? asset.blackMarketPrice : asset.currentPrice;
     final isUp = asset.changePercent >= 0;
     final hasOwned = asset.ownedQuantity >= 1;
@@ -650,9 +666,9 @@ class _MarketScreenState extends State<MarketScreen> {
                                       .withValues(alpha: 0.7),
                                 ),
                               ),
-                              child: const Text(
-                                'RİSKLİ',
-                                style: TextStyle(
+                              child: Text(
+                                loc.t('mkt_risky_badge'),
+                                style: const TextStyle(
                                   fontSize: 8,
                                   fontWeight: FontWeight.w900,
                                   color: Color(0xFFFF6B6B),
@@ -664,7 +680,7 @@ class _MarketScreenState extends State<MarketScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${asset.tickerSymbol} • ${asset.category} (${asset.unit})',
+                        '${loc.tickerSymbolForAsset(asset.id, asset.tickerSymbol)} • ${asset.category} (${asset.unit})',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -740,7 +756,10 @@ class _MarketScreenState extends State<MarketScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Elde: $ownedInt • Ort: ${MoneyFormatter.formatTl(asset.averageCost)}',
+                        loc.tf('mkt_owned_avg', {
+                          'qty': '$ownedInt',
+                          'avg': MoneyFormatter.formatTl(asset.averageCost),
+                        }),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -799,9 +818,12 @@ class _MarketScreenState extends State<MarketScreen> {
                       onPressed: hasOwned
                           ? () => widget.onSell(asset, 1, _isBlackMarket)
                           : null,
-                      child: const FittedBox(
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text('Sat x1', style: TextStyle(fontSize: 10.8)),
+                        child: Text(
+                          loc.t('mkt_sell_1'),
+                          style: const TextStyle(fontSize: 10.8),
+                        ),
                       ),
                     ),
                   ),
@@ -827,11 +849,11 @@ class _MarketScreenState extends State<MarketScreen> {
                       onPressed: hasOwned
                           ? () => widget.onSell(asset, ownedInt, _isBlackMarket)
                           : null,
-                      child: const FittedBox(
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Hepsi',
-                          style: TextStyle(
+                          loc.t('mkt_sell_all'),
+                          style: const TextStyle(
                             fontSize: 10.8,
                             fontWeight: FontWeight.w700,
                           ),
@@ -854,11 +876,11 @@ class _MarketScreenState extends State<MarketScreen> {
                         ),
                       ),
                       onPressed: () => widget.onBuy(asset, 1, _isBlackMarket),
-                      child: const FittedBox(
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Al x1',
-                          style: TextStyle(
+                          loc.t('mkt_buy_1'),
+                          style: const TextStyle(
                             fontSize: 10.8,
                             fontWeight: FontWeight.bold,
                           ),
@@ -881,11 +903,11 @@ class _MarketScreenState extends State<MarketScreen> {
                         ),
                       ),
                       onPressed: () => widget.onBuy(asset, 5, _isBlackMarket),
-                      child: const FittedBox(
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Al x5',
-                          style: TextStyle(
+                          loc.t('mkt_buy_5'),
+                          style: const TextStyle(
                             fontSize: 10.8,
                             fontWeight: FontWeight.bold,
                           ),
@@ -916,7 +938,11 @@ class _MarketScreenState extends State<MarketScreen> {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          maxAffordable >= 1 ? 'Maks ($maxAffordable)' : 'Maks',
+                          maxAffordable >= 1
+                              ? loc.tf('mkt_buy_max_qty', {
+                                  'qty': '$maxAffordable',
+                                })
+                              : loc.t('mkt_buy_max'),
                           style: const TextStyle(
                             fontSize: 10.4,
                             fontWeight: FontWeight.w900,

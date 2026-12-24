@@ -20,6 +20,20 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/images/app_icon.png"
+  min_sdk_android: 21
+  adaptive_icon_background: "#0B0F17"
+  adaptive_icon_foreground: "assets/images/app_icon.png"
+  web:
+    generate: true
+    image_path: "assets/images/app_icon.png"
+    background_color: "#0B0F17"
+    theme_color: "#0B0F17"
 
 flutter:
   uses-material-design: true
@@ -70,4 +84,23 @@ flutter:
     - assets/images/net_cemil_bey.jpg
     - assets/images/sec_night_watch.jpg
     - assets/images/sec_bodyguard.jpg
+    - assets/images/serdar_ozturk.jpg
+    - assets/images/nazli_karahan.jpg
+    - assets/images/savci_emre.jpg
+    - assets/images/kaptan_murat.jpg
+    - assets/images/karsi_operasyonlar.jpg
+    - assets/images/hayirseverlik_vakif.jpg
+    - assets/images/golge_secim_fonu.jpg
+    - assets/images/app_icon.png
     - assets/sounds/
+    - assets/sounds/sfx_click.wav
+    - assets/sounds/sfx_cash.wav
+    - assets/sounds/sfx_upgrade.wav
+    - assets/sounds/sfx_week.wav
+    - assets/sounds/sfx_alert.wav
+    - assets/sounds/sfx_reward.wav
+    - assets/sounds/music_ambient.wav
+    - assets/sounds/bgm_main.mp3
+    - assets/sounds/bgm_crisis.mp3
+    - assets/sounds/bgm_triumph.mp3
+    - assets/sounds/Unlit_Streets.mp3

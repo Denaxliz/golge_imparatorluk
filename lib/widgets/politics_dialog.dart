@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
+import '../data/models/region_model.dart';
+import '../models/municipality_model.dart';
 import '../models/politics_model.dart';
+import '../services/localization_service.dart';
 import 'dialog_cover_banner.dart';
 
 /// Oyuncunun 8 haftalık seçim döngüsünde gölgeden aday fonlayabildiği
@@ -11,6 +14,7 @@ class PoliticsDialog extends StatelessWidget {
   final double currentNetwork;
   final int actionPoints;
   final PoliticsStateModel state;
+  final List<RegionModel> regions;
 
   const PoliticsDialog({
     super.key,
@@ -19,6 +23,7 @@ class PoliticsDialog extends StatelessWidget {
     required this.currentNetwork,
     required this.actionPoints,
     required this.state,
+    this.regions = const [],
   });
 
   /// Kullanıcı bir adayı fonlamayı seçerse o adayı, kapatırsa `null` döner.
@@ -29,6 +34,7 @@ class PoliticsDialog extends StatelessWidget {
     required double currentNetwork,
     required int actionPoints,
     required PoliticsStateModel state,
+    List<RegionModel> regions = const [],
   }) {
     return showDialog<PoliticalCandidateType>(
       context: context,
@@ -39,12 +45,14 @@ class PoliticsDialog extends StatelessWidget {
         currentNetwork: currentNetwork,
         actionPoints: actionPoints,
         state: state,
+        regions: regions,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final loc = LocalizationService.instance;
     final weeksLeft = state.weeksUntilNextElection(currentWeek);
     final hasActiveTerm = state.hasActiveTermAt(currentWeek);
     final hasAp = actionPoints > 0;
@@ -70,13 +78,15 @@ class PoliticsDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               DialogCoverBanner(
-                imagePath: FeatureCoverAssets.politics,
-                badgeText: 'SİYASET MASASI',
-                rightBadgeText: 'SEÇİME $weeksLeft HF',
-                title: 'Gölge Seçim Fonu',
-                subtitle: 'Her 8 haftada bir sandık • İktidarı perde arkasından belirle',
+                imagePath: FeatureCoverAssets.electionFund,
+                badgeText: loc.t('politics_badge'),
+                rightBadgeText:
+                    loc.tf('politics_weeks_left', {'weeks': '$weeksLeft'}),
+                title: loc.t('politics_title'),
+                subtitle: loc.t('politics_subtitle'),
                 accentColor: const Color(0xFFD4AF37),
                 fallbackIcon: Icons.how_to_vote_rounded,
+                height: 136,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
@@ -106,8 +116,14 @@ class PoliticsDialog extends StatelessWidget {
                           children: [
                             Text(
                               state.didWinActiveTerm
-                                  ? 'AKTİF İKTİDAR BONUSU (${state.activeTermUntilWeek - currentWeek + 1} hf kaldı)'
-                                  : 'SEÇİM KAYBI BASKISI (${state.activeTermUntilWeek - currentWeek + 1} hf kaldı)',
+                                  ? loc.tf('politics_win_term', {
+                                      'weeks':
+                                          '${state.activeTermUntilWeek - currentWeek + 1}',
+                                    })
+                                  : loc.tf('politics_loss_term', {
+                                      'weeks':
+                                          '${state.activeTermUntilWeek - currentWeek + 1}',
+                                    }),
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w900,
@@ -134,9 +150,9 @@ class PoliticsDialog extends StatelessWidget {
                       const SizedBox(height: 12),
                     ],
 
-                    const Text(
-                      'Gölgede kalarak bir adayı gizlice fonla. Her fonlama kazanma şansını artırır:',
-                      style: TextStyle(
+                    Text(
+                      loc.t('politics_intro'),
+                      style: const TextStyle(
                         fontSize: 11,
                         color: Colors.white60,
                         height: 1.35,
@@ -153,6 +169,10 @@ class PoliticsDialog extends StatelessWidget {
                       if (candidate != PoliticalCandidateType.values.last)
                         const SizedBox(height: 10),
                     ],
+                    if (regions.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      _buildMunicipalitySection(),
+                    ],
                     const SizedBox(height: 14),
                     OutlinedButton(
                       style: OutlinedButton.styleFrom(
@@ -164,7 +184,7 @@ class PoliticsDialog extends StatelessWidget {
                         ),
                       ),
                       onPressed: () => Navigator.of(context).pop(null),
-                      child: const Text('Kapat'),
+                      child: Text(loc.t('close')),
                     ),
                   ],
                 ),
@@ -172,6 +192,107 @@ class PoliticsDialog extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildMunicipalitySection() {
+    final loc = LocalizationService.instance;
+    final unlocked = regions
+        .where((r) => currentNetwork >= r.requiredNetwork)
+        .toList();
+    final displayList = unlocked.isNotEmpty ? unlocked : regions.take(2).toList();
+
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141925),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFF2DD4BF).withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.location_city_rounded,
+                size: 15,
+                color: Color(0xFF2DD4BF),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  loc.t('muni_header'),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    letterSpacing: 0.9,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF2DD4BF),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            loc.t('muni_desc'),
+            style: const TextStyle(fontSize: 9.6, color: Colors.white60, height: 1.3),
+          ),
+          const SizedBox(height: 8),
+          for (int i = 0; i < displayList.length; i++) ...[
+            Builder(
+              builder: (_) {
+                final r = displayList[i];
+                final relColor =
+                    MunicipalityHelper.statusColor(r.municipalityRelation);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            r.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.8,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '%${r.municipalityPercent} • ${MunicipalityHelper.statusLabel(r.municipalityRelation)}',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            color: relColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: r.municipalityRelation.clamp(0.0, 1.0),
+                        minHeight: 4.5,
+                        backgroundColor: const Color(0xFF0C1018),
+                        valueColor: AlwaysStoppedAnimation<Color>(relColor),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            if (i < displayList.length - 1) const SizedBox(height: 7),
+          ],
+        ],
       ),
     );
   }

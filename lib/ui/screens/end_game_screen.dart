@@ -10,6 +10,9 @@ class EndGameScreen extends StatefulWidget {
   final String title;
   final String description;
   final EndGameStatsModel stats;
+  final ModeUnlockProgress modeUnlockProgress;
+  final bool isVip;
+  final VoidCallback? onOpenVipStore;
   final ValueChanged<GameMode> onRestart;
 
   const EndGameScreen({
@@ -18,6 +21,9 @@ class EndGameScreen extends StatefulWidget {
     required this.title,
     required this.description,
     required this.stats,
+    this.modeUnlockProgress = const ModeUnlockProgress(),
+    this.isVip = false,
+    this.onOpenVipStore,
     required this.onRestart,
   });
 
@@ -31,7 +37,10 @@ class _EndGameScreenState extends State<EndGameScreen> {
   @override
   void initState() {
     super.initState();
-    _nextGameMode = widget.stats.gameMode;
+    _nextGameMode = widget.modeUnlockProgress
+            .isModeUnlocked(widget.stats.gameMode, isVip: widget.isVip)
+        ? widget.stats.gameMode
+        : GameMode.standard;
   }
 
   @override
@@ -216,16 +225,26 @@ class _EndGameScreenState extends State<EndGameScreen> {
                             icon: stats.highestRank.icon,
                             iconColor: stats.highestRank.color,
                             label: l10n.t('end_highest_rank'),
-                            value: stats.highestRank.title,
+                            value: stats.highestRank.localizedTitle,
                             valueColor: stats.highestRank.color,
                           ),
+                          if (stats.alignmentInfo != null) ...[
+                            const SizedBox(height: 9),
+                            _buildReportRow(
+                              icon: stats.alignmentInfo!.icon,
+                              iconColor: stats.alignmentInfo!.color,
+                              label: l10n.t('profile_alignment_header'),
+                              value: stats.alignmentInfo!.title,
+                              valueColor: stats.alignmentInfo!.color,
+                            ),
+                          ],
                           const SizedBox(height: 9),
                           _buildReportRow(
                             icon: Icons.trending_up_rounded,
                             iconColor: const Color(0xFF4ADE80),
                             label: l10n.t('end_peak_income'),
                             value:
-                                '+${MoneyFormatter.format(stats.peakWeeklyIncome)}/hf',
+                                '+${MoneyFormatter.format(stats.peakWeeklyIncome)}${l10n.perWeekSuffix}',
                             valueColor: const Color(0xFF4ADE80),
                           ),
                           const SizedBox(height: 9),
@@ -280,6 +299,9 @@ class _EndGameScreenState extends State<EndGameScreen> {
                     // Yeni Oyun Modu Seçimi
                     GameModeSelector(
                       selectedMode: _nextGameMode,
+                      unlockProgress: widget.modeUnlockProgress,
+                      isVip: widget.isVip,
+                      onOpenVipStore: widget.onOpenVipStore,
                       headerTitle: l10n.t('end_select_next_mode'),
                       onModeSelected: (mode) {
                         setState(() => _nextGameMode = mode);

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../services/alignment_service.dart';
 
 /// Kriz dosyasının ciddiyet seviyesi.
 enum CrisisSeverity {
@@ -51,6 +52,10 @@ class CrisisChoice {
   final double inflationDelta;
   final double networkDelta;
   final double loyaltyDelta;
+  final MoralPathType pathType;
+  final int philanthropyDelta;
+  final int policeDelta;
+  final int rivalSuppressWeeks;
 
   const CrisisChoice({
     required this.label,
@@ -61,6 +66,10 @@ class CrisisChoice {
     this.inflationDelta = 0,
     this.networkDelta = 0,
     this.loyaltyDelta = 0,
+    this.pathType = MoralPathType.neutral,
+    this.philanthropyDelta = 0,
+    this.policeDelta = 0,
+    this.rivalSuppressWeeks = 0,
   });
 }
 

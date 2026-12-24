@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../models/advisor_model.dart';
+import '../services/localization_service.dart';
 
 /// Kurmay ekibi üzerinde yapılabilecek eylem türleri.
 enum AdvisorActionType {
@@ -69,6 +70,8 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = LocalizationService.instance;
+    final en = loc.isEnglish;
     final hiredCount = widget.advisors.where((a) => a.isHired).length;
     final totalSalary = widget.advisors.fold<double>(
       0.0,
@@ -115,9 +118,9 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'GÖLGE KURMAYLAR EKİBİ',
-                          style: TextStyle(
+                        Text(
+                          en ? 'SHADOW ADVISOR COUNCIL' : 'GÖLGE KURMAYLAR EKİBİ',
+                          style: const TextStyle(
                             fontSize: 13,
                             letterSpacing: 1.0,
                             fontWeight: FontWeight.w900,
@@ -125,7 +128,9 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
                           ),
                         ),
                         Text(
-                          'Aktif: $hiredCount/4 • Maaş: ${MoneyFormatter.formatTl(totalSalary)}/hf • Sadakat <%30 sızıntı riski!',
+                          en
+                              ? 'Active: $hiredCount/4 • Salary: ${MoneyFormatter.formatTl(totalSalary)}/wk • Loyalty <30% leak risk!'
+                              : 'Aktif: $hiredCount/4 • Maaş: ${MoneyFormatter.formatTl(totalSalary)}/hf • Sadakat <%30 sızıntı riski!',
                           style: const TextStyle(
                             fontSize: 9.8,
                             color: Colors.white60,
@@ -163,7 +168,7 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
                   ),
                 ),
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Kapat'),
+                child: Text(en ? 'Close' : 'Kapat'),
               ),
             ),
           ],
@@ -172,8 +177,102 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
     );
   }
 
-  Widget _buildAdvisorCard(AdvisorModel adv) {
+  Widget _buildPortraitBox(AdvisorModel adv) {
     final accent = adv.accentColor;
+    final fallbackBox = Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(adv.icon, size: 22, color: accent),
+    );
+
+    return Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: adv.hasLeakRisk
+              ? const Color(0xFFFF4D4F)
+              : accent.withValues(alpha: adv.isHired ? 0.85 : 0.45),
+          width: 1.3,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: 0.14),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(11),
+        child: Image.asset(
+          adv.imagePath,
+          width: 52,
+          height: 52,
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          errorBuilder: (_, _, _) => fallbackBox,
+        ),
+      ),
+    );
+  }
+
+  String _localizedRoleTitle(AdvisorModel adv, bool en) {
+    if (!en) return adv.roleTitle;
+    switch (adv.role) {
+      case AdvisorRole.accountant:
+        return 'Financial Advisor';
+      case AdvisorRole.mediaMogul:
+        return 'Media Mogul';
+      case AdvisorRole.legalMole:
+        return 'Legal / Police Mole';
+      case AdvisorRole.logisticsChief:
+        return 'Logistics Chief';
+    }
+  }
+
+  String _localizedDescription(AdvisorModel adv, bool en) {
+    if (!en) return adv.isHired ? adv.currentEffectText : adv.perkTemplate;
+    if (!adv.isHired) {
+      switch (adv.role) {
+        case AdvisorRole.accountant:
+          return 'Expands laundering capacity and reduces commission fees.';
+        case AdvisorRole.mediaMogul:
+          return 'Suppresses weekly Radar gain and grants Prestige each week.';
+        case AdvisorRole.legalMole:
+          return 'Reduces crisis penalties and shortens potential prison time.';
+        case AdvisorRole.logisticsChief:
+          return 'Boosts weekly income of all active properties per level.';
+      }
+    }
+    switch (adv.role) {
+      case AdvisorRole.accountant:
+        final capPct = adv.level * 18;
+        final feePct = (10 - adv.level).clamp(5, 10);
+        return 'Laundering +$capPct% • Laundering fee $feePct%';
+      case AdvisorRole.mediaMogul:
+        final radarCut = (adv.level * 3).clamp(0, 15);
+        final prestige = adv.level * 3;
+        return 'Radar gain -$radarCut% (max 15%) • +$prestige Prestige/wk';
+      case AdvisorRole.legalMole:
+        final cutWeeks = adv.level >= 3 ? 2 : 1;
+        final crisisCut = adv.level * 4;
+        return 'Crisis penalty -$crisisCut% • Prison -$cutWeeks wk';
+      case AdvisorRole.logisticsChief:
+        final incPct = adv.level * 4;
+        return 'All property income +$incPct% (max +20%)';
+    }
+  }
+
+  Widget _buildAdvisorCard(AdvisorModel adv) {
+    final en = LocalizationService.instance.isEnglish;
+    final accent = adv.accentColor;
+    final roleTitle = _localizedRoleTitle(adv, en);
     final loyaltyPct = adv.loyalty.round();
     final loyaltyColor = adv.hasLeakRisk
         ? const Color(0xFFFF4D4F)
@@ -202,16 +301,8 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
         children: [
           Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(adv.icon, size: 19, color: accent),
-              ),
-              const SizedBox(width: 9),
+              _buildPortraitBox(adv),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -230,6 +321,7 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
                             ),
                           ),
                         ),
+                        const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
@@ -241,8 +333,8 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
                           ),
                           child: Text(
                             adv.isHired
-                                ? 'Sv.${adv.level}/${AdvisorModel.maxLevel}'
-                                : adv.roleTitle.toUpperCase(),
+                                ? '${en ? "Lv" : "Sv"}.${adv.level}/${AdvisorModel.maxLevel}'
+                                : roleTitle.toUpperCase(),
                             style: TextStyle(
                               fontSize: 8.5,
                               fontWeight: FontWeight.w900,
@@ -252,8 +344,11 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 2),
                     Text(
-                      '${adv.roleTitle} • Maaş: ${MoneyFormatter.formatTl(adv.isHired ? adv.weeklySalary : adv.baseWeeklySalary)}/hf',
+                      '$roleTitle • ${en ? "Salary" : "Maaş"}: ${MoneyFormatter.formatTl(adv.isHired ? adv.weeklySalary : adv.baseWeeklySalary)}/${en ? "wk" : "hf"}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 10,
                         color: Colors.white60,
@@ -264,9 +359,9 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 7),
           Text(
-            adv.isHired ? adv.currentEffectText : adv.perkTemplate,
+            _localizedDescription(adv, en),
             style: TextStyle(
               fontSize: 10.5,
               color: adv.isHired ? accent : Colors.white70,
@@ -279,7 +374,7 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Sadakat: %$loyaltyPct',
+                  en ? 'Loyalty: $loyaltyPct%' : 'Sadakat: %$loyaltyPct',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
@@ -287,9 +382,9 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
                   ),
                 ),
                 if (adv.hasLeakRisk)
-                  const Text(
-                    'KUZGUN\'A SIZINTI RİSKİ!',
-                    style: TextStyle(
+                  Text(
+                    en ? 'LEAK RISK TO KUZGUN!' : 'KUZGUN\'A SIZINTI RİSKİ!',
+                    style: const TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w900,
                       color: Color(0xFFFF4D4F),
@@ -336,8 +431,8 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
                         fit: BoxFit.scaleDown,
                         child: Text(
                           adv.canPromote
-                              ? 'Terfi • ${MoneyFormatter.formatTl(adv.promoteCost)}'
-                              : 'Maks. Sv.5',
+                              ? '${en ? "Promote" : "Terfi"} • ${MoneyFormatter.formatTl(adv.promoteCost)}'
+                              : (en ? 'Max Lv.5' : 'Maks. Sv.5'),
                           style: const TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w900,
@@ -368,7 +463,7 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'İkramiye • ${MoneyFormatter.formatTl(adv.bonusCost)}',
+                          '${en ? "Bonus" : "İkramiye"} • ${MoneyFormatter.formatTl(adv.bonusCost)}',
                           style: const TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
@@ -419,7 +514,7 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
                     : null,
                 icon: const Icon(Icons.person_add_alt_1_rounded, size: 14),
                 label: Text(
-                  'Kadroya Al • ${MoneyFormatter.formatTl(adv.hireCost)}',
+                  '${en ? "Hire Advisor" : "Kadroya Al"} • ${MoneyFormatter.formatTl(adv.hireCost)}',
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w900,

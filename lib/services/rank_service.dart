@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'localization_service.dart';
 
 /// Oyuncunun güncel rütbe / unvan bilgisini taşır.
 class RankInfo {
@@ -17,6 +18,12 @@ class RankInfo {
   });
 
   bool get isMaxRank => tier >= 4;
+
+  String get localizedTitle =>
+      LocalizationService.instance.t('rank_${tier}_title');
+
+  String get localizedNextHint =>
+      LocalizationService.instance.t('rank_${tier}_hint');
 }
 
 /// Haftalık gelire ve %100 kontrol edilen bölge sayısına göre

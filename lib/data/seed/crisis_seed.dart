@@ -1,6 +1,43 @@
+import '../../services/alignment_service.dart';
 import '../models/crisis_card_model.dart';
 
 const List<CrisisCardModel> initialCrisisDeck = [
+  CrisisCardModel(
+    id: 'c_dual_smuggling',
+    source: 'KARABORSACILIK • KAÇAK SEVKİYAT',
+    severity: CrisisSeverity.critical,
+    helperContactId: 'customs_broker',
+    title: 'Gece Yarısı Kaçak Konteyner Sevkiyatı',
+    description:
+        'Liman arkasında gümrüksüz yüksek değerli kaçak sevkiyat bekliyor. Kuzgun Ailesi de aynı konteynerlerin peşinde. İki keskin yol var: Sevkiyatı karanlık kanaldan yönetip dev nakit vurgunu yapmak ya da koordinatları Emniyet\'e ihbar edip temiz ellerle devlete göz kırpmak.',
+    optionA: CrisisChoice(
+      label:
+          'Sevkiyatı devral ve gizli depolardan kara borsaya sür (Yüksek anlık nakit, sert Radar ve İtibar kaybı).',
+      stampText: 'KARANLIK YOL',
+      resultMessage:
+          'Kaçak sevkiyat karanlık kanallardan eritildi: +18.000 TL kasa akışı ama Radar hızla yükseldi!',
+      balanceDelta: 18000.0,
+      radarDelta: 0.14,
+      networkDelta: 0.05,
+      pathType: MoralPathType.darkPath,
+      philanthropyDelta: -12,
+      policeDelta: -8,
+    ),
+    optionB: CrisisChoice(
+      label:
+          'Koordinatları gizlice Emniyet\'e ihbar et (Kâr yok ama Emniyet, İtibar, Radar ve rakip darbesi!).',
+      stampText: 'İHBAR ET',
+      resultMessage:
+          'Şafak baskınıyla Kuzgunların sevkiyatı yakalandı! Emniyet +16, İtibar +12, Radar -%8 ve rakip 3 hafta sarsıldı.',
+      balanceDelta: 0.0,
+      radarDelta: -0.08,
+      loyaltyDelta: 0.04,
+      pathType: MoralPathType.cleanHands,
+      philanthropyDelta: 12,
+      policeDelta: 16,
+      rivalSuppressWeeks: 3,
+    ),
+  ),
   CrisisCardModel(
     id: 'c1',
     source: 'MAHALLE DEDİKODUSU',
@@ -123,6 +160,78 @@ const List<CrisisCardModel> initialCrisisDeck = [
       radarDelta: -0.03,
       networkDelta: -0.02,
       loyaltyDelta: 0.04,
+    ),
+  ),
+  CrisisCardModel(
+    id: 'c_dual_arms_transit',
+    source: 'YERALTI • YÜKSEK RİSK',
+    severity: CrisisSeverity.critical,
+    helperContactId: 'police_chief',
+    title: 'Kayıt Dışı Silah & Narkotik Transit Teklifi',
+    description:
+        'Sınır ötesi karanlık bir şebeke, yüksek komisyon karşılığında depoların üzerinden tek gecelik transit geçiş izni istiyor. Kabul edersen servetin anında sıçrar; Emniyet\'e ihbar edersen tüm şebeke ve rakip bağlantıları çöker.',
+    optionA: CrisisChoice(
+      label:
+          'Koridoru aç ve sevkiyatı yönet: +26.000 TL dev komisyon ama ağır Radar (+%18) ve İtibar (-15) bedeli.',
+      stampText: 'SEVKİYATI AL',
+      resultMessage:
+          'Karanlık koridor açıldı: +26.000 TL nakit kasa akışı, fakat istihbarat birimleri alarma geçti!',
+      balanceDelta: 26000.0,
+      radarDelta: 0.18,
+      networkDelta: 0.06,
+      pathType: MoralPathType.darkPath,
+      philanthropyDelta: -15,
+      policeDelta: -12,
+    ),
+    optionB: CrisisChoice(
+      label:
+          'Temiz Eller: Tüm güzergâhı Emniyet\'e teslim et (+1.500 TL gizli ödül, Emniyet +20, İtibar +15, Radar -%10).',
+      stampText: 'DEVLETÇİ YOL',
+      resultMessage:
+          'Büyük operasyonla yeraltı şebekesi ve Kuzgun hattı çökertildi! Emniyet nezdinde güvenin tavan yaptı.',
+      balanceDelta: 1500.0,
+      radarDelta: -0.10,
+      loyaltyDelta: 0.05,
+      pathType: MoralPathType.cleanHands,
+      philanthropyDelta: 15,
+      policeDelta: 20,
+      rivalSuppressWeeks: 4,
+    ),
+  ),
+  CrisisCardModel(
+    id: 'c_dual_offshore_gold',
+    source: 'KARABORSACILIK • FİNANS',
+    severity: CrisisSeverity.medium,
+    helperContactId: 'bank_clerk',
+    title: 'Kayıt Dışı Altın & Döviz Konvoyu',
+    description:
+        'Kayıt dışı döviz ve külçe altın taşıyan gizli bir konvoy şehir girişinde sıkıştı. Ya kendi kara borsa ağına çekip sermayeni büyüteceksin ya da Mali Şube\'ye isimsiz ihbar bırakıp temiz yüzünü parlatacaksın.',
+    optionA: CrisisChoice(
+      label:
+          'Konvoyu kara borsadan erit: +14.000 TL anlık kazanç ama Radar +%12 ve İtibar -10.',
+      stampText: 'KARABORSALA',
+      resultMessage:
+          'Kayıt dışı altınlar hızla nakde çevrildi: +14.000 TL, ancak Maliye ve kamuoyu şüphelenmeye başladı.',
+      balanceDelta: 14000.0,
+      radarDelta: 0.12,
+      networkDelta: 0.04,
+      pathType: MoralPathType.darkPath,
+      philanthropyDelta: -10,
+      policeDelta: -6,
+    ),
+    optionB: CrisisChoice(
+      label:
+          'Mali Şube & Emniyet\'e ihbar et: Anlık kâr yok ama Emniyet +14, İtibar +10, Radar -%7, rakip darbesi!',
+      stampText: 'TEMİZ ELLER',
+      resultMessage:
+          'Kayıt dışı konvoy yakalandı; devletin sessiz desteği ve temiz itibarın güçlendi.',
+      balanceDelta: 0.0,
+      radarDelta: -0.07,
+      loyaltyDelta: 0.03,
+      pathType: MoralPathType.cleanHands,
+      philanthropyDelta: 10,
+      policeDelta: 14,
+      rivalSuppressWeeks: 2,
     ),
   ),
   CrisisCardModel(

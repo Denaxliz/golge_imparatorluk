@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import '../data/models/profile_photo_slot_model.dart';
+import '../services/localization_service.dart';
 import '../services/photo_moderation_service.dart';
 
 /// Oyuncunun 3 profil fotoğrafı slotunu, moderasyon etiketlerini ve
@@ -149,6 +150,7 @@ class _ProfilePhotoSlotsSectionState extends State<ProfilePhotoSlotsSection> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = LocalizationService.instance;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -162,10 +164,10 @@ class _ProfilePhotoSlotsSectionState extends State<ProfilePhotoSlotsSection> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'PROFİL FOTOĞRAFLARI (3 SLOT)',
-                  style: TextStyle(
+                  loc.t('photo_slots_header'),
+                  style: const TextStyle(
                     fontSize: 11,
                     letterSpacing: 1.1,
                     color: Color(0xFFD4AF37),
@@ -185,9 +187,9 @@ class _ProfilePhotoSlotsSectionState extends State<ProfilePhotoSlotsSection> {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Yüklenen her fotoğraf incelemeye alınır. Silinen bir slot 24 saat boyunca yeni yüklemeye kilitlenir.',
-            style: TextStyle(fontSize: 11, color: Colors.white54, height: 1.4),
+          Text(
+            loc.t('photo_slots_desc'),
+            style: const TextStyle(fontSize: 11, color: Colors.white54, height: 1.4),
           ),
           const SizedBox(height: 12),
           LayoutBuilder(
@@ -221,6 +223,7 @@ class _ProfilePhotoSlotsSectionState extends State<ProfilePhotoSlotsSection> {
   }
 
   Widget _buildSlotCard(ProfilePhotoSlotModel slot) {
+    final loc = LocalizationService.instance;
     final isLocked = slot.isLockedAt(_now);
     final remaining = slot.remainingLockAt(_now);
     final bytes = _cachedBytes[slot.slotIndex];
@@ -247,7 +250,7 @@ class _ProfilePhotoSlotsSectionState extends State<ProfilePhotoSlotsSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '${slot.slotIndex + 1}. Slot',
+            loc.tf('photo_slot_title', {'num': '${slot.slotIndex + 1}'}),
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 10,
@@ -275,10 +278,10 @@ class _ProfilePhotoSlotsSectionState extends State<ProfilePhotoSlotsSection> {
           else if (isLocked)
             _buildStatusBadge(PhotoModerationStatus.locked)
           else
-            const Text(
-              'Boş Slot',
+            Text(
+              loc.t('photo_empty_slot'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 10, color: Colors.white38),
+              style: const TextStyle(fontSize: 10, color: Colors.white38),
             ),
           const SizedBox(height: 7),
           SizedBox(
@@ -296,11 +299,14 @@ class _ProfilePhotoSlotsSectionState extends State<ProfilePhotoSlotsSection> {
                       ),
                     ),
                     onPressed: widget.isBusy ? null : () => _confirmDelete(slot),
-                    child: const Text(
-                      'Sil',
+                    child: Text(
+                      loc.t('photo_delete'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   )
                 : ElevatedButton(
@@ -320,7 +326,7 @@ class _ProfilePhotoSlotsSectionState extends State<ProfilePhotoSlotsSection> {
                         ? null
                         : () => widget.onPickPhoto(slot.slotIndex),
                     child: Text(
-                      isLocked ? 'Kilitli' : 'Yükle',
+                      isLocked ? loc.t('photo_locked') : loc.t('photo_upload'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -414,18 +420,18 @@ class _ProfilePhotoSlotsSectionState extends State<ProfilePhotoSlotsSection> {
               ],
             ),
           ),
-          child: const Column(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
+              const Icon(
                 Icons.add_a_photo_outlined,
                 size: 24,
                 color: Color(0xFFD4AF37),
               ),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text(
-                'Fotoğraf',
-                style: TextStyle(fontSize: 9, color: Colors.white54),
+                LocalizationService.instance.t('photo_label'),
+                style: const TextStyle(fontSize: 9, color: Colors.white54),
               ),
             ],
           ),

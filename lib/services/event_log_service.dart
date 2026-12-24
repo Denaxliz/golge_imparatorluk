@@ -45,6 +45,10 @@ class EventLogService {
     required EventLogCategory category,
     required String title,
     required String detail,
+    String? titleKey,
+    Map<String, String>? titleParams,
+    String? detailKey,
+    Map<String, String>? detailParams,
   }) {
     final now = DateTime.now();
     final newEntry = EventLogModel(
@@ -53,6 +57,10 @@ class EventLogService {
       category: category,
       title: title,
       detail: detail,
+      titleKey: titleKey,
+      titleParams: titleParams,
+      detailKey: detailKey,
+      detailParams: detailParams,
       timestamp: now,
     );
     return [newEntry, ...current].take(maxEntries).toList();

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../services/localization_service.dart';
 
 /// Lüks yaşam varlıklarının 4 ana kategorisi.
 enum LuxuryCategory {
@@ -174,49 +175,50 @@ class LuxuryAssetCatalog {
   /// <30 Gözden Uzak, 30-79 Cemiyetin Yeni Yüzü, 80-149 Cemiyet Favorisi,
   /// 150-299 Yeraltı Aristokratı, 300+ Şehrin Sahibi.
   static PrestigeStatusInfo statusInfoForPrestige(int prestige) {
+    final loc = LocalizationService.instance;
     if (prestige >= 300) {
-      return const PrestigeStatusInfo(
-        title: 'Şehrin Sahibi',
-        subtitle: 'Cemiyetin ve gecelerin tartışmasız zirvesindesin.',
+      return PrestigeStatusInfo(
+        title: loc.t('prestige_4_title'),
+        subtitle: loc.t('prestige_4_sub'),
         minPrestige: 300,
         nextThreshold: null,
-        color: Color(0xFFD4AF37),
+        color: const Color(0xFFD4AF37),
         icon: Icons.workspace_premium_rounded,
       );
     }
     if (prestige >= 150) {
-      return const PrestigeStatusInfo(
-        title: 'Yeraltı Aristokratı',
-        subtitle: 'Hem gölgede hem sosyetede sözü kanun sayılan bir isimsin.',
+      return PrestigeStatusInfo(
+        title: loc.t('prestige_3_title'),
+        subtitle: loc.t('prestige_3_sub'),
         minPrestige: 150,
         nextThreshold: 300,
-        color: Color(0xFFC084FC),
+        color: const Color(0xFFC084FC),
         icon: Icons.diamond_rounded,
       );
     }
     if (prestige >= 80) {
-      return const PrestigeStatusInfo(
-        title: 'Cemiyet Favorisi',
-        subtitle: 'En seçkin davetlerin başköşesinde senin adın yazıyor.',
+      return PrestigeStatusInfo(
+        title: loc.t('prestige_2_title'),
+        subtitle: loc.t('prestige_2_sub'),
         minPrestige: 80,
         nextThreshold: 150,
-        color: Color(0xFFF472B6),
+        color: const Color(0xFFF472B6),
         icon: Icons.camera_alt_rounded,
       );
     }
     if (prestige >= 30) {
-      return const PrestigeStatusInfo(
-        title: 'Cemiyetin Yeni Yüzü',
-        subtitle: 'Seçkin kulislerde adın merakla fısıldanmaya başladı.',
+      return PrestigeStatusInfo(
+        title: loc.t('prestige_1_title'),
+        subtitle: loc.t('prestige_1_sub'),
         minPrestige: 30,
         nextThreshold: 80,
-        color: Color(0xFF38BDF8),
+        color: const Color(0xFF38BDF8),
         icon: Icons.auto_awesome_rounded,
       );
     }
-    return const PrestigeStatusInfo(
-      title: 'Gözden Uzak',
-      subtitle: 'Henüz magazin kameralarından ve sosyeteden uzaktasın.',
+    return PrestigeStatusInfo(
+      title: loc.t('prestige_0_title'),
+      subtitle: loc.t('prestige_0_sub'),
       minPrestige: 0,
       nextThreshold: 30,
       color: Colors.white70,

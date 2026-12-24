@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'localization_service.dart';
 
 /// Her 8 haftada bir değişen genel ekonomik iklim dönemleri.
 enum EconomicCycleType {
@@ -36,6 +37,42 @@ class EconomicCycleInfo {
     required this.color,
     required this.icon,
   });
+
+  String get localizedTitle {
+    final loc = LocalizationService.instance;
+    switch (type) {
+      case EconomicCycleType.goldenAge:
+        return loc.t('cycle_golden_title');
+      case EconomicCycleType.recession:
+        return loc.t('cycle_recession_title');
+      case EconomicCycleType.martialLaw:
+        return loc.t('cycle_martial_title');
+    }
+  }
+
+  String get localizedShortTag {
+    final loc = LocalizationService.instance;
+    switch (type) {
+      case EconomicCycleType.goldenAge:
+        return loc.t('cycle_golden_short');
+      case EconomicCycleType.recession:
+        return loc.t('cycle_recession_short');
+      case EconomicCycleType.martialLaw:
+        return loc.t('cycle_martial_short');
+    }
+  }
+
+  String get localizedEffectSummary {
+    final loc = LocalizationService.instance;
+    switch (type) {
+      case EconomicCycleType.goldenAge:
+        return loc.t('cycle_golden_effect');
+      case EconomicCycleType.recession:
+        return loc.t('cycle_recession_effect');
+      case EconomicCycleType.martialLaw:
+        return loc.t('cycle_martial_effect');
+    }
+  }
 }
 
 /// Her 8 haftada bir oyunun ekonomik iklimini (Altın Çağ → Durgunluk → Sıkı Yönetim)

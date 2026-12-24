@@ -1,11 +1,11 @@
-import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../models/rival_move_model.dart';
 import '../services/economy_cycle_service.dart';
+import '../services/localization_service.dart';
 
-/// Harita ekranında üst durum paneli ile harita arasında akan,
-/// karanlık temalı ve neon vurgulu "SON DAKİKA" haber bandı.
-class NewsTicker extends StatefulWidget {
+/// Harita ekranında yer kaplamayan, tek satırlık tıklanabilir "SON DAKİKA" özet çipi.
+/// Tıklandığında haftanın tüm istihbarat ve magazin manşetlerini şık bir Bottom Sheet içinde açar.
+class NewsTicker extends StatelessWidget {
   final int week;
   final double radar;
   final double inflation;
@@ -29,59 +29,11 @@ class NewsTicker extends StatefulWidget {
     this.latestTabloidHeadline,
   });
 
-  @override
-  State<NewsTicker> createState() => _NewsTickerState();
-}
-
-class _NewsTickerState extends State<NewsTicker> {
-  final ScrollController _scrollController = ScrollController();
-  Timer? _scrollTimer;
-  double _scrollPosition = 0.0;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _startScrolling());
-  }
-
-  @override
-  void didUpdateWidget(covariant NewsTicker oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.week != widget.week && _scrollController.hasClients) {
-      _scrollPosition = 0.0;
-      _scrollController.jumpTo(0.0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _scrollTimer?.cancel();
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _startScrolling() {
-    _scrollTimer?.cancel();
-    _scrollTimer = Timer.periodic(const Duration(milliseconds: 35), (_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      final maxExtent = _scrollController.position.maxScrollExtent;
-      if (maxExtent <= 0) return;
-
-      _scrollPosition += 1.25;
-      if (_scrollPosition >= maxExtent) {
-        _scrollPosition = 0.0;
-        _scrollController.jumpTo(0.0);
-      } else {
-        _scrollController.jumpTo(_scrollPosition);
-      }
-    });
-  }
-
   List<String> _buildHeadlines() {
+    final loc = LocalizationService.instance;
     final headlines = <String>[];
 
-    // Hafta tabanlı dinamik gündem başlıkları
-    const weeklyPool = [
+    const weeklyPoolTr = [
       'Merkez Bankası gece yarısı sistem kayıtlarını sessizce taramaya aldı.',
       'Kapalıçarşı kulislerinde gizemli bir alıcının altın ve döviz topladığı konuşuluyor.',
       'İstanbul iş dünyasında art arda el değiştiren mülkler dikkat çekiyor.',
@@ -92,147 +44,309 @@ class _NewsTickerState extends State<NewsTicker> {
       'Ekonomi yorumcuları: "Piyasadaki büyük hamleler tek bir merkezden yönetiliyor olabilir."',
     ];
 
-    final primaryIdx = (widget.week - 1) % weeklyPool.length;
-    final secondaryIdx = (widget.week + 2) % weeklyPool.length;
+    const weeklyPoolEn = [
+      'Central Bank quietly initiated a midnight audit of system logs.',
+      'Grand Bazaar whispers point to a mystery buyer hoarding gold and FX.',
+      'Back-to-back Istanbul property transfers draw business circles\' attention.',
+      'Local press prepares a front-page story on "invisible capital."',
+      'Regional chambers debate a sudden spike in off-the-books cash flow.',
+      'Leaks from Ankara corridors suggest financial inspectors opened a new file.',
+      'Midnight port and logistics activity surged by 30 percent.',
+      'Analysts warn: "Major market moves may be coordinated from a single shadow hub."',
+    ];
 
-    if (widget.latestTabloidHeadline != null &&
-        widget.latestTabloidHeadline!.isNotEmpty) {
-      headlines.add(widget.latestTabloidHeadline!);
-    }
-    if (widget.latestRivalMove != null) {
-      headlines.add(widget.latestRivalMove!.tickerHeadline);
-    }
-    if (widget.economicCycle != null) {
-      headlines.add(widget.economicCycle!.tickerHeadline);
-    }
+    final pool = loc.isEnglish ? weeklyPoolEn : weeklyPoolTr;
+    final primaryIdx = (week - 1) % pool.length;
+    final secondaryIdx = (week + 2) % pool.length;
 
-    headlines.add('HF ${widget.week}: ${weeklyPool[primaryIdx]}');
-
-    // Oyun metriklerine göre canlı istihbarat başlıkları
-    if (widget.radar >= 0.70) {
+    if (latestTabloidHeadline != null && latestTabloidHeadline!.isNotEmpty) {
+      headlines.add(latestTabloidHeadline!);
+    }
+    if (latestRivalMove != null) {
+      headlines.add(latestRivalMove!.tickerHeadline);
+    }
+    if (economicCycle != null) {
       headlines.add(
-        'KRİTİK UYARI: Mali Suçlar ekibi şüpheli hesap hareketlerini yakın takibe aldı!',
+        '${economicCycle!.localizedShortTag}: ${economicCycle!.localizedEffectSummary}',
       );
-    } else if (widget.radar >= 0.45) {
+    }
+
+    headlines.add('${loc.t('hud_week_short')} $week: ${pool[primaryIdx]}');
+
+    if (radar >= 0.70) {
       headlines.add(
-        'Vergi müfettişleri son haftalardaki büyük mülk devirlerini incelemeye başladı.',
+        loc.isEnglish
+            ? 'CRITICAL ALERT: Financial Crimes unit is closely tracking suspicious flows!'
+            : 'KRİTİK UYARI: Mali Suçlar ekibi şüpheli hesap hareketlerini yakın takibe aldı!',
+      );
+    } else if (radar >= 0.45) {
+      headlines.add(
+        loc.isEnglish
+            ? 'Tax inspectors started reviewing recent large property transfers.'
+            : 'Vergi müfettişleri son haftalardaki büyük mülk devirlerini incelemeye başladı.',
       );
     } else {
       headlines.add(
-        'Resmi kayıtlarda olağan dışı bir iz yok; gölge operasyonlar sakin ilerliyor.',
+        loc.isEnglish
+            ? 'Official ledgers look clean; shadow operations remain calm.'
+            : 'Resmi kayıtlarda olağan dışı bir iz yok; gölge operasyonlar sakin ilerliyor.',
       );
     }
 
-    if (widget.inflation >= 0.55) {
+    if (inflation >= 0.55) {
       headlines.add(
-        'Piyasalarda yüksek alım baskısı: Emtia fiyatları sert dalgalanıyor.',
+        loc.isEnglish
+            ? 'Heavy buying pressure across markets: commodity prices fluctuate sharply.'
+            : 'Piyasalarda yüksek alım baskısı: Emtia fiyatları sert dalgalanıyor.',
       );
     }
 
-    if (widget.conqueredRegionsCount > 0) {
+    if (conqueredRegionsCount > 0) {
       headlines.add(
-        '${widget.conqueredRegionsCount} bölgede ticari kontrolün tek elde toplandığı iddia ediliyor.',
+        loc.isEnglish
+            ? 'Rumors say commercial control across $conqueredRegionsCount regions belongs to one name.'
+            : '$conqueredRegionsCount bölgede ticari kontrolün tek elde toplandığı iddia ediliyor.',
       );
-    } else if (widget.ownedPropertiesCount > 0) {
+    } else if (ownedPropertiesCount > 0) {
       headlines.add(
-        'Şehirdeki ${widget.ownedPropertiesCount} stratejik mülk yeni ve gizli ortaklara devredildi.',
-      );
-    }
-
-    if (widget.shadowNetwork >= 0.50) {
-      headlines.add(
-        'Gölge Meclisi kaynakları: Bürokrasi içindeki sessiz ağ hızla genişliyor.',
+        loc.isEnglish
+            ? '$ownedPropertiesCount strategic properties changed hands silently this quarter.'
+            : 'Şehirdeki $ownedPropertiesCount stratejik mülk yeni ve gizli ortaklara devredildi.',
       );
     }
 
-    headlines.add(weeklyPool[secondaryIdx]);
+    headlines.add(pool[secondaryIdx]);
     return headlines;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final tickerText = _buildHeadlines().join('   •   ');
-    final isHighAlert = widget.radar >= 0.65;
-    final accentColor = isHighAlert
-        ? const Color(0xFFFF4D4F)
-        : const Color(0xFFD4AF37);
-
-    return Container(
-      height: 30,
-      decoration: BoxDecoration(
-        color: const Color(0xFF0E131D),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: accentColor.withValues(alpha: 0.45),
-          width: 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: accentColor.withValues(alpha: 0.16),
-            blurRadius: 8,
-          ),
-        ],
+  void _openNewsSheet(BuildContext context, List<String> headlines, Color accent) {
+    final loc = LocalizationService.instance;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF10141D),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: accent.withValues(alpha: 0.7), width: 1.1),
       ),
-      child: Row(
-        children: [
-          // Sol sabit "SON DAKİKA" neon rozeti
-          Container(
-            height: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.18),
-              borderRadius: const BorderRadius.horizontal(
-                left: Radius.circular(7),
-              ),
-              border: Border(
-                right: BorderSide(color: accentColor.withValues(alpha: 0.5)),
-              ),
-            ),
-            child: Row(
+      builder: (sheetCtx) {
+        final maxH = MediaQuery.sizeOf(sheetCtx).height * 0.72;
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxH),
+          child: SafeArea(
+            top: false,
+            child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  isHighAlert ? Icons.warning_amber_rounded : Icons.bolt_rounded,
-                  size: 13,
-                  color: accentColor,
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(top: 10, bottom: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  'SON DAKİKA',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.8,
-                    color: accentColor,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 10, 10),
+                  child: Row(
+                    children: [
+                      Icon(
+                        radar >= 0.65
+                            ? Icons.warning_amber_rounded
+                            : Icons.newspaper_rounded,
+                        size: 19,
+                        color: accent,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              loc.t('news_sheet_title'),
+                              style: TextStyle(
+                                fontSize: 12.2,
+                                letterSpacing: 0.9,
+                                fontWeight: FontWeight.w900,
+                                color: accent,
+                              ),
+                            ),
+                            Text(
+                              loc.tf('news_sheet_sub', {'week': '$week'}),
+                              style: const TextStyle(
+                                fontSize: 10.2,
+                                color: Colors.white60,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(sheetCtx).pop(),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Colors.white60,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(color: Color(0xFF232B3C), height: 1),
+                Flexible(
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+                    shrinkWrap: true,
+                    itemCount: headlines.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, idx) {
+                      final isLead = idx == 0;
+                      return Container(
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: isLead
+                              ? accent.withValues(alpha: 0.12)
+                              : const Color(0xFF151925),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isLead
+                                ? accent.withValues(alpha: 0.6)
+                                : const Color(0xFF262E40),
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              isLead
+                                  ? Icons.bolt_rounded
+                                  : Icons.circle,
+                              size: isLead ? 15 : 6,
+                              color: isLead ? accent : Colors.white38,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                headlines[idx],
+                                style: TextStyle(
+                                  fontSize: isLead ? 12 : 11.2,
+                                  fontWeight: isLead
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                  color: isLead ? Colors.white : Colors.white70,
+                                  height: 1.38,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
             ),
           ),
-          // Sağ kayan haber metni
-          Expanded(
-            child: ClipRect(
-              child: ListView(
-                controller: _scrollController,
-                scrollDirection: Axis.horizontal,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                children: [
-                  Center(
-                    child: Text(
-                      '$tickerText   •   $tickerText',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w500,
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = LocalizationService.instance;
+    final headlines = _buildHeadlines();
+    final leadHeadline = headlines.isNotEmpty ? headlines.first : '';
+    final isHighAlert = radar >= 0.65;
+    final accentColor =
+        isHighAlert ? const Color(0xFFFF4D4F) : const Color(0xFFD4AF37);
+
+    return Container(
+      height: 28,
+      decoration: BoxDecoration(
+        color: const Color(0xFF0E131D),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: accentColor.withValues(alpha: 0.48),
+          width: 1.0,
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: () => _openNewsSheet(context, headlines, accentColor),
+          borderRadius: BorderRadius.circular(8),
+          child: Row(
+            children: [
+              // Sol kompakt "SON DAKİKA" rozeti
+              Container(
+                height: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.18),
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(7),
+                  ),
+                  border: Border(
+                    right:
+                        BorderSide(color: accentColor.withValues(alpha: 0.5)),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isHighAlert
+                          ? Icons.warning_amber_rounded
+                          : Icons.bolt_rounded,
+                      size: 12,
+                      color: accentColor,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      loc.t('news_chip_badge'),
+                      style: TextStyle(
+                        fontSize: 8.6,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.7,
+                        color: accentColor,
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+              // Tek satırlık özet başlık
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    leadHeadline,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 5),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 14,
+                  color: accentColor.withValues(alpha: 0.85),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

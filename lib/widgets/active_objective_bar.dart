@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../services/localization_service.dart';
 
 /// Üst durum panelinin hemen altında yer alan, oyuncunun mevcut durumuna göre
 /// otomatik güncellenen ve tıklandığında ilgili sekmeye yönlendiren tek satırlık hedef çubuğu.
@@ -28,45 +29,44 @@ class ActiveObjectiveBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = LocalizationService.instance;
     final String text;
     final IconData icon;
     final Color accentColor;
     VoidCallback onTapAction;
 
     if (activeEventChainLabel != null && onOpenEventChain != null) {
-      text = 'OPERASYON ZİNCİRİ: $activeEventChainLabel — Karar ver';
+      text = loc.tf('obj_event_chain', {'label': activeEventChainLabel!});
       icon = Icons.timeline_rounded;
       accentColor = const Color(0xFFF59E0B);
       onTapAction = onOpenEventChain!;
     } else if (isAuctionOpen && onOpenAuction != null) {
-      text = 'GÖLGE MÜZAYEDE AÇIK! Nadir parça için teklif ver';
+      text = loc.t('obj_auction_open');
       icon = Icons.gavel_rounded;
       accentColor = const Color(0xFFD4AF37);
       onTapAction = onOpenAuction!;
     } else if (hasUrgentCrisis) {
-      text = 'DİKKAT: Açık kriz dosyası var — Kriz Masasına git';
+      text = loc.t('obj_urgent_crisis');
       icon = Icons.warning_amber_rounded;
       accentColor = const Color(0xFFFF4D4F);
       onTapAction = () => onNavigateTab(3);
     } else if (ownedPropertiesCount < 3) {
-      text =
-          'Hedef: İlk imparatorluk adımını at (Mülk: $ownedPropertiesCount/3)';
+      text = loc.tf('obj_first_steps', {'count': '$ownedPropertiesCount'});
       icon = Icons.flag_rounded;
       accentColor = const Color(0xFFD4AF37);
       onTapAction = () => onNavigateTab(0);
     } else if (hasCoolingRelationship) {
-      text = 'Uyarı: Cemiyetteki ilişkin soğuyor — Yaşam sekmesine bak';
+      text = loc.t('obj_cooling_rel');
       icon = Icons.favorite_border_rounded;
       accentColor = const Color(0xFFF472B6);
       onTapAction = () => onNavigateTab(4);
     } else if (actionPoints > 0) {
-      text = 'Bu hafta kalan $actionPoints Aksiyon Puanını değerlendir';
+      text = loc.tf('obj_remaining_ap', {'ap': '$actionPoints'});
       icon = Icons.bolt_rounded;
       accentColor = const Color(0xFF38BDF8);
       onTapAction = () => onNavigateTab(0);
     } else {
-      text =
-          'Hedef: Bir sonraki rütbe veya yeni bölge kilidi için servetini büyüt';
+      text = loc.t('obj_grow_wealth');
       icon = Icons.trending_up_rounded;
       accentColor = const Color(0xFF4ADE80);
       onTapAction = () => onNavigateTab(0);

@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
 import '../../data/models/region_model.dart';
+import '../../models/municipality_model.dart';
 import '../../models/rival_move_model.dart';
 import '../../services/economy_cycle_service.dart';
+import '../../services/localization_service.dart';
 import '../../services/synergy_service.dart';
 import '../../widgets/floating_feedback_overlay.dart';
 import '../../widgets/map_economy_sidebar.dart';
@@ -209,28 +211,13 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isWideDesktop = constraints.maxWidth >= 780;
-          final mapHeight = (constraints.maxHeight * (isWideDesktop ? 0.30 : 0.32))
-              .clamp(136.0, 178.0);
-          final useScrollFallback = constraints.maxHeight < 500;
+          final desktopMapHeight =
+              (constraints.maxHeight * 0.30).clamp(136.0, 178.0);
+          final useScrollFallback = constraints.maxHeight < 460;
           final activeSynergy =
               _synergyService.activeSynergyForRegion(selectedRegion);
 
-          Widget buildPropertyArea() {
-            if (!isWideDesktop) {
-              return ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: selectedRegion.properties.length,
-                itemBuilder: (context, index) {
-                  final prop = selectedRegion.properties[index];
-                  return _buildVisualPropertyCard(
-                    selectedRegion,
-                    prop,
-                    isLocked,
-                  );
-                },
-              );
-            }
-
+          Widget buildDesktopPropertyArea() {
             final sidebarWidth =
                 constraints.maxWidth >= 1120 ? 278.0 : 252.0;
             final gridWidth =
@@ -282,110 +269,154 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
             );
           }
 
-          final propertySection = buildPropertyArea();
+          final topNewsRow = Row(
+            children: [
+              Expanded(
+                child: NewsTicker(
+                  week: widget.week,
+                  radar: widget.radar,
+                  inflation: widget.inflation,
+                  shadowNetwork: widget.currentNetwork,
+                  ownedPropertiesCount: ownedPropertiesCount,
+                  conqueredRegionsCount: conqueredRegionsCount,
+                  latestRivalMove: widget.latestRivalMove,
+                  economicCycle: widget.economicCycle,
+                  latestTabloidHeadline: widget.latestTabloidHeadline,
+                ),
+              ),
+              if (widget.truceWeeksRemaining > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  height: 28,
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: const Color(0xFF2DD4BF).withValues(alpha: 0.75),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.handshake_rounded,
+                        size: 12,
+                        color: Color(0xFF2DD4BF),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${widget.truceWeeksRemaining}${LocalizationService.instance.isEnglish ? "wk" : "hf"}',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF2DD4BF),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (widget.onOpenRivalOps != null) ...[
+                const SizedBox(width: 6),
+                SizedBox(
+                  height: 28,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: widget.counterOpReady
+                          ? const Color(0xFFE9D5FF)
+                          : Colors.white54,
+                      backgroundColor: const Color(0xFFC084FC).withValues(
+                        alpha: widget.counterOpReady ? 0.18 : 0.06,
+                      ),
+                      side: BorderSide(
+                        color: const Color(0xFFC084FC).withValues(
+                          alpha: widget.counterOpReady ? 0.8 : 0.35,
+                        ),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: widget.onOpenRivalOps,
+                    icon: const Icon(Icons.visibility_rounded, size: 12),
+                    label: Text(
+                      widget.counterOpReady
+                          ? LocalizationService.instance.t('map_counter_op')
+                          : 'Op ✓',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
 
-          final content = Column(
+          // MOBİL DÜZEN: Geniş & ferah harita + altta kompakt bölge özeti ve
+          // Mülkler / Belediye Modal Bottom Sheet butonları.
+          if (!isWideDesktop) {
+            final mobileContent = Column(
+              mainAxisSize:
+                  useScrollFallback ? MainAxisSize.min : MainAxisSize.max,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                topNewsRow,
+                const SizedBox(height: 8),
+                if (useScrollFallback)
+                  SizedBox(
+                    height: 220,
+                    child: _buildInteractiveTurkeyMap(
+                      safeIndex,
+                      selectedRegion,
+                      height: 220,
+                      openSheetOnRetap: true,
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: _buildInteractiveTurkeyMap(
+                      safeIndex,
+                      selectedRegion,
+                      height: null,
+                      openSheetOnRetap: true,
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                _buildMobileRegionActionCard(selectedRegion, isLocked),
+                const SizedBox(height: 2),
+              ],
+            );
+
+            if (useScrollFallback) {
+              return SingleChildScrollView(child: mobileContent);
+            }
+            return mobileContent;
+          }
+
+          // MASAÜSTÜ / GENİŞ EKRAN DÜZENİ: Harita + Bölge Başlığı + Mülk Izgarası & Yan Panel
+          final propertySection = buildDesktopPropertyArea();
+          final desktopContent = Column(
             mainAxisSize:
                 useScrollFallback ? MainAxisSize.min : MainAxisSize.max,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: NewsTicker(
-                      week: widget.week,
-                      radar: widget.radar,
-                      inflation: widget.inflation,
-                      shadowNetwork: widget.currentNetwork,
-                      ownedPropertiesCount: ownedPropertiesCount,
-                      conqueredRegionsCount: conqueredRegionsCount,
-                      latestRivalMove: widget.latestRivalMove,
-                      economicCycle: widget.economicCycle,
-                      latestTabloidHeadline: widget.latestTabloidHeadline,
-                    ),
-                  ),
-                  if (widget.truceWeeksRemaining > 0) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      height: 30,
-                      padding: const EdgeInsets.symmetric(horizontal: 7),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color:
-                              const Color(0xFF2DD4BF).withValues(alpha: 0.75),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.handshake_rounded,
-                            size: 12,
-                            color: Color(0xFF2DD4BF),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${widget.truceWeeksRemaining}hf',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF2DD4BF),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (widget.onOpenRivalOps != null) ...[
-                    const SizedBox(width: 6),
-                    SizedBox(
-                      height: 30,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: widget.counterOpReady
-                              ? const Color(0xFFE9D5FF)
-                              : Colors.white54,
-                          backgroundColor: const Color(0xFFC084FC).withValues(
-                            alpha: widget.counterOpReady ? 0.18 : 0.06,
-                          ),
-                          side: BorderSide(
-                            color: const Color(0xFFC084FC).withValues(
-                              alpha: widget.counterOpReady ? 0.8 : 0.35,
-                            ),
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        onPressed: widget.onOpenRivalOps,
-                        icon: const Icon(Icons.visibility_rounded, size: 12),
-                        label: Text(
-                          widget.counterOpReady ? 'Karşı Op' : 'Op ✓',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              topNewsRow,
               const SizedBox(height: 6),
               _buildInteractiveTurkeyMap(
                 safeIndex,
                 selectedRegion,
-                height: mapHeight,
+                height: desktopMapHeight,
               ),
               const SizedBox(height: 7),
               _buildSelectedRegionHeader(selectedRegion, isLocked),
               const SizedBox(height: 6),
               if (useScrollFallback)
                 SizedBox(
-                  height: isWideDesktop ? 310 : 244,
+                  height: 310,
                   child: propertySection,
                 )
               else
@@ -395,18 +426,631 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
           );
 
           if (useScrollFallback) {
-            return SingleChildScrollView(child: content);
+            return SingleChildScrollView(child: desktopContent);
           }
-          return content;
+          return desktopContent;
         },
       ),
+    );
+  }
+
+  /// Mobil görünümde haritanın altında yer alan ferah, kompakt bölge kartı.
+  /// Mülkler ve Belediye detaylarını aşağıdan açılan Modal Bottom Sheet ile sunar.
+  Widget _buildMobileRegionActionCard(RegionModel region, bool isLocked) {
+    final loc = LocalizationService.instance;
+    final pct = (region.controlProgress * 100).round();
+    final ownedCount = region.properties.where((p) => p.isOwned).length;
+    final totalCount = region.properties.length;
+    final relColor = MunicipalityHelper.statusColor(region.municipalityRelation);
+    final activeSynergy = _synergyService.activeSynergyForRegion(region);
+
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141820),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: region.isConquered
+              ? const Color(0xFF4ADE80).withValues(alpha: 0.6)
+              : (isLocked
+                  ? const Color(0xFF283042)
+                  : const Color(0xFFD4AF37).withValues(alpha: 0.55)),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      region.stageLabel,
+                      style: TextStyle(
+                        fontSize: 8.8,
+                        letterSpacing: 1.0,
+                        fontWeight: FontWeight.bold,
+                        color:
+                            isLocked ? Colors.white38 : const Color(0xFFD4AF37),
+                      ),
+                    ),
+                    Text(
+                      region.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (region.isConquered)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF4ADE80),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    loc.t('map_under_control'),
+                    style: const TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.black,
+                    ),
+                  ),
+                )
+              else if (isLocked)
+                Text(
+                  loc.tf('map_net_required', {
+                    'pct': '${(region.requiredNetwork * 100).round()}',
+                  }),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFE74C3C),
+                  ),
+                )
+              else
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
+                    ),
+                  ),
+                  child: Text(
+                    loc.tf('map_control_pct', {'pct': '$pct'}),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFD4AF37),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (activeSynergy != null) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 12,
+                  color: Color(0xFFD4AF37),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    loc.tf('map_synergy_banner', {
+                      'title': activeSynergy.synergy.title,
+                      'pct': '${activeSynergy.synergy.bonusPercent}',
+                    }),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 9.8,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFF3E5AB),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: 4),
+            Text(
+              loc.t('map_pin_tap_hint'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 9.5, color: Colors.white54),
+            ),
+          ],
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Expanded(
+                flex: 6,
+                child: SizedBox(
+                  height: 38,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFD4AF37),
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () =>
+                        _openRegionPropertiesSheet(region, isLocked),
+                    icon: const Icon(Icons.storefront_rounded, size: 16),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        loc.tf('map_btn_properties', {
+                          'owned': '$ownedCount',
+                          'total': '$totalCount',
+                        }),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 5,
+                child: SizedBox(
+                  height: 38,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: relColor,
+                      backgroundColor: relColor.withValues(alpha: 0.12),
+                      side: BorderSide(
+                        color: relColor.withValues(alpha: 0.65),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () =>
+                        _openRegionMunicipalitySheet(region, isLocked),
+                    icon: const Icon(Icons.location_city_rounded, size: 15),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        loc.tf('map_btn_municipality', {
+                          'pct': '${region.municipalityPercent}',
+                        }),
+                        style: const TextStyle(
+                          fontSize: 11.2,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Seçili bölgenin mülklerini alttan açılan şık Modal Bottom Sheet içinde gösterir.
+  Future<void> _openRegionPropertiesSheet(
+    RegionModel region,
+    bool isLocked,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF10141D),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: Color(0xFFD4AF37), width: 1.1),
+      ),
+      builder: (sheetCtx) {
+        final maxH = MediaQuery.sizeOf(sheetCtx).height * 0.80;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final loc = LocalizationService.instance;
+            final pct = (region.controlProgress * 100).round();
+            final liveLocked = widget.currentNetwork < region.requiredNetwork;
+
+            return ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxH),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(top: 10, bottom: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.white24,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 2, 10, 10),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.storefront_rounded,
+                            size: 19,
+                            color: Color(0xFFD4AF37),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  loc.tf('map_sheet_properties_title', {
+                                    'region': region.name,
+                                  }),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                Text(
+                                  liveLocked
+                                      ? loc.tf('map_net_required', {
+                                          'pct':
+                                              '${(region.requiredNetwork * 100).round()}',
+                                        })
+                                      : loc.tf('map_control_pct', {
+                                          'pct': '$pct',
+                                        }),
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: liveLocked
+                                        ? const Color(0xFFFF6B6B)
+                                        : const Color(0xFFD4AF37),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.of(sheetCtx).pop(),
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              color: Colors.white60,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(color: Color(0xFF232B3C), height: 1),
+                    Flexible(
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+                        shrinkWrap: true,
+                        itemCount: region.properties.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (_, idx) {
+                          final prop = region.properties[idx];
+                          return SizedBox(
+                            height: 248,
+                            child: _buildVisualPropertyCard(
+                              region,
+                              prop,
+                              liveLocked,
+                              fillGridCell: true,
+                              onAfterAction: () => setSheetState(() {}),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// Seçili bölgenin Belediye, İmar & Denetim Kalkanı ve Sinerji özetini
+  /// Modal Bottom Sheet içinde gösterir.
+  Future<void> _openRegionMunicipalitySheet(
+    RegionModel region,
+    bool isLocked,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF10141D),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: Color(0xFF2DD4BF), width: 1.1),
+      ),
+      builder: (sheetCtx) {
+        final loc = LocalizationService.instance;
+        final rel = region.municipalityRelation;
+        final relPct = region.municipalityPercent;
+        final relColor = MunicipalityHelper.statusColor(rel);
+        final relLabel = MunicipalityHelper.statusLabel(rel);
+        final has50 = MunicipalityHelper.hasZoningAdvantage(rel);
+        final has75 = MunicipalityHelper.hasAuditShield(rel);
+        final activeSynergy = _synergyService.activeSynergyForRegion(region);
+
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.location_city_rounded,
+                      size: 20,
+                      color: relColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        loc.tf('map_sheet_municipality_title', {
+                          'region': region.name,
+                        }),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(sheetCtx).pop(),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white60,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF151A25),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: relColor.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            loc.tf('map_muni_relation', {'pct': '$relPct'}),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: relColor,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: relColor.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              relLabel,
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                color: relColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: rel.clamp(0.0, 1.0),
+                          minHeight: 7,
+                          backgroundColor: const Color(0xFF0C1018),
+                          valueColor: AlwaysStoppedAnimation<Color>(relColor),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      _sheetPerkRow(
+                        active: has50,
+                        text: loc.t('map_muni_perk_50'),
+                      ),
+                      const SizedBox(height: 5),
+                      _sheetPerkRow(
+                        active: has75,
+                        text: loc.t('map_muni_perk_75'),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        loc.t('map_muni_how_to'),
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: Colors.white60,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (activeSynergy != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 16,
+                          color: Color(0xFFD4AF37),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            loc.tf('map_synergy_banner', {
+                              'title': activeSynergy.synergy.title,
+                              'pct': '${activeSynergy.synergy.bonusPercent}',
+                            }),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFF3E5AB),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (widget.onOpenPolitics != null)
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF38BDF8),
+                          side: const BorderSide(color: Color(0xFF38BDF8)),
+                        ),
+                        onPressed: () {
+                          Navigator.of(sheetCtx).pop();
+                          widget.onOpenPolitics!();
+                        },
+                        icon: const Icon(Icons.account_balance_rounded, size: 15),
+                        label: Text(loc.t('phone_app_politics')),
+                      ),
+                    if (widget.onOpenTenders != null)
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF4ADE80),
+                          side: const BorderSide(color: Color(0xFF4ADE80)),
+                        ),
+                        onPressed: () {
+                          Navigator.of(sheetCtx).pop();
+                          widget.onOpenTenders!();
+                        },
+                        icon: const Icon(
+                          Icons.domain_verification_rounded,
+                          size: 15,
+                        ),
+                        label: Text(loc.t('phone_app_tenders')),
+                      ),
+                    if (widget.onOpenEconomyCharts != null)
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFD4AF37),
+                          side: const BorderSide(color: Color(0xFFD4AF37)),
+                        ),
+                        onPressed: () {
+                          Navigator.of(sheetCtx).pop();
+                          widget.onOpenEconomyCharts!();
+                        },
+                        icon: const Icon(Icons.analytics_rounded, size: 15),
+                        label: Text(loc.t('phone_app_analysis')),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _sheetPerkRow({required bool active, required String text}) {
+    return Row(
+      children: [
+        Icon(
+          active ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+          size: 14,
+          color: active ? const Color(0xFF4ADE80) : Colors.white38,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 10.8,
+              fontWeight: active ? FontWeight.bold : FontWeight.normal,
+              color: active ? Colors.white : Colors.white54,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildInteractiveTurkeyMap(
     int selectedIndex,
     RegionModel selectedRegion, {
-    double height = 175,
+    double? height = 175,
+    bool openSheetOnRetap = false,
   }) {
     final isMarmara = selectedRegion.id == 'marmara';
 
@@ -501,9 +1145,16 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                   final isSelected = i == selectedIndex;
                   final locked = widget.currentNetwork < region.requiredNetwork;
                   final pct = (region.controlProgress * 100).round();
+                  final isCompactMap = constraints.maxWidth < 370;
+                  final pinName = _pinLabelForRegion(
+                    region,
+                    isCompactMap: isCompactMap,
+                  );
+                  final estimatedPinWidth = pinName.length >= 9 ? 104.0 : 88.0;
 
-                  final left = (constraints.maxWidth * region.mapX) - 48;
-                  final top = (constraints.maxHeight * region.mapY) - 18;
+                  final left = (constraints.maxWidth * region.mapX) -
+                      (estimatedPinWidth * 0.48);
+                  final top = (constraints.maxHeight * region.mapY) - 16;
 
                   Color pinColor = const Color(0xFFD4AF37);
                   if (locked) {
@@ -515,10 +1166,20 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                   final isFlashingUnlock = _flashingRegionIds.contains(region.id);
 
                   return Positioned(
-                    left: left.clamp(6.0, constraints.maxWidth - 104),
-                    top: top.clamp(12.0, constraints.maxHeight - 34),
+                    left: left.clamp(
+                      6.0,
+                      (constraints.maxWidth - estimatedPinWidth)
+                          .clamp(6.0, constraints.maxWidth),
+                    ),
+                    top: top.clamp(10.0, constraints.maxHeight - 32),
                     child: GestureDetector(
-                      onTap: () => setState(() => _selectedRegionIndex = i),
+                      onTap: () {
+                        if (openSheetOnRetap && isSelected) {
+                          _openRegionPropertiesSheet(region, locked);
+                        } else {
+                          setState(() => _selectedRegionIndex = i);
+                        }
+                      },
                       child: AnimatedBuilder(
                         animation: Listenable.merge([
                           _pulseController,
@@ -594,9 +1255,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    locked
-                                        ? region.name.split(' ').first
-                                        : '${region.name.split(' ').first} %$pct',
+                                    locked ? pinName : '$pinName %$pct',
                                     style: TextStyle(
                                       fontSize: 9,
                                       fontWeight: FontWeight.bold,
@@ -623,6 +1282,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildSelectedRegionHeader(RegionModel region, bool isLocked) {
+    final loc = LocalizationService.instance;
     final pct = (region.controlProgress * 100).round();
     final isFlashingUnlock = _flashingRegionIds.contains(region.id);
     final activeSynergy = _synergyService.activeSynergyForRegion(region);
@@ -711,21 +1371,23 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               ),
               const SizedBox(width: 8),
               if (region.isConquered)
-                const Chip(
+                Chip(
                   label: Text(
-                    'KONTROL ALTINDA',
-                    style: TextStyle(
+                    loc.t('map_under_control'),
+                    style: const TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.bold,
                       color: Colors.black,
                     ),
                   ),
-                  backgroundColor: Color(0xFF4ADE80),
+                  backgroundColor: const Color(0xFF4ADE80),
                   visualDensity: VisualDensity.compact,
                 )
               else if (isLocked)
                 Text(
-                  'AĞ %${(region.requiredNetwork * 100).round()} GEREKLİ',
+                  loc.tf('map_net_required', {
+                    'pct': '${(region.requiredNetwork * 100).round()}',
+                  }),
                   style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
@@ -734,7 +1396,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                 )
               else
                 Text(
-                  'KONTROL: %$pct',
+                  loc.tf('map_control_pct', {'pct': '$pct'}),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -764,7 +1426,10 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                   const SizedBox(width: 5),
                   Expanded(
                     child: Text(
-                      'SİNERJİ: ${activeSynergy.synergy.title} (+%${activeSynergy.synergy.bonusPercent} Gelir)',
+                      loc.tf('map_synergy_banner', {
+                        'title': activeSynergy.synergy.title,
+                        'pct': '${activeSynergy.synergy.bonusPercent}',
+                      }),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -778,9 +1443,85 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               ),
             ),
           ],
+          // Belediye & Yerel Yönetim İlişkisi (%0 - %100)
+          const SizedBox(height: 6),
+          Builder(
+            builder: (_) {
+              final rel = region.municipalityRelation;
+              final relPct = region.municipalityPercent;
+              final relColor = MunicipalityHelper.statusColor(rel);
+              final relLabel = MunicipalityHelper.statusLabel(rel);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.location_city_rounded,
+                        size: 12,
+                        color: relColor,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        loc.tf('map_muni_relation', {'pct': '$relPct'}),
+                        style: TextStyle(
+                          fontSize: 9.6,
+                          fontWeight: FontWeight.w800,
+                          color: relColor,
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: relColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(
+                            color: relColor.withValues(alpha: 0.55),
+                            width: 0.7,
+                          ),
+                        ),
+                        child: Text(
+                          relLabel,
+                          style: TextStyle(
+                            fontSize: 8.2,
+                            fontWeight: FontWeight.w900,
+                            color: relColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: rel.clamp(0.0, 1.0),
+                      minHeight: 4,
+                      backgroundColor: const Color(0xFF0C1018),
+                      valueColor: AlwaysStoppedAnimation<Color>(relColor),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );
+  }
+
+  String _pinLabelForRegion(
+    RegionModel region, {
+    required bool isCompactMap,
+  }) {
+    if (region.id == 'ic_anadolu') {
+      return isCompactMap ? 'İç An.' : 'İç Anadolu';
+    }
+    return region.name.split(' ').first;
   }
 
   Widget _buildVisualPropertyCard(
@@ -788,7 +1529,10 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     PropertyModel prop,
     bool isLocked, {
     bool fillGridCell = false,
+    double cardWidth = 248,
+    VoidCallback? onAfterAction,
   }) {
+    final loc = LocalizationService.instance;
     final weeklyIncome = prop.weeklyIncome;
     final weeklyNet = prop.isSilent
         ? -prop.weeklyUpkeep
@@ -823,7 +1567,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
         return Transform.scale(
           scale: 1.0 + (glow * 0.04),
           child: Container(
-            width: fillGridCell ? null : 234,
+            width: fillGridCell ? null : cardWidth,
             margin: fillGridCell
                 ? EdgeInsets.zero
                 : const EdgeInsets.only(right: 12),
@@ -943,7 +1687,9 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                             ),
                             const SizedBox(width: 3),
                             Text(
-                              'Sv.${prop.level}',
+                              loc.tf('map_prop_lv_badge', {
+                                'lv': '${prop.level}',
+                              }),
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w900,
@@ -973,18 +1719,18 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                                   width: 1.1,
                                 ),
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
+                                  const Icon(
                                     Icons.visibility_off_rounded,
                                     size: 10,
                                     color: Color(0xFF7DD3FC),
                                   ),
-                                  SizedBox(width: 3),
+                                  const SizedBox(width: 3),
                                   Text(
-                                    'PARAVAN / SESSİZ',
-                                    style: TextStyle(
+                                    loc.t('map_prop_front_badge'),
+                                    style: const TextStyle(
                                       fontSize: 8.5,
                                       fontWeight: FontWeight.w900,
                                       color: Color(0xFF7DD3FC),
@@ -993,16 +1739,16 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                                 ],
                               ),
                             )
-                          : const Chip(
+                          : Chip(
                               label: Text(
-                                'SENİN',
-                                style: TextStyle(
+                                loc.t('map_prop_owned_badge'),
+                                style: const TextStyle(
                                   fontSize: 9,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.black,
                                 ),
                               ),
-                              backgroundColor: Color(0xFF4ADE80),
+                              backgroundColor: const Color(0xFF4ADE80),
                               visualDensity: VisualDensity.compact,
                             ),
                     ),
@@ -1047,8 +1793,10 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                     Flexible(
                       child: Text(
                         isSilentMode
-                            ? 'Verimlilik %0 (Paravan)'
-                            : 'Verimlilik %${(efficiencyRatio * 100).round()}',
+                            ? loc.t('map_prop_efficiency_front')
+                            : loc.tf('map_prop_efficiency', {
+                                'pct': '${(efficiencyRatio * 100).round()}',
+                              }),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1066,8 +1814,11 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                     Flexible(
                       child: Text(
                         isSilentMode
-                            ? 'Radar -%3/hf'
-                            : 'Net ${weeklyNet >= 0 ? '+' : ''}${MoneyFormatter.format(weeklyNet)}/hf',
+                            ? loc.t('map_prop_radar_drop')
+                            : loc.tf('map_prop_net_line', {
+                                'amount':
+                                    '${weeklyNet >= 0 ? '+' : ''}${MoneyFormatter.format(weeklyNet)}',
+                              }),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1107,8 +1858,10 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                     Flexible(
                       child: Text(
                         isSilentMode
-                            ? 'Ciro: 0 TL'
-                            : 'Ciro +${MoneyFormatter.format(weeklyIncome)}/hf',
+                            ? loc.t('map_prop_rev_zero')
+                            : loc.tf('map_prop_rev_line', {
+                                'amount': MoneyFormatter.format(weeklyIncome),
+                              }),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1126,10 +1879,19 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                     Flexible(
                       child: Text(
                         isSilentMode
-                            ? 'Bakım -${MoneyFormatter.format(prop.weeklyUpkeep)}'
+                            ? loc.tf('map_prop_upkeep_line', {
+                                'amount': MoneyFormatter.format(prop.weeklyUpkeep),
+                              })
                             : (prop.canUpgrade
-                                ? 'Sv.${prop.level + 1}: Ağ +${(prop.upgradeNetworkGain * 100).round()}%'
-                                : 'Ağ +${(prop.totalNetworkContribution * 100).round()}%'),
+                                ? loc.tf('map_prop_lv_net_gain', {
+                                    'lv': '${prop.level + 1}',
+                                    'pct':
+                                        '${(prop.upgradeNetworkGain * 100).round()}',
+                                  })
+                                : loc.tf('map_prop_net_gain', {
+                                    'pct':
+                                        '${(prop.totalNetworkContribution * 100).round()}',
+                                  })),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1152,6 +1914,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                     region: region,
                     prop: prop,
                     isLocked: isLocked,
+                    onAfterAction: onAfterAction,
                   ),
                 ),
                 if (prop.isOwned) ...[
@@ -1177,8 +1940,10 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                           borderRadius: BorderRadius.circular(7),
                         ),
                       ),
-                      onPressed: () =>
-                          widget.onTogglePropertySilent(region, prop),
+                      onPressed: () {
+                        widget.onTogglePropertySilent(region, prop);
+                        onAfterAction?.call();
+                      },
                       icon: Icon(
                         isSilentMode
                             ? Icons.play_arrow_rounded
@@ -1186,7 +1951,9 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         size: 12,
                       ),
                       label: Text(
-                        isSilentMode ? 'Aktif Et' : 'Sessize Al',
+                        isSilentMode
+                            ? loc.t('map_prop_activate')
+                            : loc.t('map_prop_silence'),
                         style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
@@ -1207,7 +1974,9 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     required RegionModel region,
     required PropertyModel prop,
     required bool isLocked,
+    VoidCallback? onAfterAction,
   }) {
+    final loc = LocalizationService.instance;
     if (prop.isOwned && prop.canUpgrade) {
       final effectiveCost = prop.upgradeCost * widget.upgradeCostMultiplier;
       return ElevatedButton(
@@ -1220,11 +1989,17 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
             borderRadius: BorderRadius.circular(8),
           ),
         ),
-        onPressed: () => widget.onUpgradeProperty(region, prop),
+        onPressed: () {
+          widget.onUpgradeProperty(region, prop);
+          onAfterAction?.call();
+        },
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            'Yükselt Sv.${prop.level + 1} • ${MoneyFormatter.format(effectiveCost)}',
+            loc.tf('map_prop_upgrade_btn', {
+              'lv': '${prop.level + 1}',
+              'cost': MoneyFormatter.format(effectiveCost),
+            }),
             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
           ),
         ),
@@ -1244,9 +2019,9 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
           ),
         ),
         onPressed: null,
-        child: const Text(
-          'MAKSİMUM (Sv.3)',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+        child: Text(
+          loc.t('map_prop_max_lv'),
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
         ),
       );
     }
@@ -1260,11 +2035,16 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
           borderRadius: BorderRadius.circular(8),
         ),
       ),
-      onPressed: isLocked ? null : () => widget.onBuyProperty(region, prop),
+      onPressed: isLocked
+          ? null
+          : () {
+              widget.onBuyProperty(region, prop);
+              onAfterAction?.call();
+            },
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
-          isLocked ? 'KİLİTLİ' : MoneyFormatter.format(prop.price),
+          isLocked ? loc.t('sidebar_locked') : MoneyFormatter.format(prop.price),
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
         ),
       ),

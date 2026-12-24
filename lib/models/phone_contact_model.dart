@@ -358,9 +358,7 @@ class PhoneDirectoryCatalog {
           phoneNumber: 'Kurmay Hat • #$advisorCode',
           story: adv.currentEffectText,
           effectBadge: 'Kurmay Desteği',
-          avatarPath: adv.id == 'adv_accountant'
-              ? PhoneAssets.serdarAvatar
-              : null,
+          avatarPath: adv.imagePath,
           accentColor: adv.accentColor,
           icon: adv.icon,
           isAdvisor: true,

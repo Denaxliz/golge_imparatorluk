@@ -1,3 +1,4 @@
+import '../services/alignment_service.dart';
 import '../services/rank_service.dart';
 import 'game_mode_model.dart';
 
@@ -17,6 +18,7 @@ class EndGameStatsModel {
   final int totalRegionsCount;
   final int rivalHostileMovesCount;
   final GameMode gameMode;
+  final PlayerAlignmentInfo? alignmentInfo;
 
   const EndGameStatsModel({
     required this.weeksSurvived,
@@ -33,5 +35,6 @@ class EndGameStatsModel {
     required this.totalRegionsCount,
     required this.rivalHostileMovesCount,
     required this.gameMode,
+    this.alignmentInfo,
   });
 }

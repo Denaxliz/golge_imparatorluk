@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../data/models/region_model.dart';
+import '../models/municipality_model.dart';
+import '../services/localization_service.dart';
 import '../services/synergy_service.dart';
 
 /// Geniş ekranlarda (web/masaüstü) Harita ekranındaki mülk alanının yanında
@@ -40,6 +42,7 @@ class MapEconomySidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = LocalizationService.instance;
     final pct = (selectedRegion.controlProgress * 100).round();
     final ownedInRegion =
         selectedRegion.properties.where((p) => p.isOwned).length;
@@ -66,12 +69,12 @@ class MapEconomySidebar extends StatelessWidget {
                   color: Color(0xFFD4AF37),
                 ),
                 const SizedBox(width: 6),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'BÖLGE & EKONOMİ ÖZETİ',
+                    loc.t('sidebar_title'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 10,
                       letterSpacing: 0.9,
                       fontWeight: FontWeight.w900,
@@ -95,9 +98,9 @@ class MapEconomySidebar extends StatelessWidget {
                           color: const Color(0xFF38BDF8).withValues(alpha: 0.6),
                         ),
                       ),
-                      child: const Text(
-                        'Grafik',
-                        style: TextStyle(
+                      child: Text(
+                        loc.t('sidebar_chart'),
+                        style: const TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.w900,
                           color: Color(0xFF7DD3FC),
@@ -136,7 +139,7 @@ class MapEconomySidebar extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        isRegionLocked ? 'KİLİTLİ' : '%$pct',
+                        isRegionLocked ? loc.t('sidebar_locked') : '%$pct',
                         style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 11,
@@ -169,7 +172,10 @@ class MapEconomySidebar extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Mülk: $ownedInRegion / $totalInRegion',
+                        loc.tf('map_properties_count', {
+                          'owned': '$ownedInRegion',
+                          'total': '$totalInRegion',
+                        }),
                         style: const TextStyle(
                           fontSize: 9.8,
                           color: Colors.white60,
@@ -177,7 +183,9 @@ class MapEconomySidebar extends StatelessWidget {
                       ),
                       if (activeSynergy != null)
                         Text(
-                          '+%${activeSynergy!.synergy.bonusPercent} Sinerji',
+                          loc.tf('map_synergy_short', {
+                            'pct': '${activeSynergy!.synergy.bonusPercent}',
+                          }),
                           style: const TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.bold,
@@ -185,6 +193,46 @@ class MapEconomySidebar extends StatelessWidget {
                           ),
                         ),
                     ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        loc.t('map_muni_relation_label'),
+                        style: const TextStyle(
+                          fontSize: 9.4,
+                          color: Colors.white60,
+                        ),
+                      ),
+                      Text(
+                        loc.isEnglish
+                            ? '${selectedRegion.municipalityPercent}%'
+                            : '%${selectedRegion.municipalityPercent}',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 9.6,
+                          fontWeight: FontWeight.w900,
+                          color: MunicipalityHelper.statusColor(
+                            selectedRegion.municipalityRelation,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: selectedRegion.municipalityRelation.clamp(0.0, 1.0),
+                      minHeight: 4.5,
+                      backgroundColor: const Color(0xFF1E2534),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        MunicipalityHelper.statusColor(
+                          selectedRegion.municipalityRelation,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -202,9 +250,9 @@ class MapEconomySidebar extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'HAFTALIK NAKİT AKIŞI',
-                    style: TextStyle(
+                  Text(
+                    loc.t('map_weekly_cashflow'),
+                    style: const TextStyle(
                       fontSize: 9,
                       letterSpacing: 0.8,
                       fontWeight: FontWeight.w900,
@@ -225,13 +273,13 @@ class MapEconomySidebar extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   _buildCashRow(
-                    'Gelir',
+                    loc.t('map_income'),
                     '+${MoneyFormatter.formatTl(weeklyGrossIncome)}',
                     const Color(0xFF4ADE80),
                   ),
                   const SizedBox(height: 2),
                   _buildCashRow(
-                    'Gider',
+                    loc.t('map_expense'),
                     '-${MoneyFormatter.formatTl(weeklyExpense)}',
                     const Color(0xFFFF6B6B),
                   ),
@@ -240,7 +288,7 @@ class MapEconomySidebar extends StatelessWidget {
                     child: Divider(color: Color(0xFF232B3A), height: 1),
                   ),
                   _buildCashRow(
-                    'Net',
+                    loc.t('map_net'),
                     '${weeklyNet >= 0 ? '+' : ''}${MoneyFormatter.formatTl(weeklyNet)}',
                     weeklyNet >= 0
                         ? const Color(0xFFD4AF37)
@@ -253,9 +301,9 @@ class MapEconomySidebar extends StatelessWidget {
             const SizedBox(height: 9),
 
             // Hızlı Erişim Komuta Butonları
-            const Text(
-              'HIZLI ERİŞİM',
-              style: TextStyle(
+            Text(
+              loc.t('map_quick_access'),
+              style: const TextStyle(
                 fontSize: 9,
                 letterSpacing: 0.9,
                 fontWeight: FontWeight.w900,
@@ -270,7 +318,9 @@ class MapEconomySidebar extends StatelessWidget {
                 if (onOpenAuction != null)
                   _buildQuickButton(
                     icon: Icons.gavel_rounded,
-                    label: isAuctionOpen ? 'Müzayede!' : 'Müzayede',
+                    label: isAuctionOpen
+                        ? loc.t('mkt_auction_open')
+                        : loc.t('phone_app_auction'),
                     color: const Color(0xFFD4AF37),
                     highlight: isAuctionOpen,
                     onTap: onOpenAuction!,
@@ -278,35 +328,35 @@ class MapEconomySidebar extends StatelessWidget {
                 if (onOpenPolitics != null)
                   _buildQuickButton(
                     icon: Icons.account_balance_rounded,
-                    label: 'Siyaset',
+                    label: loc.t('phone_app_politics'),
                     color: const Color(0xFF38BDF8),
                     onTap: onOpenPolitics!,
                   ),
                 if (onOpenTenders != null)
                   _buildQuickButton(
                     icon: Icons.domain_verification_rounded,
-                    label: 'İhaleler',
+                    label: loc.t('phone_app_tenders'),
                     color: const Color(0xFF4ADE80),
                     onTap: onOpenTenders!,
                   ),
                 if (onOpenSabotage != null)
                   _buildQuickButton(
                     icon: Icons.bolt_rounded,
-                    label: 'Sabotaj',
+                    label: loc.t('phone_app_sabotage'),
                     color: const Color(0xFFFF6B6B),
                     onTap: onOpenSabotage!,
                   ),
                 if (onOpenAdvisors != null)
                   _buildQuickButton(
                     icon: Icons.military_tech_rounded,
-                    label: 'Kurmaylar',
+                    label: loc.t('onb_w1_btn'),
                     color: const Color(0xFFC084FC),
                     onTap: onOpenAdvisors!,
                   ),
                 if (onOpenEconomyCharts != null)
                   _buildQuickButton(
                     icon: Icons.pie_chart_rounded,
-                    label: 'Analiz',
+                    label: loc.t('phone_app_analysis'),
                     color: const Color(0xFF2DD4BF),
                     onTap: onOpenEconomyCharts!,
                   ),

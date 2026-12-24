@@ -4,6 +4,7 @@ import '../data/models/asset_model.dart';
 import '../data/models/contact_model.dart';
 import '../data/models/region_model.dart';
 import '../models/achievement_model.dart';
+import 'localization_service.dart';
 
 /// Görev ve başarımların ilerleme değerlendirmesini ve SharedPreferences
 /// kayıt/yükleme işlemlerini yöneten servis.
@@ -110,31 +111,35 @@ class AchievementService {
       );
     }
 
+    final loc = LocalizationService.instance;
     final list = <AchievementModel>[
       buildItem(
         id: 'first_gold',
-        title: 'İlk Altın Yatırımı',
-        description: 'Piyasadan ilk Gram veya Külçe Altınını satın al.',
+        title: loc.t('ach_first_gold_title'),
+        description: loc.t('ach_first_gold_desc'),
         rewardMoney: 250.0,
         rewardNetwork: 0.02,
         rawProgress: hasBoughtGold ? 1.0 : 0.0,
         conditionMet: hasBoughtGold,
-        rawProgressText: hasBoughtGold ? '1/1 Altın' : '0/1 Altın',
+        rawProgressText: hasBoughtGold
+            ? (loc.isEnglish ? '1/1 Gold' : '1/1 Altın')
+            : (loc.isEnglish ? '0/1 Gold' : '0/1 Altın'),
       ),
       buildItem(
         id: 'first_contact',
-        title: 'İlk Gölge Bağlantısı',
-        description: 'Gölge Meclisi\'nden ilk kişiyi ağına bağla.',
+        title: loc.t('ach_first_contact_title'),
+        description: loc.t('ach_first_contact_desc'),
         rewardMoney: 350.0,
         rewardNetwork: 0.02,
         rawProgress: recruitedCount >= 1 ? 1.0 : 0.0,
         conditionMet: recruitedCount >= 1,
-        rawProgressText: '$recruitedCount/1 Kişi',
+        rawProgressText:
+            loc.isEnglish ? '$recruitedCount/1 Contact' : '$recruitedCount/1 Kişi',
       ),
       buildItem(
         id: 'marmara_100',
-        title: 'Marmara Hâkimi',
-        description: 'Marmara bölgesindeki tüm mülkleri alarak %100 kontrol sağla.',
+        title: loc.t('ach_marmara_100_title'),
+        description: loc.t('ach_marmara_100_desc'),
         rewardMoney: 1500.0,
         rewardNetwork: 0.05,
         rawProgress: marmaraProgress,
@@ -143,33 +148,39 @@ class AchievementService {
       ),
       buildItem(
         id: 'first_lv3',
-        title: 'Zirve İşletme (Sv.3)',
-        description: 'Sahip olduğun bir mülkü Seviye 3\'e yükselt.',
+        title: loc.t('ach_first_lv3_title'),
+        description: loc.t('ach_first_lv3_desc'),
         rewardMoney: 2500.0,
         rewardNetwork: 0.04,
         rawProgress: maxOwnedLevel / PropertyModel.maxLevel,
         conditionMet: maxOwnedLevel >= PropertyModel.maxLevel,
-        rawProgressText: 'Sv.$maxOwnedLevel / Sv.3',
+        rawProgressText: loc.isEnglish
+            ? 'Lv.$maxOwnedLevel / Lv.3'
+            : 'Sv.$maxOwnedLevel / Sv.3',
       ),
       buildItem(
         id: 'low_radar_5w',
-        title: 'Görünmez El',
-        description: 'Devlet Radarını %20 altında tutarak 5 hafta geçir.',
+        title: loc.t('ach_low_radar_5w_title'),
+        description: loc.t('ach_low_radar_5w_desc'),
         rewardMoney: 1200.0,
         rewardNetwork: 0.04,
         rawProgress: lowRadarWeeks / 5.0,
         conditionMet: lowRadarWeeks >= 5,
-        rawProgressText: '${lowRadarWeeks.clamp(0, 5)}/5 Hafta',
+        rawProgressText: loc.isEnglish
+            ? '${lowRadarWeeks.clamp(0, 5)}/5 Wks'
+            : '${lowRadarWeeks.clamp(0, 5)}/5 Hafta',
       ),
       buildItem(
         id: 'three_regions',
-        title: 'Anadolu\'ya Açılış',
-        description: 'En az 3 farklı bölgede mülk sahibi ol.',
+        title: loc.t('ach_three_regions_title'),
+        description: loc.t('ach_three_regions_desc'),
         rewardMoney: 4000.0,
         rewardNetwork: 0.06,
         rawProgress: regionsWithOwnedProperty / 3.0,
         conditionMet: regionsWithOwnedProperty >= 3,
-        rawProgressText: '$regionsWithOwnedProperty/3 Bölge',
+        rawProgressText: loc.isEnglish
+            ? '$regionsWithOwnedProperty/3 Regions'
+            : '$regionsWithOwnedProperty/3 Bölge',
       ),
     ];
 

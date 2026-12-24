@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/advisor_model.dart';
 import '../models/message_model.dart';
 import '../models/phone_contact_model.dart';
+import '../services/localization_service.dart';
 
 enum _PhonePage {
   home,
@@ -561,66 +562,67 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
 
   /// 1. ANA EKRAN (Duvar Kağıdı + 3x3 Uygulama Izgarası)
   Widget _buildHomeScreen() {
+    final loc = LocalizationService.instance;
     final unread = _unreadCount;
     final apps = [
       (
-        label: 'Mesajlar',
+        label: loc.t('phone_app_messages'),
         icon: Icons.chat_bubble_rounded,
         color: const Color(0xFF2DD4BF),
         badge: unread > 0 ? '$unread' : null,
         onTap: () => _openMessages(),
       ),
       (
-        label: 'Rehber',
+        label: loc.t('phone_app_contacts'),
         icon: Icons.contacts_rounded,
         color: const Color(0xFFD4AF37),
         badge: null,
         onTap: () => setState(() => _page = _PhonePage.contacts),
       ),
       (
-        label: 'Aramalar',
+        label: loc.t('phone_app_calls'),
         icon: Icons.call_rounded,
         color: const Color(0xFF4ADE80),
         badge: null,
         onTap: () => setState(() => _page = _PhonePage.callLog),
       ),
       (
-        label: 'Borsa',
+        label: loc.t('phone_app_market'),
         icon: Icons.candlestick_chart_rounded,
         color: const Color(0xFF34D399),
         badge: null,
         onTap: () => _launchExternalAction(widget.onOpenMarket),
       ),
       (
-        label: 'Analiz',
+        label: loc.t('phone_app_analysis'),
         icon: Icons.analytics_rounded,
         color: const Color(0xFF38BDF8),
         badge: null,
         onTap: () => _launchExternalAction(widget.onOpenCharts),
       ),
       (
-        label: 'Müzayede',
+        label: loc.t('phone_app_auction'),
         icon: Icons.gavel_rounded,
         color: const Color(0xFFF59E0B),
-        badge: widget.isAuctionOpen ? 'AÇIK' : null,
+        badge: widget.isAuctionOpen ? loc.t('phone_badge_open') : null,
         onTap: () => _launchExternalAction(widget.onOpenAuction),
       ),
       (
-        label: 'Siyaset',
+        label: loc.t('phone_app_politics'),
         icon: Icons.account_balance_rounded,
         color: const Color(0xFF60A5FA),
         badge: null,
         onTap: () => _launchExternalAction(widget.onOpenPolitics),
       ),
       (
-        label: 'İhaleler',
+        label: loc.t('phone_app_tenders'),
         icon: Icons.domain_verification_rounded,
         color: const Color(0xFFA3E635),
         badge: null,
         onTap: () => _launchExternalAction(widget.onOpenTenders),
       ),
       (
-        label: 'Sabotaj',
+        label: loc.t('phone_app_sabotage'),
         icon: Icons.bolt_rounded,
         color: const Color(0xFFFF6B6B),
         badge: null,
@@ -696,7 +698,7 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'HAFTA ${widget.week} • GÖLGE OS v2.7',
+                      loc.tf('phone_os_week', {'week': '${widget.week}'}),
                       style: const TextStyle(
                         fontSize: 9.5,
                         letterSpacing: 1.2,
@@ -717,9 +719,9 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                           color: const Color(0xFF2DD4BF).withValues(alpha: 0.45),
                         ),
                       ),
-                      child: const Text(
-                        'Uçtan Uca Şifreli Hat • İz Bırakmaz',
-                        style: TextStyle(
+                      child: Text(
+                        loc.t('phone_encrypted_line'),
+                        style: const TextStyle(
                           fontSize: 9.2,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF99F6E4),
@@ -1493,6 +1495,7 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
 
   /// 5. GİDEN ARAMA / GELEN ARAMA / AKTİF KONUŞMA EKRANI
   Widget _buildCallScreen() {
+    final loc = LocalizationService.instance;
     final contact = _activeCallContact ?? _contacts.first;
     final alreadyUsed =
         widget.usedCallContactIdsThisWeek.contains(contact.id);
@@ -1505,23 +1508,24 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
     Color statusBadgeColor = contact.accentColor;
     switch (_callStage) {
       case _CallStage.dialing:
-        statusBadgeText = 'ARANIYOR...';
+        statusBadgeText = loc.t('phone_status_dialing');
         statusBadgeColor = const Color(0xFFD4AF37);
         break;
       case _CallStage.outgoingRinging:
-        statusBadgeText = 'ÇALIYOR...';
+        statusBadgeText = loc.t('phone_status_ringing');
         statusBadgeColor = const Color(0xFF38BDF8);
         break;
       case _CallStage.incomingRinging:
-        statusBadgeText = 'GELEN ŞİFRELİ ÇAĞRI...';
+        statusBadgeText = loc.t('phone_status_incoming');
         statusBadgeColor = const Color(0xFF4ADE80);
         break;
       case _CallStage.connected:
-        statusBadgeText = 'KONUŞMA SÜRESİ • $durationStr';
+        statusBadgeText =
+            loc.tf('phone_status_connected', {'dur': durationStr});
         statusBadgeColor = const Color(0xFF4ADE80);
         break;
       case _CallStage.finished:
-        statusBadgeText = 'ÇAĞRI SONLANDI';
+        statusBadgeText = loc.t('phone_status_ended');
         statusBadgeColor = const Color(0xFFFF6B6B);
         break;
     }
@@ -1651,8 +1655,8 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                 _callStage == _CallStage.outgoingRinging) ...[
               Text(
                 _callStage == _CallStage.dialing
-                    ? 'Uçtan uca şifreli hat kuruluyor...'
-                    : 'Karşı tarafın hattı çalıyor...',
+                    ? loc.t('phone_hint_dialing')
+                    : loc.t('phone_hint_ringing'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 11,
@@ -1669,13 +1673,13 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                     icon: _isMuted
                         ? Icons.mic_off_rounded
                         : Icons.mic_none_rounded,
-                    label: 'Sessiz',
+                    label: loc.t('phone_btn_mute'),
                     active: _isMuted,
                     onTap: () => setState(() => _isMuted = !_isMuted),
                   ),
                   _buildBigCallAction(
                     icon: Icons.call_end_rounded,
-                    label: 'Kapat',
+                    label: loc.t('phone_btn_hangup'),
                     color: const Color(0xFFFF4D4F),
                     onTap: _declineOrEndCall,
                   ),
@@ -1683,7 +1687,7 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                     icon: _isSpeakerOn
                         ? Icons.volume_up_rounded
                         : Icons.volume_down_rounded,
-                    label: 'Hoparlör',
+                    label: loc.t('phone_btn_speaker'),
                     active: _isSpeakerOn,
                     onTap: () => setState(() => _isSpeakerOn = !_isSpeakerOn),
                   ),
@@ -1707,13 +1711,13 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                 children: [
                   _buildBigCallAction(
                     icon: Icons.call_end_rounded,
-                    label: 'Reddet',
+                    label: loc.t('phone_btn_decline'),
                     color: const Color(0xFFFF4D4F),
                     onTap: _declineOrEndCall,
                   ),
                   _buildBigCallAction(
                     icon: Icons.call_rounded,
-                    label: 'Yanıtla',
+                    label: loc.t('phone_btn_answer'),
                     color: const Color(0xFF4ADE80),
                     onTap: _enterConnectedCall,
                   ),
@@ -1778,10 +1782,10 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                           color: Colors.white.withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Text(
-                          'Bu hafta bu hattan ek teklif zaten değerlendirildi.',
+                        child: Text(
+                          loc.t('phone_offer_used'),
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 10,
                             color: Colors.white54,
                           ),
@@ -1847,9 +1851,9 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                   ),
                   onPressed: _declineOrEndCall,
                   icon: const Icon(Icons.call_end_rounded, size: 18),
-                  label: const Text(
-                    'Aramayı Sonlandır',
-                    style: TextStyle(
+                  label: Text(
+                    loc.t('phone_btn_end_call'),
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 0.4,
@@ -1871,7 +1875,7 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                   ),
                 ),
                 child: Text(
-                  _callResultBanner ?? 'Görüşme sonlandırıldı.',
+                  _callResultBanner ?? loc.t('phone_call_ended_default'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 11.8,
@@ -1893,9 +1897,9 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                     ),
                   ),
                   onPressed: _handleHomeButton,
-                  child: const Text(
-                    'Ana Ekrana Dön',
-                    style: TextStyle(fontWeight: FontWeight.w900),
+                  child: Text(
+                    loc.t('phone_btn_back_home'),
+                    style: const TextStyle(fontWeight: FontWeight.w900),
                   ),
                 ),
               ),

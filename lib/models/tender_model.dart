@@ -17,6 +17,7 @@ class PublicTenderModel {
   final double weeklyMaintenance;
   final double radarImpact;
   final int prestigeBonus;
+  final double? maxAllowedRadar; // Örn. 0.30 => Radar <%30 şartı
   final Color accentColor;
   final IconData icon;
 
@@ -29,6 +30,7 @@ class PublicTenderModel {
     required this.weeklyMaintenance,
     required this.radarImpact,
     required this.prestigeBonus,
+    this.maxAllowedRadar,
     required this.accentColor,
     required this.icon,
   });
@@ -57,7 +59,7 @@ class TenderActionSelection {
   });
 }
 
-/// 3 Büyük Kamu İhalesi kataloğu.
+/// 4 Büyük Kamu & Savunma İhalesi kataloğu.
 class TenderCatalog {
   static const List<PublicTenderModel> allTenders = [
     PublicTenderModel(
@@ -95,6 +97,19 @@ class TenderCatalog {
       prestigeBonus: 180,
       accentColor: Color(0xFFD4AF37),
       icon: Icons.directions_boat_filled_rounded,
+    ),
+    PublicTenderModel(
+      id: 'tender_defense_logistics',
+      title: 'Savunma & Stratejik Lojistik İhalesi',
+      subtitle: 'Yüksek güvenlikli zırhlı tedarik ve stratejik üs lojistiği (Radar <%30 zorunlu)',
+      baseBidCost: 135000.0,
+      weeklyPassiveIncome: 7500.0,
+      weeklyMaintenance: 1400.0,
+      radarImpact: 0.08,
+      prestigeBonus: 260,
+      maxAllowedRadar: 0.30,
+      accentColor: Color(0xFF2DD4BF),
+      icon: Icons.shield_rounded,
     ),
   ];
 

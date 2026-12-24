@@ -7,14 +7,17 @@ import '../models/player_profile_model.dart';
 import '../models/profile_photo_slot_model.dart';
 import '../models/region_model.dart';
 import '../../models/advisor_model.dart';
+import '../../models/bank_models.dart';
 import '../../models/event_chain_model.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/loan_model.dart';
 import '../../models/luxury_asset_model.dart';
 import '../../models/market_asset_model.dart';
 import '../../models/message_model.dart';
+import '../../models/police_model.dart';
 import '../../models/politics_model.dart';
 import '../../models/relationship_model.dart';
+import '../../models/reputation_models.dart';
 import '../../models/scenario_model.dart';
 import '../../models/security_model.dart';
 import '../../models/story_chapter_model.dart';
@@ -23,6 +26,7 @@ class SaveService {
   static const String _saveKey = 'golge_imparatorluk_save_v1';
   static const String _profileKey = 'golge_imparatorluk_profile_v1';
   static const String _photoSlotsKey = 'golge_imparatorluk_photo_slots_v1';
+  static const String _modeUnlocksKey = 'golge_imparatorluk_mode_unlocks_v1';
 
   Future<void> saveGame({
     required int week,
@@ -74,6 +78,11 @@ class SaveService {
     required StartingScenario startingScenario,
     required bool hasSeenOnboarding,
     List<EconomySnapshot> economyHistory = const [],
+    PhilanthropyStateModel? philanthropyState,
+    PoliceRelationModel? policeRelation,
+    BankStateModel? bankState,
+    int darkChoicesCount = 0,
+    int cleanChoicesCount = 0,
     required List<AssetModel> assets,
     required List<ContactModel> contacts,
     required List<RegionModel> regions,
@@ -172,9 +181,23 @@ class SaveService {
           .take(EconomySnapshot.maxSnapshots)
           .map((e) => e.toJson())
           .toList(),
+      'philanthropyState': (philanthropyState ?? PhilanthropyStateModel()).toJson(),
+      'philanthropyScore': philanthropyState?.philanthropyScore ?? 0,
+      'hasFoundation': philanthropyState?.hasFoundation ?? false,
+      'activeScholarshipCount': philanthropyState?.activeScholarshipCount ?? 0,
+      'builtPublicWorks': philanthropyState?.builtPublicWorks ?? const <String>[],
+      'policeRelation': (policeRelation ?? PoliceRelationModel()).toJson(),
+      'bankState': (bankState ?? BankStateModel()).toJson(),
+      'creditScore': bankState?.creditScore ?? BankStateModel.defaultCreditScore,
+      'darkChoicesCount': darkChoicesCount,
+      'cleanChoicesCount': cleanChoicesCount,
       'ownedProperties': ownedProperties,
       'propertyLevels': propertyLevels,
       'silentProperties': silentProperties,
+      'regionMunicipalityRelations': {
+        for (final r in regions)
+          r.id: r.municipalityRelation.clamp(0.0, 1.0),
+      },
       'recruitedContacts': contacts
           .where((c) => c.isRecruited)
           .map((c) => c.id)
@@ -222,6 +245,24 @@ class SaveService {
   Future<void> saveProfile(PlayerProfileModel profile) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_profileKey, jsonEncode(profile.toJson()));
+  }
+
+  /// Oyun modlarının kalıcı açılım istatistiklerini (zaferler, zor mod rekoru, başarım) kaydeder.
+  Future<void> saveModeUnlockProgress(ModeUnlockProgress progress) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_modeUnlocksKey, jsonEncode(progress.toJson()));
+  }
+
+  /// Kalıcı mod açılım istatistiklerini yükler (eski kayıtlarda güvenle sıfır döner).
+  Future<ModeUnlockProgress> loadModeUnlockProgress() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_modeUnlocksKey);
+    if (raw == null || raw.isEmpty) return const ModeUnlockProgress();
+    try {
+      return ModeUnlockProgress.fromJson(jsonDecode(raw));
+    } catch (_) {
+      return const ModeUnlockProgress();
+    }
   }
 
   Future<PlayerProfileModel?> loadProfile() async {

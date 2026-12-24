@@ -10,6 +10,8 @@ class TendersDialog extends StatelessWidget {
   final int actionPoints;
   final int intelFiles;
   final bool hasPoliticsWinBonus;
+  final bool hasMunicipalityShield;
+  final double currentRadar;
   final Set<String> wonTenderIds;
 
   const TendersDialog({
@@ -18,6 +20,8 @@ class TendersDialog extends StatelessWidget {
     required this.actionPoints,
     required this.intelFiles,
     required this.hasPoliticsWinBonus,
+    this.hasMunicipalityShield = false,
+    this.currentRadar = 0.0,
     required this.wonTenderIds,
   });
 
@@ -27,6 +31,8 @@ class TendersDialog extends StatelessWidget {
     required int actionPoints,
     required int intelFiles,
     required bool hasPoliticsWinBonus,
+    bool hasMunicipalityShield = false,
+    double currentRadar = 0.0,
     required Set<String> wonTenderIds,
   }) {
     return showDialog<TenderActionSelection>(
@@ -37,6 +43,8 @@ class TendersDialog extends StatelessWidget {
         actionPoints: actionPoints,
         intelFiles: intelFiles,
         hasPoliticsWinBonus: hasPoliticsWinBonus,
+        hasMunicipalityShield: hasMunicipalityShield,
+        currentRadar: currentRadar,
         wonTenderIds: wonTenderIds,
       ),
     );
@@ -65,7 +73,7 @@ class TendersDialog extends StatelessWidget {
               rightBadgeText: 'AP: $actionPoints • DOSYA: $intelFiles',
               title: 'Büyük Kamu İhaleleri',
               subtitle:
-                  'Siyaset Desteği: ${hasPoliticsWinBonus ? "-%20 Aktif" : "Yok"} • Yüksek haftalık pasif gelir',
+                  'Siyaset: ${hasPoliticsWinBonus ? "-%20" : "Yok"} • Belediye Kalkanı: ${hasMunicipalityShield ? "-%10 Aktif" : "Yok"}',
               accentColor: const Color(0xFFD4AF37),
               fallbackIcon: Icons.account_balance_rounded,
               height: 132,
@@ -112,9 +120,14 @@ class TendersDialog extends StatelessWidget {
     final isWon = wonTenderIds.contains(tender.id);
     final accent = tender.accentColor;
 
-    final cashCost = tender.costForMethod(TenderBidMethod.cashOnly);
-    final politicsCost = tender.costForMethod(TenderBidMethod.politicsBacked);
-    final intelCost = tender.costForMethod(TenderBidMethod.intelBlackmail);
+    final muniMult = hasMunicipalityShield ? 0.90 : 1.0;
+    final cashCost = tender.costForMethod(TenderBidMethod.cashOnly) * muniMult;
+    final politicsCost =
+        tender.costForMethod(TenderBidMethod.politicsBacked) * muniMult;
+    final intelCost =
+        tender.costForMethod(TenderBidMethod.intelBlackmail) * muniMult;
+    final maxRadar = tender.maxAllowedRadar;
+    final radarBlocked = maxRadar != null && currentRadar >= maxRadar;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -220,6 +233,36 @@ class TendersDialog extends StatelessWidget {
                   color: Color(0xFFFF6B6B),
                 ),
               ),
+              if (maxRadar != null)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                  decoration: BoxDecoration(
+                    color: (radarBlocked
+                            ? const Color(0xFFFF4D4F)
+                            : const Color(0xFF4ADE80))
+                        .withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(
+                      color: radarBlocked
+                          ? const Color(0xFFFF4D4F)
+                          : const Color(0xFF4ADE80),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Text(
+                    radarBlocked
+                        ? 'ŞART: RADAR <%${(maxRadar * 100).round()} (MEVCUT %${(currentRadar * 100).round()})'
+                        : 'GÜVENLİK ONAYI: RADAR <%${(maxRadar * 100).round()} ✓',
+                    style: TextStyle(
+                      fontSize: 8.8,
+                      fontWeight: FontWeight.w900,
+                      color: radarBlocked
+                          ? const Color(0xFFFF6B6B)
+                          : const Color(0xFF4ADE80),
+                    ),
+                  ),
+                ),
             ],
           ),
           if (!isWon) ...[
@@ -229,18 +272,20 @@ class TendersDialog extends StatelessWidget {
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor:
-                      (actionPoints > 0 && currentBalance >= cashCost)
+                      (!radarBlocked && actionPoints > 0 && currentBalance >= cashCost)
                           ? accent
                           : const Color(0xFF252C3A),
                   foregroundColor:
-                      (actionPoints > 0 && currentBalance >= cashCost)
+                      (!radarBlocked && actionPoints > 0 && currentBalance >= cashCost)
                           ? Colors.black
                           : Colors.white38,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                onPressed: (actionPoints > 0 && currentBalance >= cashCost)
+                onPressed: (!radarBlocked &&
+                        actionPoints > 0 &&
+                        currentBalance >= cashCost)
                     ? () => Navigator.of(context).pop(
                           TenderActionSelection(
                             tender: tender,
@@ -251,9 +296,11 @@ class TendersDialog extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    actionPoints <= 0
-                        ? '1 AP Gerekir'
-                        : 'Nakit Teklif (1 AP) • ${MoneyFormatter.formatTl(cashCost)}',
+                    radarBlocked
+                        ? 'Güvenlik Taraması: Radar <%${(maxRadar * 100).round()} Olmalı'
+                        : (actionPoints <= 0
+                            ? '1 AP Gerekir'
+                            : 'Nakit Teklif (1 AP) • ${MoneyFormatter.formatTl(cashCost)}'),
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
@@ -272,7 +319,8 @@ class TendersDialog extends StatelessWidget {
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF38BDF8),
                         side: BorderSide(
-                          color: (actionPoints > 0 &&
+                          color: (!radarBlocked &&
+                                  actionPoints > 0 &&
                                   hasPoliticsWinBonus &&
                                   currentBalance >= politicsCost)
                               ? const Color(0xFF38BDF8)
@@ -283,7 +331,8 @@ class TendersDialog extends StatelessWidget {
                           borderRadius: BorderRadius.circular(7),
                         ),
                       ),
-                      onPressed: (actionPoints > 0 &&
+                      onPressed: (!radarBlocked &&
+                              actionPoints > 0 &&
                               hasPoliticsWinBonus &&
                               currentBalance >= politicsCost)
                           ? () => Navigator.of(context).pop(
@@ -316,7 +365,8 @@ class TendersDialog extends StatelessWidget {
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFFC084FC),
                         side: BorderSide(
-                          color: (actionPoints > 0 &&
+                          color: (!radarBlocked &&
+                                  actionPoints > 0 &&
                                   intelFiles >= 1 &&
                                   currentBalance >= intelCost)
                               ? const Color(0xFFC084FC)
@@ -327,7 +377,8 @@ class TendersDialog extends StatelessWidget {
                           borderRadius: BorderRadius.circular(7),
                         ),
                       ),
-                      onPressed: (actionPoints > 0 &&
+                      onPressed: (!radarBlocked &&
+                              actionPoints > 0 &&
                               intelFiles >= 1 &&
                               currentBalance >= intelCost)
                           ? () => Navigator.of(context).pop(

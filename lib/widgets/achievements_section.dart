@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../models/achievement_model.dart';
+import '../services/localization_service.dart';
 
 /// Profil ekranında gösterilen, görev ilerlemelerini ve "Ödülü Al"
 /// aksiyonlarını yöneten modüler Görevler & Başarımlar bileşeni.
@@ -16,6 +17,7 @@ class AchievementsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = LocalizationService.instance;
     final completedCount = achievements.where((a) => a.isCompleted).length;
     final claimableCount = achievements.where((a) => a.canClaim).length;
 
@@ -36,10 +38,10 @@ class AchievementsSection extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'GÖREVLER & BAŞARIMLAR',
-                  style: TextStyle(
+                  loc.t('ach_header'),
+                  style: const TextStyle(
                     fontSize: 11,
                     letterSpacing: 1.1,
                     color: Color(0xFFD4AF37),
@@ -59,7 +61,7 @@ class AchievementsSection extends StatelessWidget {
                     border: Border.all(color: const Color(0xFFD4AF37)),
                   ),
                   child: Text(
-                    '$claimableCount ÖDÜL HAZIR',
+                    loc.tf('ach_rewards_ready', {'count': '$claimableCount'}),
                     style: const TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w900,
@@ -79,9 +81,9 @@ class AchievementsSection extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Kısa ve orta vadeli hedefleri tamamlayarak nakit ve Gölge Ağı ödülleri kazan.',
-            style: TextStyle(fontSize: 11, color: Colors.white54, height: 1.35),
+          Text(
+            loc.t('ach_desc'),
+            style: const TextStyle(fontSize: 11, color: Colors.white54, height: 1.35),
           ),
           const SizedBox(height: 12),
           for (int i = 0; i < achievements.length; i++) ...[
@@ -94,6 +96,14 @@ class AchievementsSection extends StatelessWidget {
   }
 
   Widget _buildAchievementCard(AchievementModel item) {
+    final loc = LocalizationService.instance;
+    final titleKey = 'ach_${item.id}_title';
+    final descKey = 'ach_${item.id}_desc';
+    final localizedTitle = loc.t(titleKey) != titleKey ? loc.t(titleKey) : item.title;
+    final localizedDesc = loc.t(descKey) != descKey ? loc.t(descKey) : item.description;
+    final statusText = item.isClaimed
+        ? loc.t('ach_claimed')
+        : (item.isCompleted ? loc.t('ach_completed') : item.progressText);
     final accent = item.isClaimed
         ? const Color(0xFF4ADE80)
         : (item.canClaim ? const Color(0xFFD4AF37) : const Color(0xFF38BDF8));
@@ -137,7 +147,7 @@ class AchievementsSection extends StatelessWidget {
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  item.title,
+                  localizedTitle,
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
@@ -147,7 +157,7 @@ class AchievementsSection extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                item.isClaimed ? 'Alındı' : item.progressText,
+                statusText,
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
@@ -158,7 +168,7 @@ class AchievementsSection extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            item.description,
+            localizedDesc,
             style: const TextStyle(
               fontSize: 11,
               color: Colors.white60,
@@ -181,7 +191,10 @@ class AchievementsSection extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Ödül: +${MoneyFormatter.format(item.rewardMoney)} • +Ağ %${(item.rewardNetwork * 100).round()}',
+                  loc.tf('ach_reward_line', {
+                    'money': MoneyFormatter.format(item.rewardMoney),
+                    'net': '${(item.rewardNetwork * 100).round()}',
+                  }),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -205,9 +218,9 @@ class AchievementsSection extends StatelessWidget {
                       ),
                     ),
                     onPressed: () => onClaimReward(item),
-                    child: const Text(
-                      'Ödülü Al',
-                      style: TextStyle(
+                    child: Text(
+                      loc.t('ach_claim_btn'),
+                      style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w900,
                       ),
@@ -215,9 +228,9 @@ class AchievementsSection extends StatelessWidget {
                   ),
                 )
               else if (item.isClaimed)
-                const Text(
-                  'ÖDÜL ALINDI',
-                  style: TextStyle(
+                Text(
+                  loc.t('ach_claimed_upper'),
+                  style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF4ADE80),

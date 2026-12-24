@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
+import '../services/localization_service.dart';
+import 'dialog_cover_banner.dart';
 
 /// Kuzgun Ailesi'ne karşı düzenlenebilen haftalık karşı operasyon türleri.
 enum RivalCounterOpType {
@@ -123,8 +125,12 @@ class RivalOpsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final en = LocalizationService.instance.isEnglish;
+    final maxH = MediaQuery.sizeOf(context).height * 0.88;
+
     return Dialog(
       backgroundColor: const Color(0xFF121620),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
@@ -133,132 +139,287 @@ class RivalOpsDialog extends StatelessWidget {
         ),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 430),
+        constraints: BoxConstraints(maxWidth: 430, maxHeight: maxH),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFC084FC).withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.visibility_rounded,
-                      color: Color(0xFFC084FC),
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'KUZGUN AİLESİ • KARŞI OPERASYONLAR',
-                          style: TextStyle(
-                            fontSize: 11,
-                            letterSpacing: 1.0,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFFC084FC),
-                          ),
-                        ),
-                        Text(
-                          usedThisWeek
-                              ? 'Bu hafta (HF $currentWeek) karşı operasyon tamamlandı'
-                              : 'Haftada 1 kez • Mevcut AP: $actionPoints',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.white60,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (truceWeeksRemaining > 0) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2DD4BF).withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: const Color(0xFF2DD4BF).withValues(alpha: 0.65),
-                    ),
-                  ),
-                  child: Row(
+              // Üst Ambiyans Banner
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(15),
+                ),
+                child: SizedBox(
+                  height: 132,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      const Icon(
-                        Icons.handshake_rounded,
-                        size: 15,
-                        color: Color(0xFF2DD4BF),
-                      ),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          'ATEŞKES AKTİF • Kalan süre: $truceWeeksRemaining hafta (Kuzgun Ailesi hamle yapamaz).',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF2DD4BF),
+                      Image.asset(
+                        FeatureCoverAssets.rivalOps,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color(0xFF21142D),
+                                Color(0xFF151926),
+                                Color(0xFF10131C),
+                              ],
+                            ),
                           ),
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFC084FC)
+                                    .withValues(alpha: 0.16),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: const Color(0xFFC084FC)
+                                      .withValues(alpha: 0.6),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.visibility_rounded,
+                                color: Color(0xFFC084FC),
+                                size: 28,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: [
+                              const Color(0xFF121620).withValues(alpha: 0.96),
+                              const Color(0xFF121620).withValues(alpha: 0.52),
+                              Colors.black.withValues(alpha: 0.25),
+                            ],
+                            stops: const [0.0, 0.55, 1.0],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          height: 1.2,
+                          color: const Color(0xFFC084FC).withValues(alpha: 0.55),
+                        ),
+                      ),
+                      Positioned(
+                        top: 10,
+                        left: 14,
+                        right: 14,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: const Color(0xFFC084FC)
+                                      .withValues(alpha: 0.8),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.visibility_rounded,
+                                    size: 11,
+                                    color: Color(0xFFC084FC),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    en ? 'COUNTER OPS' : 'KARŞI OP',
+                                    style: const TextStyle(
+                                      fontSize: 9,
+                                      letterSpacing: 0.8,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFFC084FC),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: const Color(0xFFD4AF37)
+                                      .withValues(alpha: 0.55),
+                                ),
+                              ),
+                              child: Text(
+                                'AP: $actionPoints',
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFF3E5AB),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        left: 14,
+                        right: 14,
+                        bottom: 10,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              en
+                                  ? 'KUZGUN FAMILY • COUNTER OPS'
+                                  : 'KUZGUN AİLESİ • KARŞI OPERASYONLAR',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                letterSpacing: 0.8,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFFE9D5FF),
+                                shadows: [
+                                  Shadow(color: Colors.black, blurRadius: 8),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              usedThisWeek
+                                  ? (en
+                                      ? 'Weekly counter-op completed (WK $currentWeek)'
+                                      : 'Bu hafta (HF $currentWeek) karşı operasyon tamamlandı')
+                                  : (en
+                                      ? 'Once per week • Available AP: $actionPoints'
+                                      : 'Haftada 1 kez • Mevcut AP: $actionPoints'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-              ] else if (suppressedWeeksRemaining > 0) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF4ADE80).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: const Color(0xFF4ADE80).withValues(alpha: 0.55),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (truceWeeksRemaining > 0) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2DD4BF).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color:
+                                const Color(0xFF2DD4BF).withValues(alpha: 0.65),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.handshake_rounded,
+                              size: 15,
+                              color: Color(0xFF2DD4BF),
+                            ),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                en
+                                    ? 'TRUCE ACTIVE • Remaining: $truceWeeksRemaining wk (Kuzgun Family cannot strike).'
+                                    : 'ATEŞKES AKTİF • Kalan süre: $truceWeeksRemaining hafta (Kuzgun Ailesi hamle yapamaz).',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF2DD4BF),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ] else if (suppressedWeeksRemaining > 0) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF4ADE80).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color:
+                                const Color(0xFF4ADE80).withValues(alpha: 0.55),
+                          ),
+                        ),
+                        child: Text(
+                          en
+                              ? 'Kuzgun Family suppressed! Remaining duration: $suppressedWeeksRemaining wk.'
+                              : 'Kuzgun Ailesi bastırıldı! Kalan etki süresi: $suppressedWeeksRemaining hafta.',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF4ADE80),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    for (int i = 0; i < RivalCounterOpSpec.allOps.length; i++) ...[
+                      _buildOpCard(context, RivalCounterOpSpec.allOps[i]),
+                      if (i < RivalCounterOpSpec.allOps.length - 1)
+                        const SizedBox(height: 10),
+                    ],
+                    const SizedBox(height: 14),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white70,
+                        side: const BorderSide(color: Color(0xFF333C4F)),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(en ? 'Close' : 'Kapat'),
                     ),
-                  ),
-                  child: Text(
-                    'Kuzgun Ailesi bastırıldı! Kalan etki süresi: $suppressedWeeksRemaining hafta.',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF4ADE80),
-                    ),
-                  ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: 12),
-              for (int i = 0; i < RivalCounterOpSpec.allOps.length; i++) ...[
-                _buildOpCard(context, RivalCounterOpSpec.allOps[i]),
-                if (i < RivalCounterOpSpec.allOps.length - 1)
-                  const SizedBox(height: 10),
-              ],
-              const SizedBox(height: 14),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white70,
-                  side: const BorderSide(color: Color(0xFF333C4F)),
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Kapat'),
               ),
             ],
           ),

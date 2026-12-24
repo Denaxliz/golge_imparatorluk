@@ -102,6 +102,8 @@ class PropertyModel {
 }
 
 class RegionModel {
+  static const double defaultMunicipalityRelation = 0.15;
+
   final String id;
   final String stageLabel; // Örn: "1. BÖLGE: MARMARA (İSTANBUL)"
   final String name;
@@ -110,6 +112,7 @@ class RegionModel {
   final double mapY; // Türkiye haritası üzerindeki Y konumu (0.0 - 1.0)
   final double requiredNetwork; // Kilidin açılması için gereken Gölge Ağı (0.0 - 1.0)
   final List<PropertyModel> properties;
+  double municipalityRelation; // Belediye İlişkisi (0.0 - 1.0)
 
   RegionModel({
     required this.id,
@@ -120,7 +123,21 @@ class RegionModel {
     this.mapY = 0.5,
     required this.requiredNetwork,
     required this.properties,
-  });
+    double municipalityRelation = defaultMunicipalityRelation,
+  }) : municipalityRelation = municipalityRelation.clamp(0.0, 1.0);
+
+  int get municipalityPercent => (municipalityRelation * 100).round();
+
+  bool get hasZoningAdvantage => municipalityRelation >= 0.50;
+
+  bool get hasAuditShield => municipalityRelation >= 0.75;
+
+  /// %50+ Belediye İlişkisi +%15, %75+ ise +%20 İmar & Ruhsat mülk geliri avantajı verir.
+  double get municipalityIncomeMultiplier {
+    if (municipalityRelation >= 0.75) return 1.20;
+    if (municipalityRelation >= 0.50) return 1.15;
+    return 1.0;
+  }
 
   bool get isConquered => properties.isNotEmpty && properties.every((p) => p.isOwned);
 

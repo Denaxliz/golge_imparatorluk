@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
 import '../../data/models/contact_model.dart';
+import '../../models/police_model.dart';
 import '../../models/security_model.dart';
 import '../../services/contact_action_service.dart';
+import '../../services/localization_service.dart';
 import '../../widgets/security_section.dart';
 
 enum _NetworkFilter { all, official, underground, boss }
@@ -10,11 +12,16 @@ enum _NetworkFilter { all, official, underground, boss }
 class NetworkScreen extends StatefulWidget {
   final List<ContactModel> contacts;
   final List<SecurityUnitModel> securityUnits;
+  final PoliceRelationModel? policeRelation;
   final double currentNetwork;
   final int currentWeek;
   final int intelFiles;
   final int truceWeeksRemaining;
   final bool counterOpReady;
+  final int hiredAdvisorsCount;
+  final int totalAdvisorsCount;
+  final int philanthropyScore;
+  final int weeksUntilElection;
   final void Function(ContactModel contact) onRecruit;
   final void Function(ContactModel contact) onPayHushMoney;
   final void Function(ContactModel contact) onUseSpecialAction;
@@ -22,18 +29,26 @@ class NetworkScreen extends StatefulWidget {
   final void Function(SecurityUnitModel unit) onToggleSecurityUnit;
   final VoidCallback onOpenRivalOps;
   final VoidCallback? onOpenPolitics;
+  final VoidCallback? onOpenPhilanthropy;
   final VoidCallback? onOpenSabotage;
   final VoidCallback? onOpenAdvisors;
+  final VoidCallback? onDonatePolice;
+  final VoidCallback? onTipOffRival;
 
   const NetworkScreen({
     super.key,
     required this.contacts,
     required this.securityUnits,
+    this.policeRelation,
     required this.currentNetwork,
     required this.currentWeek,
     this.intelFiles = 0,
     this.truceWeeksRemaining = 0,
     required this.counterOpReady,
+    this.hiredAdvisorsCount = 0,
+    this.totalAdvisorsCount = 4,
+    this.philanthropyScore = 0,
+    this.weeksUntilElection = 8,
     required this.onRecruit,
     required this.onPayHushMoney,
     required this.onUseSpecialAction,
@@ -41,8 +56,11 @@ class NetworkScreen extends StatefulWidget {
     required this.onToggleSecurityUnit,
     required this.onOpenRivalOps,
     this.onOpenPolitics,
+    this.onOpenPhilanthropy,
     this.onOpenSabotage,
     this.onOpenAdvisors,
+    this.onDonatePolice,
+    this.onTipOffRival,
   });
 
   @override
@@ -74,6 +92,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = LocalizationService.instance;
     final recruitedContacts =
         widget.contacts.where((c) => c.isRecruited).toList();
     final recruitedCount = recruitedContacts.length;
@@ -87,213 +106,636 @@ class _NetworkScreenState extends State<NetworkScreen> {
         ? recruitedContacts.fold<double>(0.0, (sum, c) => sum + c.loyalty) /
             recruitedCount
         : 0.0;
+    final hiredSecurityCount =
+        widget.securityUnits.where((u) => u.isHired).length;
+    final policeRelPct = widget.policeRelation?.relation ?? 0;
 
-    final filtered = _filteredContacts;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Üst Başlık ve İhanet Riski / Strateji Butonları
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            const Text(
-              'GÖLGE MECLİSİ & AĞ',
-              style: TextStyle(
-                fontSize: 12,
-                letterSpacing: 1.2,
-                color: Color(0xFFD4AF37),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Wrap(
-              spacing: 5,
-              runSpacing: 5,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (widget.truceWeeksRemaining > 0)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: const Color(0xFF2DD4BF).withValues(alpha: 0.75),
-                      ),
-                    ),
-                    child: Text(
-                      'Ateşkes ${widget.truceWeeksRemaining}hf',
-                      style: const TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF2DD4BF),
-                      ),
-                    ),
-                  ),
-                if (betrayalRiskCount > 0)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFF6B4A).withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.8),
-                      ),
-                    ),
-                    child: Text(
-                      '$betrayalRiskCount İHANET!',
-                      style: const TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFFFBBF24),
-                      ),
-                    ),
-                  ),
-                if (widget.onOpenAdvisors != null)
-                  _headerActionChip(
-                    label: 'Kurmaylar',
-                    icon: Icons.military_tech_rounded,
-                    color: const Color(0xFF4ADE80),
-                    active: true,
-                    onTap: widget.onOpenAdvisors!,
-                  ),
-                if (widget.onOpenPolitics != null)
-                  _headerActionChip(
-                    label: 'Siyaset',
-                    icon: Icons.how_to_vote_rounded,
-                    color: const Color(0xFFD4AF37),
-                    active: true,
-                    onTap: widget.onOpenPolitics!,
-                  ),
-                if (widget.onOpenSabotage != null)
-                  _headerActionChip(
-                    label: 'Sabotaj',
-                    icon: Icons.local_fire_department_rounded,
-                    color: const Color(0xFFFF6B6B),
-                    active: true,
-                    onTap: widget.onOpenSabotage!,
-                  ),
-                _headerActionChip(
-                  label: widget.counterOpReady ? 'Karşı Op' : 'Karşı Op ✓',
-                  icon: Icons.visibility_rounded,
-                  color: const Color(0xFFC084FC),
-                  active: widget.counterOpReady,
-                  onTap: widget.onOpenRivalOps,
-                ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-
-        // Üst Özet Şeridi: Bağlı Kişi, Haftalık Sus Payı, Ortalama Sadakat
-        _buildSummaryStrip(
-          recruitedCount: recruitedCount,
-          totalCount: widget.contacts.length,
-          totalWeeklyUpkeep: totalWeeklyUpkeep,
-          avgLoyalty: avgLoyalty,
-        ),
-        const SizedBox(height: 8),
-
-        // Kategori Filtre Sekmeleri (FilterChip)
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Üst Başlık ve İhanet / Ateşkes Uyarıları
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildFilterChip(
-                filter: _NetworkFilter.all,
-                label: 'Tümü (${widget.contacts.length})',
-                accentColor: const Color(0xFFD4AF37),
+              Expanded(
+                child: Text(
+                  loc.t('net_title'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    letterSpacing: 1.2,
+                    color: Color(0xFFD4AF37),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-              const SizedBox(width: 6),
-              _buildFilterChip(
-                filter: _NetworkFilter.official,
-                label:
-                    'Resmi (${widget.contacts.where((c) => c.layer == ContactLayer.official).length})',
-                accentColor: const Color(0xFF4ADE80),
-              ),
-              const SizedBox(width: 6),
-              _buildFilterChip(
-                filter: _NetworkFilter.underground,
-                label:
-                    'Yeraltı (${widget.contacts.where((c) => c.layer == ContactLayer.underground).length})',
-                accentColor: const Color(0xFFC084FC),
-              ),
-              const SizedBox(width: 6),
-              _buildFilterChip(
-                filter: _NetworkFilter.boss,
-                label:
-                    'Kodoman (${widget.contacts.where((c) => c.layer == ContactLayer.boss).length})',
-                accentColor: const Color(0xFFE74C3C),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.truceWeeksRemaining > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: const Color(0xFF2DD4BF).withValues(alpha: 0.75),
+                        ),
+                      ),
+                      child: Text(
+                        '${loc.isEnglish ? "Truce" : "Ateşkes"} ${widget.truceWeeksRemaining}${loc.isEnglish ? "wk" : "hf"}',
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF2DD4BF),
+                        ),
+                      ),
+                    ),
+                  if (betrayalRiskCount > 0) ...[
+                    const SizedBox(width: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFF6B4A).withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.8),
+                        ),
+                      ),
+                      child: Text(
+                        '$betrayalRiskCount ${loc.isEnglish ? "RISK!" : "İHANET!"}',
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFFFBBF24),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 8),
+          const SizedBox(height: 8),
 
-        // Güvenlik Kadrosu + Kişi Kartları Listesi
-        Expanded(
-          child: ListView.builder(
-            itemCount: filtered.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return SecuritySection(
-                  units: widget.securityUnits,
-                  onToggleHire: widget.onToggleSecurityUnit,
-                );
-              }
-              return _buildContactCard(filtered[index - 1]);
-            },
+          // 1. Sade Üst Özet Satırı: Bağlı Kişi, Haftalık Pay, Ort. Sadakat, Şantaj
+          _buildSummaryStrip(
+            recruitedCount: recruitedCount,
+            totalCount: widget.contacts.length,
+            totalWeeklyUpkeep: totalWeeklyUpkeep,
+            avgLoyalty: avgLoyalty,
           ),
-        ),
-      ],
+          const SizedBox(height: 12),
+
+          // 2. Koyu / Altın Temalı 2x3 Kompakt Modül Izgarası
+          _buildCompactModulesGrid(
+            hiredSecurityCount: hiredSecurityCount,
+            policeRelPct: policeRelPct,
+          ),
+          const SizedBox(height: 12),
+
+          // 3. Gölge Meclisi • Bağlantılar Kartı (Açılır Pencerede Kişileri Yönet)
+          _buildContactsHubCard(
+            recruitedCount: recruitedCount,
+            totalCount: widget.contacts.length,
+            betrayalRiskCount: betrayalRiskCount,
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _headerActionChip({
+  Widget _buildContactsHubCard({
+    required int recruitedCount,
+    required int totalCount,
+    required int betrayalRiskCount,
+  }) {
+    final loc = LocalizationService.instance;
+    final accent = betrayalRiskCount > 0
+        ? const Color(0xFFF59E0B)
+        : const Color(0xFFD4AF37);
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: _openContactsModal,
+        borderRadius: BorderRadius.circular(14),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF1A1710), Color(0xFF131823)],
+            ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: accent.withValues(alpha: 0.72),
+              width: 1.2,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: accent.withValues(alpha: 0.6)),
+                ),
+                child: Icon(Icons.groups_rounded, size: 21, color: accent),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      loc.t('net_mod_contacts'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      loc.t('net_mod_contacts_sub'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10.2,
+                        color: Colors.white60,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: accent.withValues(alpha: 0.65)),
+                ),
+                child: Text(
+                  '$recruitedCount/$totalCount',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    color: accent,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, size: 18, color: accent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactModulesGrid({
+    required int hiredSecurityCount,
+    required int policeRelPct,
+  }) {
+    final loc = LocalizationService.instance;
+    final wk = loc.isEnglish ? 'wk' : 'hf';
+    final counterOpStatus = widget.truceWeeksRemaining > 0
+        ? '${loc.isEnglish ? "Truce" : "Ateşkes"} ${widget.truceWeeksRemaining}$wk'
+        : (widget.counterOpReady
+            ? loc.t('net_status_ready')
+            : loc.t('net_status_done'));
+
+    final items = <Widget>[
+      if (widget.onOpenAdvisors != null)
+        _moduleGridCard(
+          label: loc.t('net_mod_advisors'),
+          status: '${widget.hiredAdvisorsCount}/${widget.totalAdvisorsCount}',
+          icon: Icons.military_tech_rounded,
+          color: const Color(0xFF4ADE80),
+          onTap: widget.onOpenAdvisors!,
+        ),
+      if (widget.onOpenPolitics != null)
+        _moduleGridCard(
+          label: loc.t('net_mod_politics'),
+          status:
+              '${loc.isEnglish ? "Ballot" : "Seçim"} ${widget.weeksUntilElection}$wk',
+          icon: Icons.how_to_vote_rounded,
+          color: const Color(0xFFD4AF37),
+          onTap: widget.onOpenPolitics!,
+        ),
+      if (widget.onOpenPhilanthropy != null)
+        _moduleGridCard(
+          label: loc.t('net_mod_foundation'),
+          status: '${widget.philanthropyScore}/100',
+          icon: Icons.volunteer_activism_rounded,
+          color: const Color(0xFF2DD4BF),
+          onTap: widget.onOpenPhilanthropy!,
+        ),
+      if (widget.onOpenSabotage != null)
+        _moduleGridCard(
+          label: loc.t('net_mod_sabotage'),
+          status: loc.t('net_mod_sabotage_sub'),
+          icon: Icons.local_fire_department_rounded,
+          color: const Color(0xFFFF6B6B),
+          onTap: widget.onOpenSabotage!,
+        ),
+      _moduleGridCard(
+        label: loc.t('net_mod_counter_op'),
+        status: counterOpStatus,
+        icon: Icons.visibility_rounded,
+        color: const Color(0xFFC084FC),
+        active: widget.counterOpReady,
+        onTap: widget.onOpenRivalOps,
+      ),
+      _moduleGridCard(
+        label: loc.t('net_mod_security'),
+        status: '$policeRelPct/100 • $hiredSecurityCount/${widget.securityUnits.length}',
+        icon: Icons.local_police_rounded,
+        color: const Color(0xFF38BDF8),
+        onTap: _openSecurityAndPoliceSheet,
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 680 ? 3 : 2;
+        const spacing = 10.0;
+        final itemWidth =
+            ((constraints.maxWidth - (spacing * (cols - 1))) / cols)
+                .clamp(120.0, 420.0);
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: items
+              .map((card) => SizedBox(width: itemWidth, child: card))
+              .toList(),
+        );
+      },
+    );
+  }
+
+  Widget _moduleGridCard({
     required String label,
+    required String status,
     required IconData icon,
     required Color color,
-    required bool active,
+    bool active = true,
     required VoidCallback onTap,
   }) {
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(14),
         child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: active ? 0.18 : 0.07),
-            borderRadius: BorderRadius.circular(8),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                color.withValues(alpha: active ? 0.16 : 0.06),
+                const Color(0xFF121620),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: color.withValues(alpha: active ? 0.8 : 0.35),
+              color: color.withValues(alpha: active ? 0.65 : 0.30),
+              width: 1.1,
             ),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 11.5, color: active ? color : Colors.white54),
-              const SizedBox(width: 4),
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: active ? 0.20 : 0.09),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: color.withValues(alpha: active ? 0.55 : 0.25),
+                      ),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 18,
+                      color: active ? color : Colors.white38,
+                    ),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    Icons.open_in_new_rounded,
+                    size: 13,
+                    color: color.withValues(alpha: 0.7),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 9.8,
+                  fontSize: 12.2,
+                  fontWeight: FontWeight.w900,
+                  color: active ? Colors.white : Colors.white60,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                status,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 10.2,
                   fontWeight: FontWeight.w800,
-                  color: active ? Colors.white : Colors.white54,
+                  color: active ? color : Colors.white38,
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _openResponsiveModal({
+    required Color accentColor,
+    required Widget Function(BuildContext modalCtx, StateSetter setModalState)
+        builder,
+  }) async {
+    final isWide = MediaQuery.sizeOf(context).width >= 680;
+    if (isWide) {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (dialogCtx) {
+          final maxH = MediaQuery.sizeOf(dialogCtx).height * 0.84;
+          return Dialog(
+            backgroundColor: const Color(0xFF10141D),
+            insetPadding: const EdgeInsets.all(20),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: accentColor, width: 1.2),
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 560, maxHeight: maxH),
+              child: StatefulBuilder(
+                builder: (ctx, setModalState) =>
+                    builder(dialogCtx, setModalState),
+              ),
+            ),
+          );
+        },
+      );
+    } else {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF10141D),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          side: BorderSide(color: accentColor, width: 1.1),
+        ),
+        builder: (sheetCtx) {
+          final maxH = MediaQuery.sizeOf(sheetCtx).height * 0.84;
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxH),
+            child: SafeArea(
+              top: false,
+              child: StatefulBuilder(
+                builder: (ctx, setModalState) =>
+                    builder(sheetCtx, setModalState),
+              ),
+            ),
+          );
+        },
+      );
+    }
+  }
+
+  Future<void> _openSecurityAndPoliceSheet() async {
+    await _openResponsiveModal(
+      accentColor: const Color(0xFF38BDF8),
+      builder: (modalCtx, setModalState) {
+        final loc = LocalizationService.instance;
+        final hasPoliceChief = widget.contacts.any(
+          (c) => c.id == 'police_chief' && c.isRecruited,
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(top: 10, bottom: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 10, 10),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.local_police_rounded,
+                    size: 19,
+                    color: Color(0xFF38BDF8),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      loc.t('net_security_sheet_title'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        letterSpacing: 0.8,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF38BDF8),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(modalCtx).pop(),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.white60,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+            ),
+            const Divider(color: Color(0xFF232B3C), height: 1),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+                child: SecuritySection(
+                  units: widget.securityUnits,
+                  policeRelation: widget.policeRelation,
+                  currentWeek: widget.currentWeek,
+                  hasPoliceChiefRecruited: hasPoliceChief,
+                  onToggleHire: (unit) {
+                    widget.onToggleSecurityUnit(unit);
+                    setModalState(() {});
+                  },
+                  onDonatePolice: widget.onDonatePolice != null
+                      ? () {
+                          widget.onDonatePolice!();
+                          setModalState(() {});
+                        }
+                      : null,
+                  onTipOffRival: widget.onTipOffRival != null
+                      ? () {
+                          widget.onTipOffRival!();
+                          setModalState(() {});
+                        }
+                      : null,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _openContactsModal() async {
+    await _openResponsiveModal(
+      accentColor: const Color(0xFFD4AF37),
+      builder: (modalCtx, setModalState) {
+        final loc = LocalizationService.instance;
+        final filtered = _filteredContacts;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(top: 10, bottom: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 10, 8),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.groups_rounded,
+                    size: 19,
+                    color: Color(0xFFD4AF37),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      loc.t('net_mod_contacts'),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFD4AF37),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(modalCtx).pop(),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.white60,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildFilterChip(
+                      filter: _NetworkFilter.all,
+                      label:
+                          '${loc.t('net_filter_all')} (${widget.contacts.length})',
+                      accentColor: const Color(0xFFD4AF37),
+                      onChanged: () => setModalState(() {}),
+                    ),
+                    const SizedBox(width: 6),
+                    _buildFilterChip(
+                      filter: _NetworkFilter.official,
+                      label:
+                          '${loc.t('net_filter_official')} (${widget.contacts.where((c) => c.layer == ContactLayer.official).length})',
+                      accentColor: const Color(0xFF4ADE80),
+                      onChanged: () => setModalState(() {}),
+                    ),
+                    const SizedBox(width: 6),
+                    _buildFilterChip(
+                      filter: _NetworkFilter.underground,
+                      label:
+                          '${loc.t('net_filter_underground')} (${widget.contacts.where((c) => c.layer == ContactLayer.underground).length})',
+                      accentColor: const Color(0xFFC084FC),
+                      onChanged: () => setModalState(() {}),
+                    ),
+                    const SizedBox(width: 6),
+                    _buildFilterChip(
+                      filter: _NetworkFilter.boss,
+                      label:
+                          '${loc.t('net_filter_boss')} (${widget.contacts.where((c) => c.layer == ContactLayer.boss).length})',
+                      accentColor: const Color(0xFFE74C3C),
+                      onChanged: () => setModalState(() {}),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Divider(color: Color(0xFF232B3C), height: 1),
+            Flexible(
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+                shrinkWrap: true,
+                itemCount: filtered.length,
+                itemBuilder: (_, idx) => _buildContactCard(
+                  filtered[idx],
+                  onAfterAction: () => setModalState(() {}),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -314,8 +756,9 @@ class _NetworkScreenState extends State<NetworkScreen> {
       avgColor = const Color(0xFF4ADE80);
     }
 
+    final loc = LocalizationService.instance;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: const Color(0xFF121620),
         borderRadius: BorderRadius.circular(10),
@@ -325,7 +768,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         children: [
           Expanded(
             child: _buildSummaryStat(
-              label: 'BAĞLI KİŞİ',
+              label: loc.t('net_stat_recruited'),
               value: '$recruitedCount / $totalCount',
               valueColor: const Color(0xFFD4AF37),
             ),
@@ -333,7 +776,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           Container(width: 1, height: 24, color: const Color(0xFF252D3D)),
           Expanded(
             child: _buildSummaryStat(
-              label: 'HAFTALIK PAY',
+              label: loc.t('net_stat_upkeep'),
               value: MoneyFormatter.formatTl(totalWeeklyUpkeep),
               valueColor: const Color(0xFFE74C3C),
             ),
@@ -341,16 +784,20 @@ class _NetworkScreenState extends State<NetworkScreen> {
           Container(width: 1, height: 24, color: const Color(0xFF252D3D)),
           Expanded(
             child: _buildSummaryStat(
-              label: 'ORT. SADAKAT',
-              value: recruitedCount == 0 ? '—' : '%${avgLoyalty.round()}',
+              label: loc.t('net_stat_loyalty'),
+              value: recruitedCount == 0
+                  ? '—'
+                  : (loc.isEnglish
+                      ? '${avgLoyalty.round()}%'
+                      : '%${avgLoyalty.round()}'),
               valueColor: avgColor,
             ),
           ),
           Container(width: 1, height: 24, color: const Color(0xFF252D3D)),
           Expanded(
             child: _buildSummaryStat(
-              label: 'ŞANTAJ',
-              value: '${widget.intelFiles} Dosya',
+              label: loc.t('net_stat_intel'),
+              value: '${widget.intelFiles}',
               valueColor: const Color(0xFFF3E5AB),
             ),
           ),
@@ -401,6 +848,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
     required _NetworkFilter filter,
     required String label,
     required Color accentColor,
+    VoidCallback? onChanged,
   }) {
     final isSelected = _selectedFilter == filter;
     return FilterChip(
@@ -421,11 +869,17 @@ class _NetworkScreenState extends State<NetworkScreen> {
         width: isSelected ? 1.3 : 1.0,
       ),
       visualDensity: VisualDensity.compact,
-      onSelected: (_) => setState(() => _selectedFilter = filter),
+      onSelected: (_) {
+        setState(() => _selectedFilter = filter);
+        onChanged?.call();
+      },
     );
   }
 
-  Widget _buildContactCard(ContactModel contact) {
+  Widget _buildContactCard(
+    ContactModel contact, {
+    VoidCallback? onAfterAction,
+  }) {
     final isBoss = contact.layer == ContactLayer.boss;
     final isUnderground = contact.layer == ContactLayer.underground;
 
@@ -612,8 +1066,12 @@ class _NetworkScreenState extends State<NetworkScreen> {
                         vertical: 8,
                       ),
                     ),
-                    onPressed:
-                        bossLocked ? null : () => widget.onRecruit(contact),
+                    onPressed: bossLocked
+                        ? null
+                        : () {
+                            widget.onRecruit(contact);
+                            onAfterAction?.call();
+                          },
                     child: Text(
                       bossLocked
                           ? 'Ağ %20 Gerekli'
@@ -630,7 +1088,10 @@ class _NetworkScreenState extends State<NetworkScreen> {
             ),
             if (contact.isRecruited) ...[
               const SizedBox(height: 10),
-              _buildRecruitedActionsPanel(contact),
+              _buildRecruitedActionsPanel(
+                contact,
+                onAfterAction: onAfterAction,
+              ),
             ],
           ],
         ),
@@ -638,7 +1099,10 @@ class _NetworkScreenState extends State<NetworkScreen> {
     );
   }
 
-  Widget _buildRecruitedActionsPanel(ContactModel contact) {
+  Widget _buildRecruitedActionsPanel(
+    ContactModel contact, {
+    VoidCallback? onAfterAction,
+  }) {
     final loyaltyPct = contact.loyalty.round();
     final hasBetrayalRisk = contact.isLowLoyalty;
     final Color barColor;
@@ -754,8 +1218,12 @@ class _NetworkScreenState extends State<NetworkScreen> {
                         borderRadius: BorderRadius.circular(7),
                       ),
                     ),
-                    onPressed:
-                        isFull ? null : () => widget.onPayHushMoney(contact),
+                    onPressed: isFull
+                        ? null
+                        : () {
+                            widget.onPayHushMoney(contact);
+                            onAfterAction?.call();
+                          },
                     icon: Icon(
                       isFull
                           ? Icons.check_circle_outline
@@ -801,7 +1269,10 @@ class _NetworkScreenState extends State<NetworkScreen> {
                       ),
                     ),
                     onPressed: canUseAction
-                        ? () => widget.onUseSpecialAction(contact)
+                        ? () {
+                            widget.onUseSpecialAction(contact);
+                            onAfterAction?.call();
+                          }
                         : null,
                     icon: Icon(
                       canUseAction
@@ -841,7 +1312,10 @@ class _NetworkScreenState extends State<NetworkScreen> {
                     borderRadius: BorderRadius.circular(7),
                   ),
                 ),
-                onPressed: () => widget.onSecurityScan(contact),
+                onPressed: () {
+                  widget.onSecurityScan(contact);
+                  onAfterAction?.call();
+                },
                 icon: const Icon(Icons.radar_rounded, size: 13),
                 label: FittedBox(
                   fit: BoxFit.scaleDown,
