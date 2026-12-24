@@ -204,6 +204,10 @@ class EventLogSection extends StatelessWidget {
         return const Color(0xFFD4AF37);
       case EventLogCategory.economy:
         return const Color(0xFF60A5FA);
+      case EventLogCategory.lifestyle:
+        return const Color(0xFFF472B6);
+      case EventLogCategory.story:
+        return const Color(0xFFF59E0B);
     }
   }
 
@@ -225,6 +229,10 @@ class EventLogSection extends StatelessWidget {
         return Icons.workspace_premium_rounded;
       case EventLogCategory.economy:
         return Icons.account_balance_rounded;
+      case EventLogCategory.lifestyle:
+        return Icons.diamond_rounded;
+      case EventLogCategory.story:
+        return Icons.auto_stories_rounded;
     }
   }
 }

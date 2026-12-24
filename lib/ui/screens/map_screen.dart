@@ -18,6 +18,7 @@ class MapScreen extends StatefulWidget {
   final int truceWeeksRemaining;
   final RivalMoveModel? latestRivalMove;
   final EconomicCycleInfo? economicCycle;
+  final String? latestTabloidHeadline;
   final void Function(RegionModel region, PropertyModel property) onBuyProperty;
   final void Function(RegionModel region, PropertyModel property)
       onUpgradeProperty;
@@ -37,6 +38,7 @@ class MapScreen extends StatefulWidget {
     this.truceWeeksRemaining = 0,
     this.latestRivalMove,
     this.economicCycle,
+    this.latestTabloidHeadline,
     required this.onBuyProperty,
     required this.onUpgradeProperty,
     required this.onTogglePropertySilent,
@@ -200,6 +202,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                   conqueredRegionsCount: conqueredRegionsCount,
                   latestRivalMove: widget.latestRivalMove,
                   economicCycle: widget.economicCycle,
+                  latestTabloidHeadline: widget.latestTabloidHeadline,
                 ),
               ),
               if (widget.truceWeeksRemaining > 0) ...[

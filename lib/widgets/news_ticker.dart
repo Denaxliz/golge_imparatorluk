@@ -14,6 +14,7 @@ class NewsTicker extends StatefulWidget {
   final int conqueredRegionsCount;
   final RivalMoveModel? latestRivalMove;
   final EconomicCycleInfo? economicCycle;
+  final String? latestTabloidHeadline;
 
   const NewsTicker({
     super.key,
@@ -25,6 +26,7 @@ class NewsTicker extends StatefulWidget {
     required this.conqueredRegionsCount,
     this.latestRivalMove,
     this.economicCycle,
+    this.latestTabloidHeadline,
   });
 
   @override
@@ -93,6 +95,10 @@ class _NewsTickerState extends State<NewsTicker> {
     final primaryIdx = (widget.week - 1) % weeklyPool.length;
     final secondaryIdx = (widget.week + 2) % weeklyPool.length;
 
+    if (widget.latestTabloidHeadline != null &&
+        widget.latestTabloidHeadline!.isNotEmpty) {
+      headlines.add(widget.latestTabloidHeadline!);
+    }
     if (widget.latestRivalMove != null) {
       headlines.add(widget.latestRivalMove!.tickerHeadline);
     }

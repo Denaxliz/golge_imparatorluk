@@ -8,14 +8,19 @@ import '../../data/services/save_service.dart';
 import '../../models/achievement_model.dart';
 import '../../models/event_log_model.dart';
 import '../../models/game_mode_model.dart';
+import '../../models/luxury_asset_model.dart';
+import '../../models/relationship_model.dart';
+import '../../models/story_chapter_model.dart';
 import '../../services/perk_service.dart';
 import '../../services/photo_moderation_service.dart';
 import '../../services/rank_service.dart';
 import '../../widgets/achievements_section.dart';
 import '../../widgets/event_log_section.dart';
 import '../../widgets/game_mode_selector.dart';
+import '../../widgets/luxury_and_relationships_section.dart';
 import '../../widgets/profile_photo_slots_section.dart';
 import '../../widgets/settings_section.dart';
+import '../../widgets/story_progress_section.dart';
 
 class ProfileScreen extends StatefulWidget {
   final PlayerProfileModel? initialProfile;
@@ -25,10 +30,28 @@ class ProfileScreen extends StatefulWidget {
   final double rankProgress;
   final Set<PlayerPerk> activePerks;
   final List<EventLogModel> eventLogs;
+  final List<CompletedStoryRecord> completedStoryRecords;
   final bool showEventLog;
   final GameMode selectedGameMode;
   final ValueChanged<GameMode>? onGameModeChanged;
   final ValueChanged<GameMode>? onStartNewGameWithMode;
+  final double currentBalance;
+  final int actionPoints;
+  final int totalPrestige;
+  final List<LuxuryAssetModel> luxuryAssets;
+  final List<RelationshipModel> relationships;
+  final bool ownsAnyYacht;
+  final int ownedJewelryCount;
+  final bool canHostParty;
+  final bool partyUsedThisWeek;
+  final VoidCallback? onOpenPartyDialog;
+  final void Function(LuxuryAssetModel asset)? onBuyLuxury;
+  final void Function(LuxuryAssetModel asset)? onSellLuxury;
+  final void Function(RelationshipModel person)? onStartDating;
+  final void Function(
+    RelationshipModel person,
+    RelationshipInteractionType type,
+  )? onInteractRelationship;
   final bool sfxEnabled;
   final bool musicEnabled;
   final ValueChanged<PlayerProfileModel> onSave;
@@ -48,10 +71,25 @@ class ProfileScreen extends StatefulWidget {
     this.rankProgress = 0.0,
     this.activePerks = const {},
     this.eventLogs = const [],
+    this.completedStoryRecords = const [],
     this.showEventLog = false,
     this.selectedGameMode = GameMode.standard,
     this.onGameModeChanged,
     this.onStartNewGameWithMode,
+    this.currentBalance = 0.0,
+    this.actionPoints = 0,
+    this.totalPrestige = 0,
+    this.luxuryAssets = const [],
+    this.relationships = const [],
+    this.ownsAnyYacht = false,
+    this.ownedJewelryCount = 0,
+    this.canHostParty = false,
+    this.partyUsedThisWeek = false,
+    this.onOpenPartyDialog,
+    this.onBuyLuxury,
+    this.onSellLuxury,
+    this.onStartDating,
+    this.onInteractRelationship,
     this.sfxEnabled = true,
     this.musicEnabled = true,
     required this.onSave,
@@ -97,6 +135,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   late List<ProfilePhotoSlotModel> _photoSlots;
   late GameMode _selectedMode;
+  int _activeTab = 0; // 0: Kimlik & Arşiv, 1: Yaşam & İlişkiler
   bool _isPhotoBusy = false;
 
   @override
@@ -333,198 +372,349 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(height: 22),
           ] else if (widget.isEmbedded) ...[
-            const Text(
-              'OYUNCU PROFİLİ & KİMLİK',
-              style: TextStyle(
-                fontSize: 12,
-                letterSpacing: 1.2,
-                color: Color(0xFFD4AF37),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
-          Center(
-            child: Container(
-              width: 86,
-              height: 86,
-              decoration: BoxDecoration(
-                color: selectedColor.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-                border: Border.all(color: selectedColor, width: 2),
-              ),
-              child: ClipOval(
-                child: primaryPhoto != null
-                    ? Image.memory(
-                        primaryPhoto,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                      )
-                    : Icon(selectedIcon, size: 42, color: selectedColor),
-              ),
-            ),
-          ),
-          if (widget.currentRank != null) ...[
-            const SizedBox(height: 14),
-            _buildRankBadgeCard(widget.currentRank!),
-          ],
-          const SizedBox(height: 14),
-          const Text(
-            'Yedek Simge Avatarı Seç',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: Colors.white70),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 10,
-            runSpacing: 10,
-            children: List.generate(ProfileScreen.avatarIcons.length, (i) {
-              final isSelected = i == _selectedAvatar;
-              final color = ProfileScreen.avatarColors[i];
-              return GestureDetector(
-                onTap: () => setState(() => _selectedAvatar = i),
-                child: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? color.withValues(alpha: 0.25)
-                        : const Color(0xFF161A22),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isSelected ? color : const Color(0xFF262C3A),
-                      width: isSelected ? 2 : 1,
+            Builder(
+              builder: (_) {
+                final statusInfo = LuxuryAssetCatalog.statusInfoForPrestige(
+                  widget.totalPrestige,
+                );
+                return Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    const Text(
+                      'OYUNCU PROFİLİ & YAŞAM',
+                      style: TextStyle(
+                        fontSize: 12,
+                        letterSpacing: 1.2,
+                        color: Color(0xFFD4AF37),
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  child: Icon(
-                    ProfileScreen.avatarIcons[i],
-                    size: 20,
-                    color: isSelected ? color : Colors.white54,
-                  ),
-                ),
-              );
-            }),
-          ),
-          const SizedBox(height: 20),
-          // 3 Slotlu Profil Fotoğrafı & 24 Saat Bekleme Bileşeni
-          ProfilePhotoSlotsSection(
-            slots: _photoSlots,
-            isBusy: _isPhotoBusy,
-            onPickPhoto: _pickPhotoForSlot,
-            onDeletePhoto: _deletePhotoFromSlot,
-            onLockExpired: _handleLockExpired,
-          ),
-          if (widget.achievements.isNotEmpty &&
-              widget.onClaimAchievement != null) ...[
-            const SizedBox(height: 18),
-            AchievementsSection(
-              achievements: widget.achievements,
-              onClaimReward: widget.onClaimAchievement!,
-            ),
-          ],
-          if (widget.showEventLog) ...[
-            const SizedBox(height: 18),
-            EventLogSection(events: widget.eventLogs),
-          ],
-          if (widget.onSfxChanged != null && widget.onMusicChanged != null) ...[
-            const SizedBox(height: 18),
-            SettingsSection(
-              sfxEnabled: widget.sfxEnabled,
-              musicEnabled: widget.musicEnabled,
-              onSfxChanged: widget.onSfxChanged!,
-              onMusicChanged: widget.onMusicChanged!,
-            ),
-          ],
-          const SizedBox(height: 20),
-          TextField(
-            controller: _fullNameController,
-            style: const TextStyle(color: Colors.white),
-            decoration: InputDecoration(
-              labelText: 'Ad Soyad (Resmi Kimlik)',
-              hintText: 'Örn: Ahmet Yılmaz',
-              prefixIcon:
-                  const Icon(Icons.badge_outlined, color: Color(0xFFD4AF37)),
-              filled: true,
-              fillColor: const Color(0xFF161A22),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFF262C3A)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _codenameController,
-            style: const TextStyle(color: Colors.white),
-            decoration: InputDecoration(
-              labelText: 'Takma Ad / Kod Adı (Yeraltı)',
-              hintText: 'Örn: KARA ŞAHİN',
-              prefixIcon:
-                  const Icon(Icons.masks_outlined, color: Color(0xFFC0392B)),
-              filled: true,
-              fillColor: const Color(0xFF161A22),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFF262C3A)),
-              ),
-            ),
-          ),
-          if (!widget.isEditing) ...[
-            const SizedBox(height: 18),
-            GameModeSelector(
-              selectedMode: _selectedMode,
-              onModeSelected: (mode) {
-                setState(() => _selectedMode = mode);
-                widget.onGameModeChanged?.call(mode);
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusInfo.color.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: statusInfo.color.withValues(alpha: 0.65),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                statusInfo.icon,
+                                size: 10,
+                                color: statusInfo.color,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                statusInfo.title,
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: statusInfo.color,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xFFD4AF37).withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFFD4AF37)
+                                  .withValues(alpha: 0.65),
+                            ),
+                          ),
+                          child: Text(
+                            'Prestij: ${widget.totalPrestige} P',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFFD4AF37),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
               },
             ),
-          ],
-          const SizedBox(height: 22),
-          ElevatedButton(
-            onPressed: _submit,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFD4AF37),
-              foregroundColor: Colors.black,
-              padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: Text(
-              widget.isEditing ? 'PROFİLİ KAYDET' : 'OYUNA BAŞLA',
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.0,
-              ),
-            ),
-          ),
-          if (widget.isEditing && widget.onStartNewGameWithMode != null) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFE74C3C),
-                side: BorderSide(
-                  color: const Color(0xFFE74C3C).withValues(alpha: 0.6),
+            if (widget.luxuryAssets.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(
+                    value: 0,
+                    label: Text(
+                      'Kimlik & Arşiv',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                    icon: Icon(Icons.badge_outlined, size: 15),
+                  ),
+                  ButtonSegment(
+                    value: 1,
+                    label: Text(
+                      'Yaşam & İlişkiler',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                    icon: Icon(Icons.diamond_outlined, size: 15),
+                  ),
+                ],
+                selected: {_activeTab},
+                onSelectionChanged: (set) =>
+                    setState(() => _activeTab = set.first),
+                style: ButtonStyle(
+                  backgroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return _activeTab == 1
+                          ? const Color(0xFF3A1F38)
+                          : const Color(0xFF1F2A3C);
+                    }
+                    return const Color(0xFF161A22);
+                  }),
+                  foregroundColor: WidgetStateProperty.resolveWith((states) {
+                    return states.contains(WidgetState.selected)
+                        ? Colors.white
+                        : Colors.white70;
+                  }),
+                  side: WidgetStateProperty.all(
+                    const BorderSide(color: Color(0xFF323A4B)),
+                  ),
                 ),
-                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ],
+            const SizedBox(height: 14),
+          ],
+          if (widget.isEmbedded &&
+              _activeTab == 1 &&
+              widget.luxuryAssets.isNotEmpty &&
+              widget.onBuyLuxury != null &&
+              widget.onSellLuxury != null &&
+              widget.onStartDating != null &&
+              widget.onInteractRelationship != null &&
+              widget.onOpenPartyDialog != null) ...[
+            LuxuryAndRelationshipsSection(
+              assets: widget.luxuryAssets,
+              relationships: widget.relationships,
+              totalPrestige: widget.totalPrestige,
+              currentBalance: widget.currentBalance,
+              actionPoints: widget.actionPoints,
+              ownsAnyYacht: widget.ownsAnyYacht,
+              ownedJewelryCount: widget.ownedJewelryCount,
+              canHostParty: widget.canHostParty,
+              partyUsedThisWeek: widget.partyUsedThisWeek,
+              onOpenPartyDialog: widget.onOpenPartyDialog!,
+              onBuyAsset: widget.onBuyLuxury!,
+              onSellAsset: widget.onSellLuxury!,
+              onStartDating: widget.onStartDating!,
+              onInteractRelationship: widget.onInteractRelationship!,
+            ),
+            const SizedBox(height: 12),
+          ] else ...[
+            Center(
+              child: Container(
+                width: 86,
+                height: 86,
+                decoration: BoxDecoration(
+                  color: selectedColor.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: selectedColor, width: 2),
+                ),
+                child: ClipOval(
+                  child: primaryPhoto != null
+                      ? Image.memory(
+                          primaryPhoto,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                        )
+                      : Icon(selectedIcon, size: 42, color: selectedColor),
+                ),
+              ),
+            ),
+            if (widget.currentRank != null) ...[
+              const SizedBox(height: 14),
+              _buildRankBadgeCard(widget.currentRank!),
+            ],
+            const SizedBox(height: 14),
+            const Text(
+              'Yedek Simge Avatarı Seç',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: Colors.white70),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              runSpacing: 10,
+              children: List.generate(ProfileScreen.avatarIcons.length, (i) {
+                final isSelected = i == _selectedAvatar;
+                final color = ProfileScreen.avatarColors[i];
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedAvatar = i),
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? color.withValues(alpha: 0.25)
+                          : const Color(0xFF161A22),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isSelected ? color : const Color(0xFF262C3A),
+                        width: isSelected ? 2 : 1,
+                      ),
+                    ),
+                    child: Icon(
+                      ProfileScreen.avatarIcons[i],
+                      size: 20,
+                      color: isSelected ? color : Colors.white54,
+                    ),
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(height: 20),
+            // 3 Slotlu Profil Fotoğrafı & 24 Saat Bekleme Bileşeni
+            ProfilePhotoSlotsSection(
+              slots: _photoSlots,
+              isBusy: _isPhotoBusy,
+              onPickPhoto: _pickPhotoForSlot,
+              onDeletePhoto: _deletePhotoFromSlot,
+              onLockExpired: _handleLockExpired,
+            ),
+            if (widget.achievements.isNotEmpty &&
+                widget.onClaimAchievement != null) ...[
+              const SizedBox(height: 18),
+              AchievementsSection(
+                achievements: widget.achievements,
+                onClaimReward: widget.onClaimAchievement!,
+              ),
+            ],
+            if (widget.showEventLog) ...[
+              const SizedBox(height: 18),
+              StoryProgressSection(
+                completedRecords: widget.completedStoryRecords,
+              ),
+              const SizedBox(height: 18),
+              EventLogSection(events: widget.eventLogs),
+            ],
+            if (widget.onSfxChanged != null && widget.onMusicChanged != null) ...[
+              const SizedBox(height: 18),
+              SettingsSection(
+                sfxEnabled: widget.sfxEnabled,
+                musicEnabled: widget.musicEnabled,
+                onSfxChanged: widget.onSfxChanged!,
+                onMusicChanged: widget.onMusicChanged!,
+              ),
+            ],
+            const SizedBox(height: 20),
+            TextField(
+              controller: _fullNameController,
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                labelText: 'Ad Soyad (Resmi Kimlik)',
+                hintText: 'Örn: Ahmet Yılmaz',
+                prefixIcon:
+                    const Icon(Icons.badge_outlined, color: Color(0xFFD4AF37)),
+                filled: true,
+                fillColor: const Color(0xFF161A22),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFF262C3A)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _codenameController,
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                labelText: 'Takma Ad / Kod Adı (Yeraltı)',
+                hintText: 'Örn: KARA ŞAHİN',
+                prefixIcon:
+                    const Icon(Icons.masks_outlined, color: Color(0xFFC0392B)),
+                filled: true,
+                fillColor: const Color(0xFF161A22),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFF262C3A)),
+                ),
+              ),
+            ),
+            if (!widget.isEditing) ...[
+              const SizedBox(height: 18),
+              GameModeSelector(
+                selectedMode: _selectedMode,
+                onModeSelected: (mode) {
+                  setState(() => _selectedMode = mode);
+                  widget.onGameModeChanged?.call(mode);
+                },
+              ),
+            ],
+            const SizedBox(height: 22),
+            ElevatedButton(
+              onPressed: _submit,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFD4AF37),
+                foregroundColor: Colors.black,
+                padding: const EdgeInsets.symmetric(vertical: 15),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: _showNewGameModeDialog,
-              icon: const Icon(Icons.restart_alt_rounded, size: 18),
-              label: Text(
-                'YENİ OYUN / MOD DEĞİŞTİR (${widget.selectedGameMode.shortTag})',
+              child: Text(
+                widget.isEditing ? 'PROFİLİ KAYDET' : 'OYUNA BAŞLA',
                 style: const TextStyle(
-                  fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
+                  letterSpacing: 1.0,
                 ),
               ),
             ),
+            if (widget.isEditing && widget.onStartNewGameWithMode != null) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFE74C3C),
+                  side: BorderSide(
+                    color: const Color(0xFFE74C3C).withValues(alpha: 0.6),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                onPressed: _showNewGameModeDialog,
+                icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                label: Text(
+                  'YENİ OYUN / MOD DEĞİŞTİR (${widget.selectedGameMode.shortTag})',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
           ],
-          const SizedBox(height: 10),
         ],
       ),
     );

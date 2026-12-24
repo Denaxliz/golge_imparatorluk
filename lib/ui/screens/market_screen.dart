@@ -335,6 +335,57 @@ class _MarketScreenState extends State<MarketScreen> {
     );
   }
 
+  String? _imagePathForAsset(AssetModel asset) {
+    switch (asset.id) {
+      case 'gold_kg':
+      case 'gold_gr':
+        return 'assets/images/market_gold.jpg';
+      case 'usd_100':
+        return 'assets/images/market_usd.jpg';
+      case 'oil_barrel':
+        return 'assets/images/market_oil.jpg';
+      case 'wheat_ton':
+        return 'assets/images/market_wheat.jpg';
+      case 'local_stock':
+        return 'assets/images/market_stock.jpg';
+      default:
+        return null;
+    }
+  }
+
+  Widget _buildAssetThumbnail(AssetModel asset) {
+    final imagePath = _imagePathForAsset(asset);
+    final borderColor = _isBlackMarket
+        ? const Color(0xFFA855F7).withValues(alpha: 0.65)
+        : const Color(0xFFD4AF37).withValues(alpha: 0.55);
+
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: const Color(0xFF10141C),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: borderColor, width: 1.1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: imagePath != null
+          ? Image.asset(
+              imagePath,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const Icon(
+                Icons.candlestick_chart_rounded,
+                size: 20,
+                color: Color(0xFFD4AF37),
+              ),
+            )
+          : const Icon(
+              Icons.candlestick_chart_rounded,
+              size: 20,
+              color: Color(0xFFD4AF37),
+            ),
+    );
+  }
+
   Widget _buildAssetTerminalCard(AssetModel asset) {
     final unitPrice = _isBlackMarket ? asset.blackMarketPrice : asset.currentPrice;
     final isUp = asset.changePercent >= 0;
@@ -362,9 +413,11 @@ class _MarketScreenState extends State<MarketScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Üst Satır: Ad/Kategori + Mini Grafik + Güncel TL Fiyatı
+            // Üst Satır: Önizleme Görseli + Ad/Kategori + Mini Grafik + Güncel TL Fiyatı
             Row(
               children: [
+                _buildAssetThumbnail(asset),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -375,7 +428,7 @@ class _MarketScreenState extends State<MarketScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                          fontSize: 13.5,
                           color: Colors.white,
                         ),
                       ),
@@ -395,7 +448,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 PriceSparkline(
                   prices: sparklinePrices,
                   isPositive: asset.isTrendPositive,
-                  width: 68,
+                  width: 62,
                   height: 26,
                 ),
                 const SizedBox(width: 10),

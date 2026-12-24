@@ -8,6 +8,8 @@ enum EventLogCategory {
   rival,
   rankUp,
   economy,
+  lifestyle,
+  story,
 }
 
 extension EventLogCategoryExtension on EventLogCategory {
@@ -29,6 +31,10 @@ extension EventLogCategoryExtension on EventLogCategory {
         return 'rank_up';
       case EventLogCategory.economy:
         return 'economy';
+      case EventLogCategory.lifestyle:
+        return 'lifestyle';
+      case EventLogCategory.story:
+        return 'story';
     }
   }
 
@@ -50,6 +56,10 @@ extension EventLogCategoryExtension on EventLogCategory {
         return 'RÜTBE';
       case EventLogCategory.economy:
         return 'EKONOMİ';
+      case EventLogCategory.lifestyle:
+        return 'CEMİYET';
+      case EventLogCategory.story:
+        return 'HİKÂYE';
     }
   }
 
@@ -69,6 +79,10 @@ extension EventLogCategoryExtension on EventLogCategory {
         return EventLogCategory.rankUp;
       case 'economy':
         return EventLogCategory.economy;
+      case 'lifestyle':
+        return EventLogCategory.lifestyle;
+      case 'story':
+        return EventLogCategory.story;
       default:
         return EventLogCategory.property;
     }

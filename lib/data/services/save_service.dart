@@ -8,6 +8,10 @@ import '../models/profile_photo_slot_model.dart';
 import '../models/region_model.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/loan_model.dart';
+import '../../models/luxury_asset_model.dart';
+import '../../models/relationship_model.dart';
+import '../../models/security_model.dart';
+import '../../models/story_chapter_model.dart';
 
 class SaveService {
   static const String _saveKey = 'golge_imparatorluk_save_v1';
@@ -18,6 +22,7 @@ class SaveService {
     required int week,
     required int crisisIndex,
     required double balance,
+    required double dirtyCash,
     required double radar,
     required double inflation,
     required double shadowNetwork,
@@ -33,9 +38,22 @@ class SaveService {
     required int intelFiles,
     required ActiveLoanModel? activeLoan,
     required List<ResolvedCrisisRecord> resolvedCrises,
+    required List<LuxuryAssetModel> luxuryAssets,
+    required List<RelationshipModel> relationships,
+    required int totalPrestige,
+    required String? latestTabloidHeadline,
+    required int bonusPrestige,
+    required int lastPartyWeek,
+    required String? lastPartyTitle,
+    required String? lastPartyDetail,
+    required String? activeLifestyleCrisisId,
+    required Set<String> seenLifestyleCrisisIds,
+    required List<CompletedStoryRecord> completedStoryRecords,
+    required List<SecurityUnitModel> securityUnits,
     required List<AssetModel> assets,
     required List<ContactModel> contacts,
     required List<RegionModel> regions,
+    String? slotKey,
   }) async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -58,6 +76,7 @@ class SaveService {
       'week': week,
       'crisisIndex': crisisIndex,
       'balance': balance,
+      'dirtyCash': dirtyCash,
       'radar': radar,
       'inflation': inflation,
       'shadowNetwork': shadowNetwork,
@@ -74,6 +93,37 @@ class SaveService {
       'activeLoan': activeLoan?.toJson(),
       'resolvedCrises':
           resolvedCrises.take(5).map((r) => r.toJson()).toList(),
+      'ownedLuxuryAssetIds': luxuryAssets
+          .where((item) => item.isOwned)
+          .map((item) => item.id)
+          .toList(),
+      'luxuryAssets': {
+        for (final item in luxuryAssets)
+          if (item.ownedCount > 0) item.id: item.ownedCount,
+      },
+      'relationshipLevels': {
+        for (final rel in relationships) rel.id: rel.relationshipLevel,
+      },
+      'relationshipStatus': {
+        for (final rel in relationships) rel.id: rel.isDating,
+      },
+      'relationships': {
+        for (final rel in relationships) rel.id: rel.toStateJson(),
+      },
+      'totalPrestige': totalPrestige,
+      'latestTabloidHeadline': latestTabloidHeadline,
+      'bonusPrestige': bonusPrestige,
+      'lastPartyWeek': lastPartyWeek,
+      'lastPartyTitle': lastPartyTitle,
+      'lastPartyDetail': lastPartyDetail,
+      'activeLifestyleCrisisId': activeLifestyleCrisisId,
+      'seenLifestyleCrisisIds': seenLifestyleCrisisIds.toList(),
+      'completedStoryRecords':
+          completedStoryRecords.map((r) => r.toJson()).toList(),
+      'hiredSecurityIds': securityUnits
+          .where((u) => u.isHired)
+          .map((u) => u.id)
+          .toList(),
       'ownedProperties': ownedProperties,
       'propertyLevels': propertyLevels,
       'silentProperties': silentProperties,
@@ -102,12 +152,12 @@ class SaveService {
       },
     };
 
-    await prefs.setString(_saveKey, jsonEncode(data));
+    await prefs.setString(slotKey ?? _saveKey, jsonEncode(data));
   }
 
-  Future<Map<String, dynamic>?> loadGame() async {
+  Future<Map<String, dynamic>?> loadGame({String? slotKey}) async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_saveKey);
+    final raw = prefs.getString(slotKey ?? _saveKey);
     if (raw == null || raw.isEmpty) return null;
     try {
       return jsonDecode(raw) as Map<String, dynamic>;
@@ -116,9 +166,9 @@ class SaveService {
     }
   }
 
-  Future<void> clearSave() async {
+  Future<void> clearSave({String? slotKey}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_saveKey);
+    await prefs.remove(slotKey ?? _saveKey);
   }
 
   Future<void> saveProfile(PlayerProfileModel profile) async {

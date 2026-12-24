@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
+import '../../data/crisis_data.dart';
 import '../../data/models/contact_model.dart';
 import '../../data/models/crisis_card_model.dart';
 import '../../models/game_mode_model.dart';
@@ -179,6 +180,7 @@ class _CrisisScreenState extends State<CrisisScreen>
   @override
   Widget build(BuildContext context) {
     final card = widget.currentCard;
+    final isLifestyleStory = CrisisData.isLifestyleCrisis(card.id);
     final severity = card.severity;
     final severityColor = severity.color;
     final helperContact = _findHelperContact();
@@ -196,11 +198,15 @@ class _CrisisScreenState extends State<CrisisScreen>
             runSpacing: 6,
             children: [
               Text(
-                'KRİZ MASASI • DOSYA ${widget.cardNumber}/${widget.totalCards}',
+                isLifestyleStory
+                    ? 'KRİZ MASASI • CEMİYET HİKÂYESİ'
+                    : 'KRİZ MASASI • DOSYA ${widget.cardNumber}/${widget.totalCards}',
                 style: TextStyle(
                   fontSize: 11,
                   letterSpacing: 1.2,
-                  color: severityColor,
+                  color: isLifestyleStory
+                      ? const Color(0xFFF472B6)
+                      : severityColor,
                   fontWeight: FontWeight.bold,
                 ),
               ),

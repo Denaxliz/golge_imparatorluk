@@ -33,6 +33,8 @@ class WeeklyReportSummary {
   final double bottomAssetChangePercent;
   final double totalPortfolioValue;
   final RivalMoveModel rivalMove;
+  final String? partyReportTitle;
+  final String? partyReportDetail;
 
   const WeeklyReportSummary({
     required this.currentWeek,
@@ -62,6 +64,8 @@ class WeeklyReportSummary {
     required this.bottomAssetChangePercent,
     required this.totalPortfolioValue,
     required this.rivalMove,
+    this.partyReportTitle,
+    this.partyReportDetail,
   });
 
   double get netCashFlow =>
@@ -369,6 +373,59 @@ class WeeklyReportDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
+
+              // 3.5 Cemiyet & Özel Davet Özeti (Bu hafta parti düzenlendiyse)
+              if (summary.partyReportTitle != null &&
+                  summary.partyReportDetail != null) ...[
+                _buildSectionTitle('CEMİYET & DAVET ÖZETİ'),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF221526),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFFF472B6).withValues(alpha: 0.65),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.celebration_rounded,
+                        size: 18,
+                        color: Color(0xFFF472B6),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              summary.partyReportTitle!,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFFBCFE8),
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              summary.partyReportDetail!,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                height: 1.35,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
 
               // 4. Piyasa Durumu
               _buildSectionTitle('PİYASA DURUMU'),

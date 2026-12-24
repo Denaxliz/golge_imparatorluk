@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
 import '../../data/models/contact_model.dart';
+import '../../models/security_model.dart';
 import '../../services/contact_action_service.dart';
+import '../../widgets/security_section.dart';
 
 enum _NetworkFilter { all, official, underground, boss }
 
 class NetworkScreen extends StatefulWidget {
   final List<ContactModel> contacts;
+  final List<SecurityUnitModel> securityUnits;
   final double currentNetwork;
   final int currentWeek;
   final int intelFiles;
@@ -16,11 +19,13 @@ class NetworkScreen extends StatefulWidget {
   final void Function(ContactModel contact) onPayHushMoney;
   final void Function(ContactModel contact) onUseSpecialAction;
   final void Function(ContactModel contact) onSecurityScan;
+  final void Function(SecurityUnitModel unit) onToggleSecurityUnit;
   final VoidCallback onOpenRivalOps;
 
   const NetworkScreen({
     super.key,
     required this.contacts,
+    required this.securityUnits,
     required this.currentNetwork,
     required this.currentWeek,
     this.intelFiles = 0,
@@ -30,6 +35,7 @@ class NetworkScreen extends StatefulWidget {
     required this.onPayHushMoney,
     required this.onUseSpecialAction,
     required this.onSecurityScan,
+    required this.onToggleSecurityUnit,
     required this.onOpenRivalOps,
   });
 
@@ -233,11 +239,19 @@ class _NetworkScreenState extends State<NetworkScreen> {
         ),
         const SizedBox(height: 8),
 
-        // Kişi Kartları Listesi
+        // Güvenlik Kadrosu + Kişi Kartları Listesi
         Expanded(
           child: ListView.builder(
-            itemCount: filtered.length,
-            itemBuilder: (context, index) => _buildContactCard(filtered[index]),
+            itemCount: filtered.length + 1,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return SecuritySection(
+                  units: widget.securityUnits,
+                  onToggleHire: widget.onToggleSecurityUnit,
+                );
+              }
+              return _buildContactCard(filtered[index - 1]);
+            },
           ),
         ),
       ],
