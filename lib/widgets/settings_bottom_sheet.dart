@@ -17,6 +17,7 @@ class SettingsBottomSheet extends StatefulWidget {
   final Future<void> Function(bool enabled) onHapticsChanged;
   final Future<void> Function(GameDifficulty difficulty) onDifficultyChanged;
   final Future<void> Function(AppLanguage language) onLanguageChanged;
+  final VoidCallback? onReplayIntro;
   final Future<String?> Function() onExportBackupCode;
   final Future<String?> Function(String code) onImportBackupCode;
 
@@ -32,6 +33,7 @@ class SettingsBottomSheet extends StatefulWidget {
     required this.onHapticsChanged,
     required this.onDifficultyChanged,
     required this.onLanguageChanged,
+    this.onReplayIntro,
     required this.onExportBackupCode,
     required this.onImportBackupCode,
   });
@@ -48,6 +50,7 @@ class SettingsBottomSheet extends StatefulWidget {
     required Future<void> Function(bool enabled) onHapticsChanged,
     required Future<void> Function(GameDifficulty difficulty) onDifficultyChanged,
     required Future<void> Function(AppLanguage language) onLanguageChanged,
+    VoidCallback? onReplayIntro,
     required Future<String?> Function() onExportBackupCode,
     required Future<String?> Function(String code) onImportBackupCode,
   }) {
@@ -67,6 +70,7 @@ class SettingsBottomSheet extends StatefulWidget {
         onHapticsChanged: onHapticsChanged,
         onDifficultyChanged: onDifficultyChanged,
         onLanguageChanged: onLanguageChanged,
+        onReplayIntro: onReplayIntro,
         onExportBackupCode: onExportBackupCode,
         onImportBackupCode: onImportBackupCode,
       ),
@@ -440,6 +444,90 @@ class _SettingsBottomSheetState extends State<SettingsBottomSheet> {
                       ),
                     ),
                     const SizedBox(height: 12),
+
+                    // Hikayeyi Tekrar İzle (mevcut oyunu sıfırlamaz)
+                    if (widget.onReplayIntro != null) ...[
+                      TactileCard(
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          widget.onReplayIntro!();
+                        },
+                        borderRadius: BorderRadius.circular(14),
+                        splashColor:
+                            const Color(0xFF2DD4BF).withValues(alpha: 0.22),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF141820),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: const Color(0xFF2DD4BF)
+                                  .withValues(alpha: 0.55),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF2DD4BF)
+                                      .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(9),
+                                  border: Border.all(
+                                    color: const Color(0xFF2DD4BF)
+                                        .withValues(alpha: 0.55),
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.auto_stories_rounded,
+                                  size: 18,
+                                  color: Color(0xFF2DD4BF),
+                                ),
+                              ),
+                              const SizedBox(width: 11),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      en
+                                          ? 'Replay Intro Story'
+                                          : 'Hikayeyi Tekrar İzle',
+                                      style: const TextStyle(
+                                        fontSize: 12.6,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF5EEAD4),
+                                      ),
+                                    ),
+                                    Text(
+                                      en
+                                          ? 'Legacy of the Old Table • Current save stays untouched'
+                                          : 'Eski Masanın Mirası • Mevcut oyun sıfırlanmaz',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 10.2,
+                                        color: Colors.white60,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(
+                                Icons.play_circle_outline_rounded,
+                                size: 19,
+                                color: Color(0xFF2DD4BF),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
 
                     // Kayıt Yedekleme & Kurtarma Kısayolu
                     SaveBackupSection(

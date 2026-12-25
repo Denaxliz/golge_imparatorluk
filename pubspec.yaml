@@ -106,6 +106,7 @@ flutter:
     - assets/images/operasyon_hatti.png
     - assets/images/konut_davet.png
     - assets/images/yat_parti.png
+    - assets/images/intro_bg.jpg
     - assets/images/app_icon.png
     - assets/sounds/
     - assets/sounds/sfx_click.wav

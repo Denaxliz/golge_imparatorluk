@@ -34,6 +34,7 @@ import 'models/market_asset_model.dart';
 import 'models/message_model.dart';
 import 'models/municipality_model.dart';
 import 'models/phone_contact_model.dart';
+import 'models/player_origin_model.dart';
 import 'models/police_model.dart';
 import 'models/politics_model.dart';
 import 'models/relationship_model.dart';
@@ -63,6 +64,7 @@ import 'services/synergy_service.dart';
 import 'services/weekly_simulation_service.dart';
 import 'ui/screens/crisis_screen.dart';
 import 'ui/screens/end_game_screen.dart';
+import 'ui/screens/intro_story_screen.dart';
 import 'ui/screens/map_screen.dart';
 import 'ui/screens/market_screen.dart';
 import 'ui/screens/network_screen.dart';
@@ -161,6 +163,8 @@ class _MainGameShellState extends State<MainGameShell> {
   int _lastAdApWeek = 0;
   int _lastAdvisorDilemmaWeek = 0;
   bool _hapticsEnabled = true;
+  bool _hasSeenIntro = true;
+  PlayerOrigin? _selectedOrigin;
   bool _recordedRunLegacyBonus = false;
   GameDifficulty _difficulty = GameDifficulty.standard;
   int _rivalSuppressedUntilWeek = 0;
@@ -369,17 +373,22 @@ class _MainGameShellState extends State<MainGameShell> {
         : (targetScenario == StartingScenario.classic
             ? targetMode.startingBalance
             : targetScenario.startingBalance);
-    _balance = baseBal + _legacy.legacyCashBonus;
+    _balance = baseBal +
+        _legacy.legacyCashBonus +
+        (_selectedOrigin?.startingCashBonus ?? 0.0);
     _dirtyCash = 0.0;
-    _radar = targetMode == GameMode.sandbox
+    final baseRadar = targetMode == GameMode.sandbox
         ? GameMode.sandbox.startingRadar
         : (targetScenario == StartingScenario.classic
             ? targetMode.startingRadar
             : targetScenario.startingRadar);
+    _radar = (baseRadar - (_selectedOrigin?.startingRadarReduction ?? 0.0))
+        .clamp(0.0, 1.0);
     _inflation = 0.12;
-    _shadowNetwork =
-        (targetScenario.startingNetwork + _legacy.legacyNetworkBonus)
-            .clamp(0.0, 1.0);
+    _shadowNetwork = (targetScenario.startingNetwork +
+            _legacy.legacyNetworkBonus +
+            (_selectedOrigin?.startingNetworkBonus ?? 0.0))
+        .clamp(0.0, 1.0);
     _loyalty = (0.75 + _legacy.legacyLoyaltyBonus).clamp(0.0, 1.0);
     _recordedRunLegacyBonus = false;
     _lastAdvisorDilemmaWeek = 0;
@@ -400,6 +409,13 @@ class _MainGameShellState extends State<MainGameShell> {
     _assets = _economyEngine.createInitialAssets();
     _contacts = createInitialContacts();
     _regions = createInitialRegions();
+    final originMuniBonus = _selectedOrigin?.startingMunicipalityBonus ?? 0.0;
+    if (originMuniBonus > 0) {
+      for (final r in _regions) {
+        r.municipalityRelation =
+            (r.municipalityRelation + originMuniBonus).clamp(0.0, 1.0);
+      }
+    }
     _luxuryAssets = LuxuryAssetCatalog.createInitialAssets();
     _relationships = RelationshipCatalog.createInitialRelationships();
     _securityUnits = SecurityCatalog.createInitialUnits();
@@ -511,8 +527,14 @@ class _MainGameShellState extends State<MainGameShell> {
     final savedLegacy = await _legacyService.loadLegacy();
     final savedModeUnlocks = await _saveService.loadModeUnlockProgress();
     final savedDifficulty = await _difficultyService.loadDifficulty();
+    final hasSeenIntro = await _saveService.loadHasSeenIntro();
+    final savedOriginKey = await _saveService.loadSelectedOriginKey();
     if (!mounted) return;
     setState(() {
+      _hasSeenIntro = hasSeenIntro;
+      _selectedOrigin = PlayerOriginExtension.fromStorageKey(
+        (data?['playerOrigin'] as String?) ?? savedOriginKey,
+      );
       _difficulty = savedDifficulty;
       _hapticsEnabled = AppHaptics.enabled;
       _sfxEnabled = _audioService.isSfxEnabled;
@@ -1360,8 +1382,47 @@ class _MainGameShellState extends State<MainGameShell> {
       onLanguageChanged: (lang) async {
         await LocalizationService.instance.setLanguage(lang);
       },
+      onReplayIntro: _openIntroReplay,
       onExportBackupCode: _handleExportBackupCode,
       onImportBackupCode: _handleImportBackupCode,
+    );
+  }
+
+  Future<void> _completeIntroWithOrigin(PlayerOrigin origin) async {
+    await _saveService.saveHasSeenIntro(true);
+    await _saveService.saveSelectedOriginKey(origin.storageKey);
+    if (!mounted) return;
+
+    setState(() {
+      _hasSeenIntro = true;
+      _selectedOrigin = origin;
+      _balance += origin.startingCashBonus;
+      _shadowNetwork =
+          (_shadowNetwork + origin.startingNetworkBonus).clamp(0.0, 1.0);
+      _radar = (_radar - origin.startingRadarReduction).clamp(0.0, 1.0);
+      if (origin.startingMunicipalityBonus > 0) {
+        for (final r in _regions) {
+          r.municipalityRelation = (r.municipalityRelation +
+                  origin.startingMunicipalityBonus)
+              .clamp(0.0, 1.0);
+        }
+      }
+      _syncRankAndRegions(notifyAndLog: false);
+    });
+    _persistState();
+    _audioService.playTenderWin();
+    _showToast('${origin.title} avantajları uygulandı: ${origin.shortBonusBadge}');
+  }
+
+  void _openIntroReplay() {
+    _audioService.playClick();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => IntroStoryScreen(
+          isReplay: true,
+          onCloseReplay: () => Navigator.of(routeContext).pop(),
+        ),
+      ),
     );
   }
 
@@ -1527,6 +1588,7 @@ class _MainGameShellState extends State<MainGameShell> {
       policeRelation: _policeRelation,
       darkChoicesCount: _darkChoicesCount,
       cleanChoicesCount: _cleanChoicesCount,
+      playerOriginKey: _selectedOrigin?.storageKey,
       recentEventHistory: _contentPool.toJson(),
       assets: _assets,
       contacts: _contacts,
@@ -1615,10 +1677,14 @@ class _MainGameShellState extends State<MainGameShell> {
     }
     // Cezaevindeyken dışarıdaki işler kurmaylar sayesinde %50 verimle sürer
     final prisonMult = _isInPrison ? 0.50 : 1.0;
+    // Finans Kökenli: İlk 4 hafta tüm mülk gelirlerinde +%5 bonus
+    final originIncomeMult =
+        _selectedOrigin?.earlyPropertyIncomeMultiplierAt(_week) ?? 1.0;
     return income *
         _currentCycle.propertyIncomeMultiplier *
         politicsIncomeMult *
-        prisonMult;
+        prisonMult *
+        originIncomeMult;
   }
 
   /// Aktif bölgesel sinerjilerden gelen toplam ek haftalık geliri hesaplar
@@ -1761,8 +1827,9 @@ class _MainGameShellState extends State<MainGameShell> {
     return true;
   }
 
-  /// Pozitif radar artışlarını dengeli tavanla (en az %55 etki korunur) ölçekler.
-  double _scaledRadarDelta(double rawDelta) {
+  /// Pozitif radar artışlarını dengeli tavanla (en az %48 etki korunur) ölçekler.
+  /// Sokak Kökenli: Kuzgun Ailesi kriz ve hamlelerinde daha düşük radar artışı (-%30).
+  double _scaledRadarDelta(double rawDelta, {bool isKuzgunCrisis = false}) {
     if (rawDelta > 0) {
       final cyberMult =
           _isSecurityHired(SecurityCatalog.cyberIntelId) ? 0.80 : 1.0;
@@ -1772,6 +1839,9 @@ class _MainGameShellState extends State<MainGameShell> {
       final mediaMult = (1.0 - (mediaLevel * 0.03)).clamp(0.85, 1.0);
       final philanthropyMult = _philanthropy.permanentRadarGainMultiplier;
       final policeMult = _policeRelation.radarGainMultiplier;
+      final originKuzgunMult = isKuzgunCrisis
+          ? (_selectedOrigin?.kuzgunRadarMultiplier ?? 1.0)
+          : 1.0;
       final defensiveMult = (cyberMult *
               politicsRadarMult *
               mediaMult *
@@ -1781,7 +1851,8 @@ class _MainGameShellState extends State<MainGameShell> {
       return rawDelta *
           _gameMode.radarGainMultiplier *
           _currentCycle.radarGainMultiplier *
-          defensiveMult;
+          defensiveMult *
+          originKuzgunMult;
     }
     return rawDelta;
   }
@@ -3738,9 +3809,13 @@ class _MainGameShellState extends State<MainGameShell> {
     final effectiveRivalPenalty = hasBodyguard
         ? rivalMove.incomePenalty * 0.5
         : rivalMove.incomePenalty;
-    final effectiveRivalRadarDelta = hasBodyguard
+    final effectiveRivalRadarBase = hasBodyguard
         ? rivalMove.radarDelta * 0.5
         : rivalMove.radarDelta;
+    final effectiveRivalRadarDelta = effectiveRivalRadarBase > 0
+        ? effectiveRivalRadarBase *
+            (_selectedOrigin?.kuzgunRadarMultiplier ?? 1.0)
+        : effectiveRivalRadarBase;
     final bankTick = _weeklySimulationService.processBankWeek(
       bankState: _bankState,
       cycle: newCycle,
@@ -4928,15 +5003,19 @@ class _MainGameShellState extends State<MainGameShell> {
       _showToast('Bu hamle için yetersiz bakiye!');
       return;
     }
-    final effectiveRadarDelta =
-        usedIntelFile ? 0.0 : _scaledRadarDelta(choice.radarDelta);
+    final activeCard = _currentCrisisCard;
+    final isKuzgunCrisis =
+        activeCard.source.toLowerCase().contains('kuzgun') ||
+            activeCard.title.toLowerCase().contains('kuzgun') ||
+            activeCard.description.toLowerCase().contains('kuzgun');
+    final effectiveRadarDelta = usedIntelFile
+        ? 0.0
+        : _scaledRadarDelta(choice.radarDelta, isKuzgunCrisis: isKuzgunCrisis);
     final effectiveLoyaltyDelta = usedIntelFile
         ? 0.0
         : (choice.loyaltyDelta < 0
             ? choice.loyaltyDelta * penaltyMult
             : choice.loyaltyDelta);
-
-    final activeCard = _currentCrisisCard;
     final wasLifestyleCrisis = CrisisData.isLifestyleCrisis(activeCard.id);
     final isCleanClosure = usedIntelFile ||
         helperContact != null ||
@@ -5648,6 +5727,12 @@ class _MainGameShellState extends State<MainGameShell> {
         body: Center(
           child: CircularProgressIndicator(color: Color(0xFFD4AF37)),
         ),
+      );
+    }
+
+    if (!_hasSeenIntro) {
+      return IntroStoryScreen(
+        onComplete: _completeIntroWithOrigin,
       );
     }
 

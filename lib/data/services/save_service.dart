@@ -28,6 +28,8 @@ class SaveService {
   static const String _profileKey = 'golge_imparatorluk_profile_v1';
   static const String _photoSlotsKey = 'golge_imparatorluk_photo_slots_v1';
   static const String _modeUnlocksKey = 'golge_imparatorluk_mode_unlocks_v1';
+  static const String _hasSeenIntroKey = 'hasSeenIntro';
+  static const String _selectedOriginKey = 'selectedPlayerOrigin';
 
   Future<void> saveGame({
     required int week,
@@ -85,6 +87,7 @@ class SaveService {
     BankStateModel? bankState,
     int darkChoicesCount = 0,
     int cleanChoicesCount = 0,
+    String? playerOriginKey,
     Map<String, dynamic>? recentEventHistory,
     required List<AssetModel> assets,
     required List<ContactModel> contacts,
@@ -195,6 +198,7 @@ class SaveService {
       'creditScore': bankState?.creditScore ?? BankStateModel.defaultCreditScore,
       'darkChoicesCount': darkChoicesCount,
       'cleanChoicesCount': cleanChoicesCount,
+      'playerOrigin': ?playerOriginKey,
       'recentEventIds': ?recentEventHistory,
       'ownedProperties': ownedProperties,
       'propertyLevels': propertyLevels,
@@ -250,6 +254,30 @@ class SaveService {
   Future<void> saveProfile(PlayerProfileModel profile) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_profileKey, jsonEncode(profile.toJson()));
+  }
+
+  /// İlk açılış hikâye/köken ekranının görülüp görülmediğini kaydeder.
+  Future<void> saveHasSeenIntro(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_hasSeenIntroKey, value);
+  }
+
+  /// İlk açılış hikâye/köken ekranının daha önce görülüp görülmediğini döner.
+  Future<bool> loadHasSeenIntro() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_hasSeenIntroKey) ?? false;
+  }
+
+  /// Seçilen başlangıç kökeni anahtarını kaydeder.
+  Future<void> saveSelectedOriginKey(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_selectedOriginKey, key);
+  }
+
+  /// Kayıtlı başlangıç kökeni anahtarını döner.
+  Future<String?> loadSelectedOriginKey() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_selectedOriginKey);
   }
 
   /// Oyun modlarının kalıcı açılım istatistiklerini (zaferler, zor mod rekoru, başarım) kaydeder.
