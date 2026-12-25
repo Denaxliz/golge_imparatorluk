@@ -325,13 +325,29 @@ class PoliticsDialog extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: accent.withValues(alpha: isBacked ? 0.9 : 0.5),
+                    width: 1.2,
+                  ),
                 ),
-                child: Icon(candidate.icon, size: 19, color: accent),
+                clipBehavior: Clip.antiAlias,
+                child: Image.asset(
+                  candidate.imagePath,
+                  width: 48,
+                  height: 48,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  errorBuilder: (_, _, _) => Icon(
+                    candidate.icon,
+                    size: 22,
+                    color: accent,
+                  ),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(

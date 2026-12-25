@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../data/character_dialogues_seed.dart';
 import 'advisor_model.dart';
 
 /// Oyun içi akıllı telefon ekranlarında kullanılan görsel dosya yolları.
@@ -14,6 +15,7 @@ class PhoneAssets {
   static const String defneKaracaAvatar = 'assets/images/rel_journalist.jpg';
   static const String mayaDemirAvatar = 'assets/images/rel_lawyer.jpg';
   static const String eceYalcinAvatar = 'assets/images/rel_model.jpg';
+  static const String operasyonHattiAvatar = 'assets/images/operasyon_hatti.png';
 }
 
 /// Akıllı telefon rehberindeki bir kişi / şifreli hat kaydı.
@@ -74,6 +76,38 @@ class PhoneContactModel {
     this.declineRadarDelta = 0.0,
     this.declineNetworkDelta = 0.0,
   });
+
+  /// Mevcut kişi profilini koruyarak arama diyaloğunu ve etkilerini
+  /// seçilen taze senaryoyla değiştirir.
+  PhoneContactModel withScenario(PhoneCallScenario scenario) {
+    return PhoneContactModel(
+      id: id,
+      name: name,
+      role: role,
+      phoneNumber: phoneNumber,
+      story: story,
+      effectBadge: effectBadge,
+      avatarPath: avatarPath,
+      fallbackAvatarPath: fallbackAvatarPath,
+      accentColor: accentColor,
+      icon: icon,
+      isAdvisor: isAdvisor,
+      incomingReason: scenario.incomingReason,
+      callDialogue: scenario.callDialogue,
+      acceptButtonLabel: scenario.acceptButtonLabel,
+      acceptEffectSummary: scenario.acceptEffectSummary,
+      acceptOutcomeNote: scenario.acceptOutcomeNote,
+      declineOutcomeNote: scenario.declineOutcomeNote,
+      acceptBalanceDelta: scenario.acceptBalanceDelta,
+      acceptRadarDelta: scenario.acceptRadarDelta,
+      acceptNetworkDelta: scenario.acceptNetworkDelta,
+      acceptIntelDelta: scenario.acceptIntelDelta,
+      relationshipId: scenario.relationshipId ?? relationshipId,
+      acceptRelationshipDelta: scenario.acceptRelationshipDelta,
+      declineRadarDelta: scenario.declineRadarDelta,
+      declineNetworkDelta: scenario.declineNetworkDelta,
+    );
+  }
 }
 
 /// Bir telefon çağrısının (Yanıtla / Reddet) oyuna uygulanacak sonucu.
@@ -411,6 +445,9 @@ class PhoneDirectoryCatalog {
     if (lower.contains('kemal')) return '0500 412 19 04';
     if (lower.contains('serdar')) return '0500 294 61 30';
     if (lower.contains('kuzgun')) return 'Gizli Hat • #01';
+    if (lower.contains('operasyon') || lower.contains('#99')) {
+      return 'Operasyon Hattı • #99';
+    }
     return 'Şifreli Hat • #99';
   }
 
@@ -447,6 +484,15 @@ class PhoneDirectoryCatalog {
     if (lower.contains('kuzgun')) {
       return (primary: PhoneAssets.kuzgunAvatar, fallback: existingPath);
     }
-    return (primary: existingPath, fallback: null);
+    if (lower.contains('operasyon') || lower.contains('#99')) {
+      return (
+        primary: PhoneAssets.operasyonHattiAvatar,
+        fallback: existingPath,
+      );
+    }
+    return (
+      primary: existingPath ?? PhoneAssets.operasyonHattiAvatar,
+      fallback: existingPath != null ? PhoneAssets.operasyonHattiAvatar : null,
+    );
   }
 }

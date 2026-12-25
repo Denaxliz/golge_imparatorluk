@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
+import '../data/character_dialogues_seed.dart';
 import '../data/intel_messages_seed.dart';
 import '../services/content_pool_service.dart';
 
@@ -1084,9 +1085,19 @@ class ShadowMessageGenerator {
           ),
     ];
 
-    // 28 özgün istihbarat şablonu + karakter şablonları tek tekrar-önleyici havuzda birleşir
+    // 28 özgün istihbarat şablonu + genişletilmiş Kuzgun (6), Ece (6) ve Operasyon Hattı (#99) havuzu
     final intelSeed = IntelMessagesSeed.allTemplates();
+    final kuzgunSeed = CharacterDialoguesSeed.kuzgunMessages();
+    final eceSeed = CharacterDialoguesSeed.eceMessages();
+    final opsSeed = CharacterDialoguesSeed.opsLineMessages();
+
     final combinedRivalPool = <IntelMessageTemplate>[
+      for (final entry in kuzgunSeed)
+        IntelMessageTemplate(
+          templateId: entry.id,
+          isRivalRelated: true,
+          build: entry.build,
+        ),
       ...intelSeed.where((t) => t.isRivalRelated),
       for (int i = 0; i < rivalTemplates.length; i++)
         IntelMessageTemplate(
@@ -1096,6 +1107,16 @@ class ShadowMessageGenerator {
         ),
     ];
     final combinedGeneralPool = <IntelMessageTemplate>[
+      for (final entry in eceSeed)
+        IntelMessageTemplate(
+          templateId: entry.id,
+          build: entry.build,
+        ),
+      for (final entry in opsSeed)
+        IntelMessageTemplate(
+          templateId: entry.id,
+          build: entry.build,
+        ),
       ...intelSeed.where((t) => !t.isRivalRelated),
       for (int i = 0; i < generalTemplates.length; i++)
         IntelMessageTemplate(

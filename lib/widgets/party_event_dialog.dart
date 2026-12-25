@@ -21,6 +21,7 @@ class PartyEventSpec {
   final double radarRisk;
   final IconData icon;
   final Color accentColor;
+  final String imagePath;
   final String tabloidHeadline;
 
   const PartyEventSpec({
@@ -36,6 +37,7 @@ class PartyEventSpec {
     required this.radarRisk,
     required this.icon,
     required this.accentColor,
+    required this.imagePath,
     required this.tabloidHeadline,
   });
 
@@ -52,6 +54,7 @@ class PartyEventSpec {
     radarRisk: 0.03,
     icon: Icons.villa_rounded,
     accentColor: Color(0xFF38BDF8),
+    imagePath: 'assets/images/konut_davet.png',
     tabloidHeadline:
         'CEMİYET KULİSİ: Boğaz\'daki gizli davette siyaset, finans ve sosyete bir araya geldi!',
   );
@@ -69,6 +72,7 @@ class PartyEventSpec {
     radarRisk: 0.05,
     icon: Icons.sailing_rounded,
     accentColor: Color(0xFF2DD4BF),
+    imagePath: 'assets/images/yat_parti.png',
     tabloidHeadline:
         'MAGAZİN MANŞETİ: Boğaz sularındaki VIP yat partisi tüm gece şehrin gündemindeydi!',
   );
@@ -285,115 +289,192 @@ class PartyEventDialog extends StatelessWidget {
         (spec.radarRisk * radarGainMultiplier * 100).round();
 
     return Container(
-      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFF171C27),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(13),
         border: Border.all(
           color: hasVenue
-              ? spec.accentColor.withValues(alpha: 0.7)
+              ? spec.accentColor.withValues(alpha: 0.72)
               : const Color(0xFF283042),
-          width: hasVenue ? 1.2 : 1.0,
+          width: hasVenue ? 1.25 : 1.0,
         ),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: spec.accentColor.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(spec.icon, size: 18, color: spec.accentColor),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      spec.title,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+          // Davet Mekânı Kapak Görseli (dosya yoksa ikonlu koyu degrade yedek)
+          SizedBox(
+            height: 112,
+            width: double.infinity,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  spec.imagePath,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          spec.accentColor.withValues(alpha: 0.24),
+                          const Color(0xFF10141E),
+                        ],
                       ),
                     ),
-                    Text(
-                      spec.subtitle,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: Colors.white60,
+                    child: Center(
+                      child: Icon(
+                        spec.icon,
+                        size: 34,
+                        color: spec.accentColor.withValues(alpha: 0.8),
                       ),
+                    ),
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.20),
+                        const Color(0xFF171C27).withValues(alpha: 0.65),
+                        const Color(0xFF171C27).withValues(alpha: 0.96),
+                      ],
+                      stops: const [0.0, 0.55, 1.0],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 8,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(
+                            color: spec.accentColor.withValues(alpha: 0.7),
+                          ),
+                        ),
+                        child: Icon(
+                          spec.icon,
+                          size: 17,
+                          color: spec.accentColor,
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              spec.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                                shadows: [
+                                  Shadow(color: Colors.black, blurRadius: 6),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              spec.subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.2,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 5,
+                  children: [
+                    _effectBadge(
+                      'Prestij +${spec.prestigeGain} P',
+                      const Color(0xFFD4AF37),
+                    ),
+                    _effectBadge(
+                      'Ağ Sadakati +%${spec.contactLoyaltyGain.round()}',
+                      const Color(0xFF4ADE80),
+                    ),
+                    _effectBadge(
+                      'İlişki İlgisi +%${spec.relationshipAffectionGain.round()}',
+                      const Color(0xFFF472B6),
+                    ),
+                    _effectBadge(
+                      'Radar +%$effectiveRadarPct',
+                      const Color(0xFFFF6B6B),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 9),
-          Wrap(
-            spacing: 6,
-            runSpacing: 5,
-            children: [
-              _effectBadge(
-                'Prestij +${spec.prestigeGain} P',
-                const Color(0xFFD4AF37),
-              ),
-              _effectBadge(
-                'Ağ Sadakati +%${spec.contactLoyaltyGain.round()}',
-                const Color(0xFF4ADE80),
-              ),
-              _effectBadge(
-                'İlişki İlgisi +%${spec.relationshipAffectionGain.round()}',
-                const Color(0xFFF472B6),
-              ),
-              _effectBadge(
-                'Radar +%$effectiveRadarPct',
-                const Color(0xFFFF6B6B),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 34,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: canHost
-                    ? spec.accentColor
-                    : const Color(0xFF252C3A),
-                foregroundColor: canHost ? Colors.black : Colors.white38,
-                disabledBackgroundColor: const Color(0xFF252C3A),
-                disabledForegroundColor: Colors.white38,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              onPressed: canHost ? () => Navigator.of(context).pop(spec) : null,
-              icon: Icon(
-                hasVenue ? Icons.celebration_rounded : Icons.lock_outline_rounded,
-                size: 15,
-              ),
-              label: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  !hasVenue
-                      ? 'Gerekli: ${spec.venueRequirementLabel}'
-                      : (!hasAp
-                          ? 'Yetersiz Hamle Hakkı (1 AP Gerekir)'
-                          : (canAfford
-                              ? 'Daveti Düzenle • 1 AP + ${MoneyFormatter.formatTl(spec.cost)}'
-                              : 'Yetersiz Bakiye (${MoneyFormatter.formatTl(spec.cost)})')),
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w900,
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 34,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: canHost
+                          ? spec.accentColor
+                          : const Color(0xFF252C3A),
+                      foregroundColor: canHost ? Colors.black : Colors.white38,
+                      disabledBackgroundColor: const Color(0xFF252C3A),
+                      disabledForegroundColor: Colors.white38,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed:
+                        canHost ? () => Navigator.of(context).pop(spec) : null,
+                    icon: Icon(
+                      hasVenue
+                          ? Icons.celebration_rounded
+                          : Icons.lock_outline_rounded,
+                      size: 15,
+                    ),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        !hasVenue
+                            ? 'Gerekli: ${spec.venueRequirementLabel}'
+                            : (!hasAp
+                                ? 'Yetersiz Hamle Hakkı (1 AP Gerekir)'
+                                : (canAfford
+                                    ? 'Daveti Düzenle • 1 AP + ${MoneyFormatter.formatTl(spec.cost)}'
+                                    : 'Yetersiz Bakiye (${MoneyFormatter.formatTl(spec.cost)})')),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
         ],

@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:material_ui/material_ui.dart';
+import '../data/character_dialogues_seed.dart';
 import '../models/advisor_model.dart';
 import '../models/message_model.dart';
 import '../models/phone_contact_model.dart';
+import '../services/content_pool_service.dart';
 import '../services/localization_service.dart';
 
 enum _PhonePage {
@@ -32,6 +35,7 @@ class ShadowPhoneDialog extends StatefulWidget {
   final List<PhoneCallLogEntry> callLogs;
   final bool isAuctionOpen;
   final String? initialIncomingCallerId;
+  final ContentPoolService? contentPool;
   final void Function(ShadowMessageModel message, MessageQuickReply reply)
       onQuickReply;
   final void Function(PhoneCallOutcome outcome) onCallOutcome;
@@ -52,6 +56,7 @@ class ShadowPhoneDialog extends StatefulWidget {
     required this.callLogs,
     required this.isAuctionOpen,
     this.initialIncomingCallerId,
+    this.contentPool,
     required this.onQuickReply,
     required this.onCallOutcome,
     required this.onMessagesOpened,
@@ -72,6 +77,7 @@ class ShadowPhoneDialog extends StatefulWidget {
     required List<PhoneCallLogEntry> callLogs,
     required bool isAuctionOpen,
     String? initialIncomingCallerId,
+    ContentPoolService? contentPool,
     required void Function(ShadowMessageModel message, MessageQuickReply reply)
         onQuickReply,
     required void Function(PhoneCallOutcome outcome) onCallOutcome,
@@ -95,6 +101,7 @@ class ShadowPhoneDialog extends StatefulWidget {
         callLogs: callLogs,
         isAuctionOpen: isAuctionOpen,
         initialIncomingCallerId: initialIncomingCallerId,
+        contentPool: contentPool,
         onQuickReply: onQuickReply,
         onCallOutcome: onCallOutcome,
         onMessagesOpened: onMessagesOpened,
@@ -114,6 +121,8 @@ class ShadowPhoneDialog extends StatefulWidget {
 
 class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
     with SingleTickerProviderStateMixin {
+  static final Map<String, String> _lastCallScenarioByContact = {};
+  final Random _random = Random();
   late final List<PhoneContactModel> _contacts;
   late final AnimationController _ringPulseController;
 
@@ -141,11 +150,41 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
     if (widget.initialIncomingCallerId != null) {
       final caller = _findContactById(widget.initialIncomingCallerId!);
       if (caller != null) {
-        _activeCallContact = caller;
+        _activeCallContact = _resolveFreshCallContact(caller);
         _callStage = _CallStage.incomingRinging;
         _page = _PhonePage.call;
       }
     }
+  }
+
+  /// Kuzgun Ailesi ve Ece Yalçın için üst üste aynı senaryonun gelmesini
+  /// önleyerek çoklu arama havuzundan taze bir diyalog seçer.
+  PhoneContactModel _resolveFreshCallContact(PhoneContactModel contact) {
+    final scenarios = CharacterDialoguesSeed.callScenariosForContact(contact.id);
+    if (scenarios.isEmpty) return contact;
+
+    final lastId = _lastCallScenarioByContact[contact.id];
+    final excluded = lastId != null ? <String>{lastId} : const <String>{};
+
+    PhoneCallScenario? picked;
+    if (widget.contentPool != null) {
+      picked = widget.contentPool!.pickFresh(
+        pool: scenarios,
+        idOf: (s) => s.id,
+        currentWeek: widget.week,
+        random: _random,
+        cooldownWeeks: 6,
+        extraExcludedIds: excluded,
+      );
+    } else {
+      final fresh = scenarios.where((s) => !excluded.contains(s.id)).toList();
+      final source = fresh.isNotEmpty ? fresh : scenarios;
+      picked = source[_random.nextInt(source.length)];
+    }
+
+    if (picked == null) return contact;
+    _lastCallScenarioByContact[contact.id] = picked.id;
+    return contact.withScenario(picked);
   }
 
   void _cancelCallTimers() {
@@ -189,8 +228,9 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
 
   void _startCall(PhoneContactModel contact, {bool incoming = false}) {
     _cancelCallTimers();
+    final freshContact = _resolveFreshCallContact(contact);
     setState(() {
-      _activeCallContact = contact;
+      _activeCallContact = freshContact;
       _callStage = incoming ? _CallStage.incomingRinging : _CallStage.dialing;
       _callResultBanner = null;
       _offerAppliedInCurrentCall = false;

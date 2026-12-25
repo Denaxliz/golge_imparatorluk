@@ -70,6 +70,15 @@ extension PoliticalCandidateExtension on PoliticalCandidateType {
     }
   }
 
+  String get imagePath {
+    switch (this) {
+      case PoliticalCandidateType.tradeFriendly:
+        return 'assets/images/kemal_soylu.png';
+      case PoliticalCandidateType.securityFriendly:
+        return 'assets/images/hakan_kaya.png';
+    }
+  }
+
   static PoliticalCandidateType? fromStorageKey(String? key) {
     switch (key) {
       case 'trade_friendly':

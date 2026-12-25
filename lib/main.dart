@@ -2742,6 +2742,7 @@ class _MainGameShellState extends State<MainGameShell> {
       callLogs: _phoneCallLogs,
       isAuctionOpen: _isAuctionOpenNow,
       initialIncomingCallerId: incomingCaller,
+      contentPool: _contentPool,
       onQuickReply: _handleMessageQuickReply,
       onCallOutcome: _handlePhoneCallOutcome,
       onMessagesOpened: _markAllMessagesRead,

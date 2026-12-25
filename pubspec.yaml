@@ -101,6 +101,11 @@ flutter:
     - assets/images/card_piyasa_tekstil.jpg
     - assets/images/card_piyasa_insaat.jpg
     - assets/images/card_piyasa_lojistik.jpg
+    - assets/images/kemal_soylu.png
+    - assets/images/hakan_kaya.png
+    - assets/images/operasyon_hatti.png
+    - assets/images/konut_davet.png
+    - assets/images/yat_parti.png
     - assets/images/app_icon.png
     - assets/sounds/
     - assets/sounds/sfx_click.wav
