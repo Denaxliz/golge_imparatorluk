@@ -77,6 +77,8 @@ import 'widgets/bank_dialog.dart';
 import 'widgets/coin_store_dialog.dart';
 import 'widgets/danger_vignette_overlay.dart';
 import 'widgets/economy_charts_dialog.dart';
+import 'data/lifestyle_items.dart';
+import 'widgets/cashflow_sheet.dart';
 import 'widgets/event_chain_dialog.dart';
 import 'widgets/floating_feedback_overlay.dart';
 import 'widgets/legacy_dialog.dart';
@@ -214,6 +216,7 @@ class _MainGameShellState extends State<MainGameShell> {
   List<CompletedStoryRecord> _completedStoryRecords = const [];
   LegacyModel _legacy = const LegacyModel();
   Set<String> _ownedAuctionItemIds = <String>{};
+  Set<String> _ownedLifestyleItemIds = <String>{};
   int _lastCompletedAuctionWeek = 0;
   PoliticsStateModel _politicsState = PoliticsStateModel();
   String? _manipulatedAssetId;
@@ -366,7 +369,7 @@ class _MainGameShellState extends State<MainGameShell> {
     _audioService.setBgmTrack(BgmTrack.main);
     _week = 1;
     _crisisIndex = 0;
-    _actionPoints = _maxActionPoints + _legacy.legacyStartApBonus;
+    _actionPoints = _effectiveMaxActionPoints + _legacy.legacyStartApBonus;
 
     final baseBal = targetMode == GameMode.sandbox
         ? GameMode.sandbox.startingBalance
@@ -430,6 +433,7 @@ class _MainGameShellState extends State<MainGameShell> {
     _seenLifestyleCrisisIds = <String>{};
     _completedStoryRecords = const [];
     _ownedAuctionItemIds = <String>{};
+    _ownedLifestyleItemIds = <String>{};
     _lastCompletedAuctionWeek = 0;
     _politicsState = PoliticsStateModel();
     _manipulatedAssetId = null;
@@ -688,6 +692,9 @@ class _MainGameShellState extends State<MainGameShell> {
         _ownedAuctionItemIds = Set<String>.from(
           (data['ownedAuctionItemIds'] as List<dynamic>?) ?? const [],
         );
+        _ownedLifestyleItemIds = Set<String>.from(
+          (data['ownedLifestyleItemIds'] as List<dynamic>?) ?? const [],
+        );
         _lastCompletedAuctionWeek =
             (data['lastCompletedAuctionWeek'] as num?)?.toInt() ?? 0;
         final rawPolitics = data['politicsState'];
@@ -765,7 +772,7 @@ class _MainGameShellState extends State<MainGameShell> {
         _darkChoicesCount = (data['darkChoicesCount'] as num?)?.toInt() ?? 0;
         _cleanChoicesCount = (data['cleanChoicesCount'] as num?)?.toInt() ?? 0;
         _contentPool.loadFromJson(data['recentEventIds']);
-        _actionPoints = _maxActionPoints;
+        _actionPoints = _effectiveMaxActionPoints;
 
         final ownedProps = List<String>.from(data['ownedProperties'] ?? []);
         final savedLevels = data['propertyLevels'] as Map<String, dynamic>?;
@@ -1569,6 +1576,7 @@ class _MainGameShellState extends State<MainGameShell> {
       securityUnits: _securityUnits,
       shadowMessages: _shadowMessages,
       ownedAuctionItemIds: _ownedAuctionItemIds,
+      ownedLifestyleItemIds: _ownedLifestyleItemIds.toList(),
       lastCompletedAuctionWeek: _lastCompletedAuctionWeek,
       politicsState: _politicsState,
       manipulatedAssetId: _manipulatedAssetId,
@@ -1599,8 +1607,55 @@ class _MainGameShellState extends State<MainGameShell> {
   EconomicCycleInfo get _currentCycle =>
       _economyCycleService.cycleForWeek(_week);
 
+  List<LifestyleItem> get _ownedLifestyleItems {
+    final items = <LifestyleItem>[];
+    for (final id in _ownedLifestyleItemIds) {
+      final item = LifestyleItemsCatalog.findById(id);
+      if (item != null) items.add(item);
+    }
+    return items;
+  }
+
+  double get _lifestyleWeeklyIncome => _ownedLifestyleItems.fold<double>(
+        0.0,
+        (sum, item) => sum + item.weeklyIncome,
+      );
+
+  double get _lifestyleMaintenanceUpkeep => _ownedLifestyleItems
+      .where((i) => i.category != LifestyleCategory.staff)
+      .fold<double>(0.0, (sum, item) => sum + item.weeklyUpkeep);
+
+  double get _lifestyleStaffSalaries => _ownedLifestyleItems
+      .where((i) => i.category == LifestyleCategory.staff)
+      .fold<double>(0.0, (sum, item) => sum + item.weeklyUpkeep);
+
+  double get _lifestyleAdvisorDiscount => _ownedLifestyleItems
+      .fold<double>(0.0, (sum, item) => sum + item.advisorSalaryDiscount)
+      .clamp(0.0, 0.35);
+
+  int get _lifestyleExtraAp => _ownedLifestyleItems
+      .fold<int>(0, (sum, item) => sum + item.extraActionPoints)
+      .clamp(0, 2);
+
+  int get _effectiveMaxActionPoints => _maxActionPoints + _lifestyleExtraAp;
+
+  double get _lifestyleWeeklyRadarDrop => _ownedLifestyleItems.fold<double>(
+        0.0,
+        (sum, item) => sum + item.radarReductionPerWeek,
+      );
+
+  double get _lifestyleWeeklyLoyaltyGain => _ownedLifestyleItems.fold<double>(
+        0.0,
+        (sum, item) => sum + item.loyaltyBonusPerWeek,
+      );
+
+  int get _lifestylePrestigeBonus => _ownedLifestyleItems.fold<int>(
+        0,
+        (sum, item) => sum + item.prestigeBonus,
+      );
+
   int _calculateTotalPrestige() {
-    int total = _bonusPrestige;
+    int total = _bonusPrestige + _lifestylePrestigeBonus;
     for (final a in _luxuryAssets) {
       total += a.totalPrestige;
     }
@@ -1668,6 +1723,8 @@ class _MainGameShellState extends State<MainGameShell> {
     if (_ownedAuctionItemIds.contains(AuctionCatalog.mansionShareId)) {
       income += 450.0;
     }
+    // Genişletilmiş Yaşam Bölgesi varlık getirileri
+    income += _lifestyleWeeklyIncome;
     // Siyaset Masası iktidar bonusu (+%15) veya seçim kaybı baskısı (-%8)
     double politicsIncomeMult = 1.0;
     if (_politicsState.isTradeBonusActiveAt(_week)) {
@@ -1781,8 +1838,9 @@ class _MainGameShellState extends State<MainGameShell> {
         upkeep += c.upkeep;
       }
     }
+    final advisorMult = 1.0 - _lifestyleAdvisorDiscount;
     for (final adv in _advisors) {
-      upkeep += adv.weeklySalary;
+      upkeep += adv.weeklySalary * advisorMult;
     }
     for (final tenderId in _wonTenderIds) {
       final tender = TenderCatalog.findById(tenderId);
@@ -1798,6 +1856,8 @@ class _MainGameShellState extends State<MainGameShell> {
     for (final a in _luxuryAssets) {
       upkeep += a.totalWeeklyUpkeep;
     }
+    // Genişletilmiş Yaşam Bölgesi bakım ve kişisel ekip giderleri
+    upkeep += _lifestyleMaintenanceUpkeep + _lifestyleStaffSalaries;
     for (final rel in _relationships) {
       if (rel.isDating) {
         upkeep += rel.upkeepCost;
@@ -3275,8 +3335,190 @@ class _MainGameShellState extends State<MainGameShell> {
         onPayOffBankLoan: _handlePayOffBankLoan,
         onPayOffLegacyLoan: _handlePayOffLegacyLoan,
         onOffshoreTransfer: _handleOffshoreTransfer,
+        onOpenCashflow: _openCashflowSheet,
       ),
     );
+  }
+
+  void _buyLifestyleItem(LifestyleItem item) {
+    if (_ownedLifestyleItemIds.contains(item.id)) {
+      _showToast('Bu varlığa zaten sahipsin.');
+      return;
+    }
+    if (_balance < item.buyPrice) {
+      _showToast(
+        'Yetersiz bakiye! Gerekli: ${MoneyFormatter.formatTl(item.buyPrice)}',
+      );
+      return;
+    }
+    setState(() {
+      _balance = (_balance - item.buyPrice).clamp(0.0, double.infinity);
+      _ownedLifestyleItemIds = {..._ownedLifestyleItemIds, item.id};
+      if (item.extraActionPoints > 0) {
+        _actionPoints += item.extraActionPoints;
+      }
+      _recordEvent(
+        category: EventLogCategory.economy,
+        title: 'Yaşam Varlığı Alındı: ${item.name}',
+        detail:
+            '-${MoneyFormatter.formatTl(item.buyPrice)} • ${item.bonusDescription}',
+      );
+      _recordEconomySnapshot();
+    });
+    _persistState();
+    _audioService.playPurchaseOrCash();
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '${item.name.toUpperCase()} ALINDI!',
+      color: item.category.color,
+      icon: item.icon,
+    );
+    _showToast('${item.name} satın alındı.');
+  }
+
+  void _sellLifestyleItem(LifestyleItem item) {
+    if (!_ownedLifestyleItemIds.contains(item.id)) return;
+    final refund = item.sellPrice;
+    setState(() {
+      _ownedLifestyleItemIds = Set<String>.from(_ownedLifestyleItemIds)
+        ..remove(item.id);
+      _balance += refund;
+      if (_actionPoints > _effectiveMaxActionPoints) {
+        _actionPoints = _effectiveMaxActionPoints;
+      }
+      _recordEvent(
+        category: EventLogCategory.economy,
+        title: 'Yaşam Varlığı Satıldı: ${item.name}',
+        detail:
+            '+${MoneyFormatter.formatTl(refund)} (ikinci el %${(item.sellRatio * 100).round()})',
+      );
+      _recordEconomySnapshot();
+    });
+    _persistState();
+    _audioService.playPurchaseOrCash();
+    FloatingFeedbackOverlay.show(
+      context,
+      text: '+${MoneyFormatter.formatTl(refund)}',
+      color: const Color(0xFF4ADE80),
+      icon: Icons.sell_rounded,
+    );
+    _showToast('${item.name} satıldı (+${MoneyFormatter.formatTl(refund)}).');
+  }
+
+  WeeklyCashflowData _buildWeeklyCashflowData() {
+    double rawPropAndTenderIncome = 0.0;
+    for (final r in _regions) {
+      double regionPropIncome = 0.0;
+      for (final p in r.properties) {
+        regionPropIncome += p.effectiveWeeklyIncome;
+      }
+      rawPropAndTenderIncome += regionPropIncome * r.municipalityIncomeMultiplier;
+    }
+    final logisticsLevel = _advisorLevel(AdvisorRole.logisticsChief);
+    if (logisticsLevel > 0) {
+      rawPropAndTenderIncome *= (1.0 + logisticsLevel * 0.04);
+    }
+    for (final tenderId in _wonTenderIds) {
+      final tender = TenderCatalog.findById(tenderId);
+      if (tender != null) rawPropAndTenderIncome += tender.weeklyPassiveIncome;
+    }
+    final politicsIncomeMult = _politicsState.isTradeBonusActiveAt(_week)
+        ? 1.15
+        : (_politicsState.isTradePenaltyActiveAt(_week) ? 0.92 : 1.0);
+    final prisonMult = _isInPrison ? 0.50 : 1.0;
+    final originIncomeMult =
+        _selectedOrigin?.earlyPropertyIncomeMultiplierAt(_week) ?? 1.0;
+    final combinedIncomeMult = _currentCycle.propertyIncomeMultiplier *
+        politicsIncomeMult *
+        prisonMult *
+        originIncomeMult;
+
+    final marketSectorIncome =
+        rawPropAndTenderIncome * combinedIncomeMult +
+            _calculateSynergyBonusIncome();
+
+    double relAndAuctionOther = 0.0;
+    for (final rel in _relationships) {
+      if (rel.id == 'rel_businesswoman' && rel.isPerkActive) {
+        relAndAuctionOther += 650.0;
+      }
+    }
+    if (_ownedAuctionItemIds.contains(AuctionCatalog.mansionShareId)) {
+      relAndAuctionOther += 450.0;
+    }
+    final bankExpected = _bankState.investments.fold<double>(
+      0.0,
+      (sum, f) => sum + (f.investedAmount * f.weeklyReturnRate).clamp(0.0, double.infinity),
+    );
+    final otherIncome =
+        relAndAuctionOther * combinedIncomeMult + bankExpected;
+
+    final lifestyleInc = _lifestyleWeeklyIncome * combinedIncomeMult;
+
+    double propAndLuxUpkeep = 0.0;
+    for (final r in _regions) {
+      for (final p in r.properties) {
+        if (p.isOwned) propAndLuxUpkeep += p.weeklyUpkeep;
+      }
+    }
+    for (final a in _luxuryAssets) {
+      propAndLuxUpkeep += a.totalWeeklyUpkeep;
+    }
+    for (final tenderId in _wonTenderIds) {
+      final tender = TenderCatalog.findById(tenderId);
+      if (tender != null) propAndLuxUpkeep += tender.weeklyMaintenance;
+    }
+    propAndLuxUpkeep += _lifestyleMaintenanceUpkeep;
+
+    final securityAndStaff =
+        _calculateSecuritySalaries() + _lifestyleStaffSalaries;
+
+    final advisorMult = 1.0 - _lifestyleAdvisorDiscount;
+    double advisorAndContacts = 0.0;
+    for (final adv in _advisors) {
+      advisorAndContacts += adv.weeklySalary * advisorMult;
+    }
+    for (final c in _contacts) {
+      if (c.isRecruited) advisorAndContacts += c.upkeep;
+    }
+    for (final rel in _relationships) {
+      if (rel.isDating) advisorAndContacts += rel.upkeepCost;
+    }
+    advisorAndContacts += _philanthropy.totalWeeklyScholarshipCost;
+
+    final grossIncome = _calculateWeeklyIncome();
+    if (grossIncome > 6000.0) {
+      propAndLuxUpkeep += (grossIncome - 6000.0) * 0.12;
+    }
+
+    double loans = _activeLoan?.nextPayment ?? 0.0;
+    for (final bl in _bankState.loans) {
+      if (bl.remainingAmount > 0 && bl.remainingWeeks > 0) {
+        loans += bl.weeklyPayment;
+      }
+    }
+
+    final totalNet = (marketSectorIncome + lifestyleInc + otherIncome) -
+        (propAndLuxUpkeep + securityAndStaff + advisorAndContacts + loans);
+
+    return WeeklyCashflowData(
+      week: _week,
+      marketSectorIncome: marketSectorIncome,
+      lifestyleIncome: lifestyleInc,
+      otherIncome: otherIncome,
+      propertyVehicleUpkeep: propAndLuxUpkeep,
+      securityStaffSalaries: securityAndStaff,
+      advisorAndContactExpenses: advisorAndContacts,
+      loanInstallments: loans,
+      advisorDiscountPercent: _lifestyleAdvisorDiscount * 100.0,
+      warningNote: totalNet < 0
+          ? 'Haftalık giderlerin gelirlerini aşıyor. Bir varlığı satmayı veya yeni gelir kaynağı açmayı düşün.'
+          : null,
+    );
+  }
+
+  Future<void> _openCashflowSheet() async {
+    await CashflowSheet.show(context, _buildWeeklyCashflowData());
   }
 
   bool _handleOpenDeposit(double amount, int weeks, double weeklyRate) {
@@ -3841,7 +4083,7 @@ class _MainGameShellState extends State<MainGameShell> {
         );
         _saveService.saveModeUnlockProgress(_modeUnlockProgress);
       }
-      _actionPoints = _maxActionPoints;
+      _actionPoints = _effectiveMaxActionPoints;
       _usedCallContactIdsThisWeek.clear();
       _pendingRivalMove = null;
       _latestRivalMove = rivalMove;
@@ -3877,6 +4119,12 @@ class _MainGameShellState extends State<MainGameShell> {
       }
       if (_ownedAuctionItemIds.contains(AuctionCatalog.armoredId)) {
         _radar = (_radar - 0.02).clamp(0.0, 1.0);
+      }
+      if (_lifestyleWeeklyRadarDrop > 0) {
+        _radar = (_radar - _lifestyleWeeklyRadarDrop).clamp(0.0, 1.0);
+      }
+      if (_lifestyleWeeklyLoyaltyGain > 0) {
+        _loyalty = (_loyalty + _lifestyleWeeklyLoyaltyGain).clamp(0.0, 1.0);
       }
       if (_politicsState.isSecurityPenaltyActiveAt(nextWeek)) {
         _radar = (_radar + 0.02).clamp(0.0, 1.0);
@@ -4459,7 +4707,13 @@ class _MainGameShellState extends State<MainGameShell> {
     } else {
       _audioService.playMessageReceived();
     }
-    _showToast('Hafta $_week.$extraMessage');
+    if (net < 0) {
+      _showToast(
+        'Dikkat: Haftalık nakit akışı negatif (${MoneyFormatter.formatTl(net)})! Bilanço\'yu kontrol et.',
+      );
+    } else {
+      _showToast('Hafta $_week.$extraMessage');
+    }
   }
 
   Future<void> _requestNextTurnWithReport() async {
@@ -5901,6 +6155,7 @@ class _MainGameShellState extends State<MainGameShell> {
             _startFreshGame(mode, scenario: scenario),
         onOpenShareCard: _openShareCard,
         onOpenEconomyCharts: _openEconomyCharts,
+        onOpenCashflow: _openCashflowSheet,
         onOpenPhilanthropy: _openPhilanthropyDialog,
         philanthropyScore: _philanthropy.philanthropyScore,
         alignmentInfo: _currentAlignment,
@@ -5924,6 +6179,9 @@ class _MainGameShellState extends State<MainGameShell> {
         onOpenVipStore: _openVipStore,
         legacy: _legacy,
         ownedAuctionItemIds: _ownedAuctionItemIds,
+        ownedLifestyleItemIds: _ownedLifestyleItemIds,
+        onBuyLifestyleItem: _buyLifestyleItem,
+        onSellLifestyleItem: _sellLifestyleItem,
         onAscendNewGeneration: _ascendNewGeneration,
         isEditing: true,
         isEmbedded: true,
@@ -6607,7 +6865,7 @@ class _MainGameShellState extends State<MainGameShell> {
                           ),
                           const SizedBox(width: 2),
                           Text(
-                            '${loc.t('hud_ap_short')} $_actionPoints/$_maxActionPoints',
+                            '${loc.t('hud_ap_short')} $_actionPoints/$_effectiveMaxActionPoints',
                             style: TextStyle(
                               fontFamily: 'monospace',
                               fontSize: 8.8,

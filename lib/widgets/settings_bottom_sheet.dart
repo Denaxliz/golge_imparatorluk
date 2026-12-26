@@ -184,6 +184,11 @@ class _SettingsBottomSheetState extends State<SettingsBottomSheet> {
                         ),
                       ),
                       IconButton(
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        tooltip: en ? 'Close' : 'Kapat',
                         onPressed: () {
                           AppHaptics.light();
                           Navigator.of(context).pop();

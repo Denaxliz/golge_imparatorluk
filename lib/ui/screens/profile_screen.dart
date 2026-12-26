@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/utils/money_formatter.dart';
+import '../../data/lifestyle_items.dart';
 import '../../data/models/player_profile_model.dart';
 import '../../data/models/profile_photo_slot_model.dart';
 import '../../data/services/save_service.dart';
@@ -26,6 +27,7 @@ import '../../widgets/dialog_cover_banner.dart';
 import '../../widgets/empire_setup_dossier_view.dart';
 import '../../widgets/event_log_section.dart';
 import '../../widgets/game_mode_selector.dart';
+import '../../widgets/lifestyle_zone_section.dart';
 import '../../widgets/luxury_and_relationships_section.dart';
 import '../../widgets/profile_photo_slots_section.dart';
 import '../../widgets/save_backup_section.dart';
@@ -56,7 +58,11 @@ class ProfileScreen extends StatefulWidget {
       onStartNewGameWithMode;
   final VoidCallback? onOpenShareCard;
   final VoidCallback? onOpenEconomyCharts;
+  final VoidCallback? onOpenCashflow;
   final VoidCallback? onOpenPhilanthropy;
+  final Set<String> ownedLifestyleItemIds;
+  final void Function(LifestyleItem item)? onBuyLifestyleItem;
+  final void Function(LifestyleItem item)? onSellLifestyleItem;
   final int philanthropyScore;
   final PlayerAlignmentInfo? alignmentInfo;
   final double currentBalance;
@@ -116,7 +122,11 @@ class ProfileScreen extends StatefulWidget {
     this.onStartNewGameWithMode,
     this.onOpenShareCard,
     this.onOpenEconomyCharts,
+    this.onOpenCashflow,
     this.onOpenPhilanthropy,
+    this.ownedLifestyleItemIds = const {},
+    this.onBuyLifestyleItem,
+    this.onSellLifestyleItem,
     this.philanthropyScore = 0,
     this.alignmentInfo,
     this.currentBalance = 0.0,
@@ -726,6 +736,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onStartDating: widget.onStartDating!,
               onInteractRelationship: widget.onInteractRelationship!,
             ),
+            if (widget.onBuyLifestyleItem != null &&
+                widget.onSellLifestyleItem != null) ...[
+              const SizedBox(height: 12),
+              LifestyleZoneSection(
+                ownedIds: widget.ownedLifestyleItemIds,
+                currentBalance: widget.currentBalance,
+                onBuy: widget.onBuyLifestyleItem!,
+                onSell: widget.onSellLifestyleItem!,
+                onOpenCashflow: widget.onOpenCashflow,
+              ),
+            ],
             const SizedBox(height: 12),
           ] else ...[
             Center(
@@ -884,6 +905,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   icon: const Icon(Icons.analytics_rounded, size: 16),
                   label: Text(
                     loc.t('profile_economy_btn'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (widget.onOpenCashflow != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 38,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFF3E5AB),
+                    backgroundColor: const Color(0xFF1A1710),
+                    side: BorderSide(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.8),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onPressed: widget.onOpenCashflow,
+                  icon: const Icon(Icons.receipt_long_rounded, size: 16),
+                  label: Text(
+                    loc.isEnglish
+                        ? 'WEEKLY BALANCE SHEET (CASH FLOW)'
+                        : 'HAFTALIK BİLANÇO (NAKİT AKIŞI)',
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w900,

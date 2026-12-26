@@ -73,41 +73,50 @@ class NewsFlashDialog extends StatelessWidget {
                     children: [
                       // Üst Künye
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFF4D4F)
-                                  .withValues(alpha: 0.22),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: const Color(0xFFFF4D4F)
-                                    .withValues(alpha: 0.8),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
                               ),
-                            ),
-                            child: Text(
-                              data.editionTag.toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 9,
-                                letterSpacing: 1.0,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFFFF8585),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF4D4F)
+                                    .withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: const Color(0xFFFF4D4F)
+                                      .withValues(alpha: 0.8),
+                                ),
+                              ),
+                              child: Text(
+                                data.editionTag.toUpperCase(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  letterSpacing: 1.0,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFFF8585),
+                                ),
                               ),
                             ),
                           ),
-                          Text(
-                            en
-                                ? 'WEEK ${data.week} • SPECIAL'
-                                : 'HAFTA ${data.week} • ÖZEL BASKI',
-                            style: const TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFFF3E5AB),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              en
+                                  ? 'WEEK ${data.week} • SPECIAL'
+                                  : 'HAFTA ${data.week} • ÖZEL BASKI',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFF3E5AB),
+                              ),
                             ),
                           ),
                         ],

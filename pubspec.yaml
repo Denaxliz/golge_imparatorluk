@@ -107,6 +107,18 @@ flutter:
     - assets/images/konut_davet.png
     - assets/images/yat_parti.png
     - assets/images/intro_bg.jpg
+    - assets/images/bogaz_ici_guvenli_ev.jpg
+    - assets/images/levent_rezidans_ofis.jpg
+    - assets/images/sapanca_gizli_villa.jpg
+    - assets/images/zirhli_konvoy_suv.jpg
+    - assets/images/vip_helikopter.jpg
+    - assets/images/ozel_is_jeti.jpg
+    - assets/images/tarihi_bogaz_tablosu.jpg
+    - assets/images/isvicre_tourbillon_saat.jpg
+    - assets/images/gizli_devlet_arsiv.jpg
+    - assets/images/ozel_sofor_eskort.jpg
+    - assets/images/ozel_hukuk_danismani.jpg
+    - assets/images/ozel_kalem_sefi.jpg
     - assets/images/app_icon.png
     - assets/sounds/
     - assets/sounds/sfx_click.wav

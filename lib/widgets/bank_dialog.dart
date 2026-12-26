@@ -27,6 +27,7 @@ class BankDialog extends StatefulWidget {
   final bool Function(BankLoan loan) onPayOffBankLoan;
   final bool Function() onPayOffLegacyLoan;
   final bool Function({required bool toDeposit}) onOffshoreTransfer;
+  final VoidCallback? onOpenCashflow;
 
   const BankDialog({
     super.key,
@@ -46,6 +47,7 @@ class BankDialog extends StatefulWidget {
     required this.onPayOffBankLoan,
     required this.onPayOffLegacyLoan,
     required this.onOffshoreTransfer,
+    this.onOpenCashflow,
   });
 
   static Future<void> show(
@@ -68,6 +70,7 @@ class BankDialog extends StatefulWidget {
     required bool Function(BankLoan loan) onPayOffBankLoan,
     required bool Function() onPayOffLegacyLoan,
     required bool Function({required bool toDeposit}) onOffshoreTransfer,
+    VoidCallback? onOpenCashflow,
   }) {
     return showDialog<void>(
       context: context,
@@ -89,6 +92,7 @@ class BankDialog extends StatefulWidget {
         onPayOffBankLoan: onPayOffBankLoan,
         onPayOffLegacyLoan: onPayOffLegacyLoan,
         onOffshoreTransfer: onOffshoreTransfer,
+        onOpenCashflow: onOpenCashflow,
       ),
     );
   }
@@ -258,6 +262,49 @@ class _BankDialogState extends State<BankDialog> {
                             ),
                           }),
                           const Color(0xFF38BDF8),
+                        ),
+                      if (widget.onOpenCashflow != null)
+                        TactileCard(
+                          onTap: widget.onOpenCashflow,
+                          borderRadius: BorderRadius.circular(6),
+                          splashColor:
+                              const Color(0xFFD4AF37).withValues(alpha: 0.25),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD4AF37)
+                                  .withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: const Color(0xFFD4AF37)
+                                    .withValues(alpha: 0.78),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.receipt_long_rounded,
+                                  size: 11,
+                                  color: Color(0xFFD4AF37),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  loc.isEnglish
+                                      ? 'Balance Sheet'
+                                      : 'Haftalık Bilanço',
+                                  style: const TextStyle(
+                                    fontSize: 9.2,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFFF3E5AB),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                     ],
                   ),
