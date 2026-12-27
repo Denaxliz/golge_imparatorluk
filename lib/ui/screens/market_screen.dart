@@ -54,7 +54,6 @@ class _MarketScreenState extends State<MarketScreen>
   String _selectedFilter = 'Tümü';
   _MarketSector? _selectedSector;
   late final TabController _categoryTabController;
-  late final PageController _categoryPageController;
 
   @override
   void initState() {
@@ -63,7 +62,6 @@ class _MarketScreenState extends State<MarketScreen>
       length: MarketAssetCatalog.filterCategories.length,
       vsync: this,
     );
-    _categoryPageController = PageController();
     _categoryTabController.addListener(() {
       if (mounted) {
         final nextCat =
@@ -81,7 +79,6 @@ class _MarketScreenState extends State<MarketScreen>
   @override
   void dispose() {
     _categoryTabController.dispose();
-    _categoryPageController.dispose();
     super.dispose();
   }
 
@@ -686,13 +683,6 @@ class _MarketScreenState extends State<MarketScreen>
                 _selectedSector = null;
                 _selectedFilter = cat;
               });
-              if (_categoryPageController.hasClients) {
-                _categoryPageController.animateToPage(
-                  index,
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                );
-              }
             },
             tabs: MarketAssetCatalog.filterCategories
                 .map((cat) => Tab(text: loc.t('mkt_cat_$cat')))
@@ -701,49 +691,79 @@ class _MarketScreenState extends State<MarketScreen>
         ),
         const SizedBox(height: 8),
 
-        // Sağa-sola parmakla kaydırılabilir kategori sayfaları (PageView)
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= 780;
-            if (_selectedSector != null) {
-              return _buildAssetsGrid(filteredAssets, isWide);
+        // Sağa-sola kaydırmalı ve tam boyutlu (siyah boşluksuz) Borsa Listesi
+        GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragEnd: (details) {
+            final vx = details.primaryVelocity ?? 0;
+            if (vx.abs() < 240) return;
+            final count = MarketAssetCatalog.filterCategories.length;
+            final nextIdx = vx < 0
+                ? (_categoryTabController.index + 1).clamp(0, count - 1)
+                : (_categoryTabController.index - 1).clamp(0, count - 1);
+            if (nextIdx != _categoryTabController.index) {
+              AppHaptics.selection();
+              _categoryTabController.animateTo(nextIdx);
+              setState(() {
+                _selectedSector = null;
+                _selectedFilter = MarketAssetCatalog.filterCategories[nextIdx];
+              });
             }
-            final activeCount = filteredAssets.length;
-            final rows = isWide ? (activeCount / 2).ceil() : activeCount;
-            final estimatedHeight = (rows * 250.0).clamp(240.0, 4200.0);
-
-            return SizedBox(
-              height: estimatedHeight,
-              child: PageView.builder(
-                controller: _categoryPageController,
-                physics: const BouncingScrollPhysics(),
-                itemCount: MarketAssetCatalog.filterCategories.length,
-                onPageChanged: (index) {
-                  AppHaptics.selection();
-                  final cat = MarketAssetCatalog.filterCategories[index];
-                  if (_categoryTabController.index != index) {
-                    _categoryTabController.animateTo(index);
-                  }
-                  if (mounted) {
-                    setState(() {
-                      _selectedSector = null;
-                      _selectedFilter = cat;
-                    });
-                  }
-                },
-                itemBuilder: (context, index) {
-                  final cat = MarketAssetCatalog.filterCategories[index];
-                  final pageAssets = widget.assets
-                      .where((a) => MarketAssetCatalog.matchesFilter(a, cat))
-                      .toList();
-                  return SingleChildScrollView(
-                    physics: const NeverScrollableScrollPhysics(),
-                    child: _buildAssetsGrid(pageAssets, isWide),
-                  );
-                },
-              ),
-            );
           },
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isWide = constraints.maxWidth >= 780;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildAssetsGrid(filteredAssets, isWide),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF121620),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: const Color(0xFF262E40),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.verified_outlined,
+                            size: 13,
+                            color: const Color(0xFFD4AF37)
+                                .withValues(alpha: 0.78),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              en
+                                  ? 'Market Data Up to Date • Weekend Close (${filteredAssets.length} assets)'
+                                  : 'Piyasa Verileri Güncel • Hafta Sonu Kapanış (${filteredAssets.length} varlık)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white54,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ],
       ),
@@ -752,32 +772,35 @@ class _MarketScreenState extends State<MarketScreen>
 
   Widget _buildAssetsGrid(List<AssetModel> assets, bool isWide) {
     if (!isWide) {
-      return Column(
-        children: [
-          for (final asset in assets) _buildAssetTerminalCard(asset),
-        ],
+      return ListView.builder(
+        shrinkWrap: true,
+        physics: const ClampingScrollPhysics(),
+        padding: EdgeInsets.zero,
+        itemCount: assets.length,
+        itemBuilder: (_, idx) => _buildAssetTerminalCard(assets[idx]),
       );
     }
 
     final pairCount = (assets.length / 2).ceil();
-    return Column(
-      children: [
-        for (int rowIdx = 0; rowIdx < pairCount; rowIdx++)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _buildAssetTerminalCard(assets[rowIdx * 2]),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: (rowIdx * 2 + 1) < assets.length
-                    ? _buildAssetTerminalCard(assets[rowIdx * 2 + 1])
-                    : const SizedBox.shrink(),
-              ),
-            ],
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const ClampingScrollPhysics(),
+      padding: EdgeInsets.zero,
+      itemCount: pairCount,
+      itemBuilder: (_, rowIdx) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _buildAssetTerminalCard(assets[rowIdx * 2]),
           ),
-      ],
+          const SizedBox(width: 10),
+          Expanded(
+            child: (rowIdx * 2 + 1) < assets.length
+                ? _buildAssetTerminalCard(assets[rowIdx * 2 + 1])
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1004,11 +1027,12 @@ class _MarketScreenState extends State<MarketScreen>
                           Flexible(
                             child: Text(
                               asset.name,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 13,
+                                fontSize: 12.6,
+                                height: 1.18,
                                 color: Colors.white,
                               ),
                             ),
@@ -1042,13 +1066,16 @@ class _MarketScreenState extends State<MarketScreen>
                         ],
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        '${loc.tickerSymbolForAsset(asset.id, asset.tickerSymbol)} • ${asset.category} (${asset.unit})',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10.2,
-                          color: Colors.white60,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${loc.tickerSymbolForAsset(asset.id, asset.tickerSymbol)} • ${asset.category} (${asset.unit})',
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 10.0,
+                            color: Colors.white60,
+                          ),
                         ),
                       ),
                     ],

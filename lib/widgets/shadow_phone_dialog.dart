@@ -141,6 +141,8 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
   int _callSeconds = 0;
   Timer? _callDurationTimer;
   Timer? _outgoingStepTimer;
+  Timer? _clockTimer;
+  DateTime _now = DateTime.now();
 
   @override
   void initState() {
@@ -162,6 +164,14 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
       vsync: this,
       duration: const Duration(milliseconds: 1100),
     )..repeat(reverse: true);
+    _now = DateTime.now();
+    _clockTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      final fresh = DateTime.now();
+      if (mounted &&
+          (fresh.minute != _now.minute || fresh.hour != _now.hour || fresh.day != _now.day)) {
+        setState(() => _now = fresh);
+      }
+    });
 
     if (widget.initialIncomingCallerId != null) {
       final caller = _findContactById(widget.initialIncomingCallerId!);
@@ -213,6 +223,8 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
   @override
   void dispose() {
     _cancelCallTimers();
+    _clockTimer?.cancel();
+    _clockTimer = null;
     _ringPulseController.dispose();
     super.dispose();
   }
@@ -225,11 +237,43 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
   }
 
   String get _clockText {
-    final minute = (42 + (widget.week * 3)) % 60;
-    final hour = 21 + ((widget.week ~/ 4) % 3);
-    final hStr = hour.toString().padLeft(2, '0');
-    final mStr = minute.toString().padLeft(2, '0');
+    final hStr = _now.hour.toString().padLeft(2, '0');
+    final mStr = _now.minute.toString().padLeft(2, '0');
     return '$hStr:$mStr';
+  }
+
+  String get _shortDateText {
+    const trMonths = [
+      'Oca',
+      'Şub',
+      'Mar',
+      'Nis',
+      'May',
+      'Haz',
+      'Tem',
+      'Ağu',
+      'Eyl',
+      'Eki',
+      'Kas',
+      'Ara',
+    ];
+    const enMonths = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final en = LocalizationService.instance.isEnglish;
+    final months = en ? enMonths : trMonths;
+    return '${_now.day} ${months[(_now.month - 1).clamp(0, 11)]}';
   }
 
   int get _unreadCount => widget.messages.where((m) => !m.isRead).length;
@@ -754,10 +798,12 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      loc.tf('phone_os_week', {'week': '${widget.week}'}),
+                      '$_shortDateText • ${loc.tf('phone_os_week', {'week': '${widget.week}'})}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 9.5,
-                        letterSpacing: 1.2,
+                        letterSpacing: 1.0,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFFD4AF37),
                       ),
