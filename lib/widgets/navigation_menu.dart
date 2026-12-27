@@ -161,12 +161,15 @@ class _NavigationMenuCard extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.asset(
-                          item.imagePath,
-                          fit: BoxFit.cover,
-                          cacheWidth: 180,
-                          errorBuilder: (_, _, _) => _buildFallbackVisual(),
-                        ),
+                        if (item.imagePath.isNotEmpty)
+                          Image.asset(
+                            item.imagePath,
+                            fit: BoxFit.cover,
+                            cacheWidth: 180,
+                            errorBuilder: (_, _, _) => _buildFallbackVisual(),
+                          )
+                        else
+                          _buildFallbackVisual(),
                         // Görselin koyu temayla uyumlu ve okunaklı kalması için hafif katman
                         DecoratedBox(
                           decoration: BoxDecoration(

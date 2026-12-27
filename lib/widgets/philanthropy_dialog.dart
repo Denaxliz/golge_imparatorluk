@@ -639,7 +639,7 @@ class _PhilanthropyDialogState extends State<PhilanthropyDialog> {
     final accent = work.accentColor;
 
     return Container(
-      padding: const EdgeInsets.all(11),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: isBuilt ? const Color(0xFF12211B) : const Color(0xFF151925),
         borderRadius: BorderRadius.circular(11),
@@ -649,127 +649,165 @@ class _PhilanthropyDialogState extends State<PhilanthropyDialog> {
               : accent.withValues(alpha: 0.45),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
+          if (work.imagePath != null)
+            Positioned.fill(
+              child: Image.asset(
+                work.imagePath!,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          if (work.imagePath != null)
+            Positioned.fill(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(work.icon, size: 18, color: accent),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      work.localizedTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.2,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    Text(
-                      work.localizedSubtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 9.8,
-                        color: Colors.white60,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              _statPill(
-                loc.tf('phil_rep_pill', {'val': '${work.reputationBonus}'}),
-                const Color(0xFF4ADE80),
-              ),
-              _statPill(
-                loc.tf('phil_radar_red_pill', {
-                  'val': '${(work.radarGainReduction * 100).round()}',
-                }),
-                const Color(0xFF38BDF8),
-              ),
-              _statPill(
-                loc.tf('phil_radar_drop_pill', {
-                  'val': (work.weeklyRadarDrop * 100).toStringAsFixed(1),
-                }),
-                const Color(0xFFD4AF37),
-              ),
-            ],
-          ),
-          const SizedBox(height: 9),
-          if (isBuilt)
-            Row(
-              children: [
-                const Icon(
-                  Icons.verified_rounded,
-                  size: 14,
-                  color: Color(0xFF4ADE80),
-                ),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    loc.t('phil_work_built'),
-                    style: const TextStyle(
-                      fontSize: 10.2,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF4ADE80),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          else
-            SizedBox(
-              width: double.infinity,
-              height: 33,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: canAfford ? accent : const Color(0xFF232A38),
-                  foregroundColor: canAfford ? Colors.black : Colors.white38,
-                  disabledBackgroundColor: const Color(0xFF232A38),
-                  disabledForegroundColor: Colors.white38,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                onPressed: canAfford
-                    ? () {
-                        AppHaptics.medium();
-                        if (widget.onBuildPublicWork(work)) {
-                          setState(() {});
-                        }
-                      }
-                    : null,
-                child: Text(
-                  loc.tf('phil_work_build_btn', {
-                    'cost': MoneyFormatter.formatTl(work.buildCost),
-                  }),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: isBuilt
+                        ? const [
+                            Color.fromRGBO(10, 24, 18, 0.92),
+                            Color.fromRGBO(10, 20, 16, 0.62),
+                          ]
+                        : const [
+                            Color.fromRGBO(10, 15, 22, 0.90),
+                            Color.fromRGBO(10, 15, 22, 0.55),
+                          ],
                   ),
                 ),
               ),
             ),
+          Padding(
+            padding: const EdgeInsets.all(11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Icon(work.icon, size: 18, color: accent),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            work.localizedTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.2,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            work.localizedSubtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 9.8,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    _statPill(
+                      loc.tf('phil_rep_pill', {'val': '${work.reputationBonus}'}),
+                      const Color(0xFF4ADE80),
+                    ),
+                    _statPill(
+                      loc.tf('phil_radar_red_pill', {
+                        'val': '${(work.radarGainReduction * 100).round()}',
+                      }),
+                      const Color(0xFF38BDF8),
+                    ),
+                    _statPill(
+                      loc.tf('phil_radar_drop_pill', {
+                        'val': (work.weeklyRadarDrop * 100).toStringAsFixed(1),
+                      }),
+                      const Color(0xFFD4AF37),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 9),
+                if (isBuilt)
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.verified_rounded,
+                        size: 14,
+                        color: Color(0xFF4ADE80),
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          loc.t('phil_work_built'),
+                          style: const TextStyle(
+                            fontSize: 10.2,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF4ADE80),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    height: 33,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor:
+                            canAfford ? accent : const Color(0xFF232A38),
+                        foregroundColor:
+                            canAfford ? Colors.black : Colors.white38,
+                        disabledBackgroundColor: const Color(0xFF232A38),
+                        disabledForegroundColor: Colors.white38,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: canAfford
+                          ? () {
+                              AppHaptics.medium();
+                              if (widget.onBuildPublicWork(work)) {
+                                setState(() {});
+                              }
+                            }
+                          : null,
+                      child: Text(
+                        loc.tf('phil_work_build_btn', {
+                          'cost': MoneyFormatter.formatTl(work.buildCost),
+                        }),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

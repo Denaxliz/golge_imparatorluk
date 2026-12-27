@@ -51,7 +51,7 @@ class EndGameStatsModel {
   String shadowDossierTitle({required bool isVictory}) {
     final en = LocalizationService.instance.isEnglish;
     if (isVictory || conqueredRegionsCount >= totalRegionsCount) {
-      return en ? 'True Master of Istanbul' : 'İstanbul\'un Gerçek Sahibi';
+      return en ? 'True Master of the Nation' : 'Ülkenin Gerçek Sahibi';
     }
     if (peakWealth >= 1000000.0 || highestRank.tier >= 3) {
       return en ? 'Shadow Leader' : 'Gölge Lider';

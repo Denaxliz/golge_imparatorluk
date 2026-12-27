@@ -130,7 +130,7 @@ class TendersDialog extends StatelessWidget {
     final radarBlocked = maxRadar != null && currentRadar >= maxRadar;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: isWon ? const Color(0xFF13221B) : const Color(0xFF151925),
         borderRadius: BorderRadius.circular(12),
@@ -141,9 +141,42 @@ class TendersDialog extends StatelessWidget {
           width: isWon ? 1.4 : 1.0,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: [
+          if (tender.imagePath != null)
+            Positioned.fill(
+              child: Image.asset(
+                tender.imagePath!,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          if (tender.imagePath != null)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: isWon
+                        ? const [
+                            Color.fromRGBO(10, 24, 18, 0.92),
+                            Color.fromRGBO(10, 20, 16, 0.62),
+                          ]
+                        : const [
+                            Color.fromRGBO(10, 15, 22, 0.90),
+                            Color.fromRGBO(10, 15, 22, 0.55),
+                          ],
+                  ),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           Row(
             children: [
               Container(
@@ -406,7 +439,10 @@ class TendersDialog extends StatelessWidget {
               ],
             ),
           ],
-        ],
+            ],
+          ),
+        ),
+      ],
       ),
     );
   }

@@ -231,6 +231,9 @@ class StoryChapterDialog extends StatelessWidget {
               Image.asset(
                 path,
                 fit: BoxFit.cover,
+                alignment: chapter.id == 'story_ch1'
+                    ? Alignment.topCenter
+                    : Alignment.center,
                 errorBuilder: (_, _, _) => _coverFallback(),
               )
             else

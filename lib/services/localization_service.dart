@@ -130,7 +130,7 @@ class LocalizationService extends ChangeNotifier {
     'nav_market': 'Piyasa',
     'nav_network': 'Ağ',
     'nav_crisis': 'Kriz',
-    'nav_profile': 'Profil',
+    'nav_profile': 'Yaşam',
 
     // Üst Durum Paneli (HUD) & Borsa Şeridi
     'hud_week_short': 'HF',
@@ -706,7 +706,7 @@ class LocalizationService extends ChangeNotifier {
     'nav_market': 'Market',
     'nav_network': 'Network',
     'nav_crisis': 'Crisis',
-    'nav_profile': 'Profile',
+    'nav_profile': 'Life',
 
     // Top Status Panel (HUD) & Ticker
     'hud_week_short': 'WK',

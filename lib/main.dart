@@ -68,6 +68,8 @@ import 'ui/screens/intro_story_screen.dart';
 import 'ui/screens/map_screen.dart';
 import 'ui/screens/market_screen.dart';
 import 'ui/screens/network_screen.dart';
+import 'ui/screens/lifestyle_tab_screen.dart';
+import 'ui/screens/player_profile_screen.dart';
 import 'ui/screens/profile_screen.dart';
 import 'widgets/active_objective_bar.dart';
 import 'widgets/advisors_dialog.dart';
@@ -165,6 +167,7 @@ class _MainGameShellState extends State<MainGameShell> {
   int _lastAdApWeek = 0;
   int _lastAdvisorDilemmaWeek = 0;
   bool _hapticsEnabled = true;
+  bool _isProcessingTurn = false;
   bool _hasSeenIntro = true;
   PlayerOrigin? _selectedOrigin;
   bool _recordedRunLegacyBonus = false;
@@ -217,6 +220,7 @@ class _MainGameShellState extends State<MainGameShell> {
   LegacyModel _legacy = const LegacyModel();
   Set<String> _ownedAuctionItemIds = <String>{};
   Set<String> _ownedLifestyleItemIds = <String>{};
+  Set<String> _unlockedPhoneContactIds = <String>{};
   int _lastCompletedAuctionWeek = 0;
   PoliticsStateModel _politicsState = PoliticsStateModel();
   String? _manipulatedAssetId;
@@ -291,10 +295,10 @@ class _MainGameShellState extends State<MainGameShell> {
         neonColor: const Color(0xFFFF4D4F),
       ),
       NavigationMenuItem(
-        label: loc.t('nav_profile'),
-        imagePath: 'assets/images/menu_profile.png',
-        fallbackIcon: Icons.person_rounded,
-        neonColor: const Color(0xFF38BDF8),
+        label: loc.isEnglish ? 'Life' : 'Yaşam',
+        imagePath: '',
+        fallbackIcon: Icons.diamond_outlined,
+        neonColor: const Color(0xFFD4AF37),
       ),
     ];
   }
@@ -423,7 +427,8 @@ class _MainGameShellState extends State<MainGameShell> {
     _relationships = RelationshipCatalog.createInitialRelationships();
     _securityUnits = SecurityCatalog.createInitialUnits();
     _advisors = AdvisorCatalog.createInitialAdvisors();
-    _shadowMessages = ShadowMessageGenerator.createInitialMessages();
+    _shadowMessages = [];
+    _unlockedPhoneContactIds = <String>{};
     _latestTabloidHeadline = null;
     _bonusPrestige = 0;
     _lastPartyWeek = 0;
@@ -695,6 +700,27 @@ class _MainGameShellState extends State<MainGameShell> {
         _ownedLifestyleItemIds = Set<String>.from(
           (data['ownedLifestyleItemIds'] as List<dynamic>?) ?? const [],
         );
+        if (data.containsKey('unlockedPhoneContactIds')) {
+          _unlockedPhoneContactIds = Set<String>.from(
+            (data['unlockedPhoneContactIds'] as List<dynamic>?) ?? const [],
+          );
+        } else {
+          // Eski kayıtlarla geriye dönük uyumluluk: zaten tanışılmış kişiler
+          // ilişkiler, tamamlanan hikaye bölümleri ve kurmaylardan türetilir.
+          final derived = <String>{};
+          for (final rel in _relationships) {
+            if (rel.isDating) {
+              derived.addAll(_phoneContactIdsForRelationship(rel.id));
+            }
+          }
+          if (_completedStoryRecords.any((r) => r.chapterId == 'story_ch1')) {
+            derived.add('defne_karaca');
+          }
+          for (final adv in _advisors) {
+            if (adv.isHired) derived.add('adv_${adv.id}');
+          }
+          _unlockedPhoneContactIds = derived;
+        }
         _lastCompletedAuctionWeek =
             (data['lastCompletedAuctionWeek'] as num?)?.toInt() ?? 0;
         final rawPolitics = data['politicsState'];
@@ -1079,6 +1105,12 @@ class _MainGameShellState extends State<MainGameShell> {
         completedWeek: _week,
       );
       _completedStoryRecords = [..._completedStoryRecords, record];
+      if (nextChapter.id == 'story_ch1') {
+        _unlockedPhoneContactIds = {
+          ..._unlockedPhoneContactIds,
+          'defne_karaca',
+        };
+      }
       _latestTabloidHeadline = choice.tickerHeadline;
 
       _recordEvent(
@@ -1529,9 +1561,59 @@ class _MainGameShellState extends State<MainGameShell> {
   }
 
   void _openEditProfile() {
-    setState(() {
-      _selectedIndex = 4;
-    });
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlayerProfileScreen(
+          initialProfile: _profile,
+          initialPhotoSlots: _photoSlots,
+          achievements: _achievements,
+          currentRank: _currentRank,
+          rankProgress: _rankProgress,
+          activePerks: _activePerks,
+          eventLogs: _eventLogs,
+          completedStoryRecords: _completedStoryRecords,
+          selectedGameMode: _gameMode,
+          selectedDifficulty: _difficulty,
+          modeUnlockProgress: _modeUnlockProgress,
+          selectedScenario: _startingScenario,
+          onDifficultyChanged: _handleDifficultyChanged,
+          onExportBackupCode: _handleExportBackupCode,
+          onImportBackupCode: _handleImportBackupCode,
+          onStartNewGameWithMode: (mode, scenario) {
+            Navigator.of(context).pop();
+            _startFreshGame(mode, scenario: scenario);
+          },
+          onOpenShareCard: _openShareCard,
+          onOpenEconomyCharts: _openEconomyCharts,
+          onOpenCashflow: _openCashflowSheet,
+          onOpenPhilanthropy: _openPhilanthropyDialog,
+          onReplayIntro: _openIntroReplay,
+          philanthropyScore: _philanthropy.philanthropyScore,
+          alignmentInfo: _currentAlignment,
+          currentBalance: _balance,
+          actionPoints: _actionPoints,
+          totalPrestige: _calculateTotalPrestige(),
+          sfxEnabled: _sfxEnabled,
+          musicEnabled: _musicEnabled,
+          isVip: _isVip,
+          onOpenVipStore: _openVipStore,
+          legacy: _legacy,
+          ownedAuctionItemIds: _ownedAuctionItemIds,
+          onAscendNewGeneration: _ascendNewGeneration,
+          onPhotoSlotsChanged: _handlePhotoSlotsChanged,
+          onClaimAchievement: _claimAchievementReward,
+          onSfxChanged: _handleSfxChanged,
+          onMusicChanged: _handleMusicChanged,
+          currentLanguage: LocalizationService.instance.language,
+          onLanguageChanged: (lang) =>
+              LocalizationService.instance.setLanguage(lang),
+          onSave: (updated) async {
+            await _saveProfile(updated);
+            _showToast('Profil güncellendi: ${updated.codename}');
+          },
+        ),
+      ),
+    );
   }
 
   void _persistState() {
@@ -1577,6 +1659,7 @@ class _MainGameShellState extends State<MainGameShell> {
       shadowMessages: _shadowMessages,
       ownedAuctionItemIds: _ownedAuctionItemIds,
       ownedLifestyleItemIds: _ownedLifestyleItemIds.toList(),
+      unlockedPhoneContactIds: _unlockedPhoneContactIds.toList(),
       lastCompletedAuctionWeek: _lastCompletedAuctionWeek,
       politicsState: _politicsState,
       manipulatedAssetId: _manipulatedAssetId,
@@ -2858,6 +2941,21 @@ class _MainGameShellState extends State<MainGameShell> {
   int get _unreadMessagesCount =>
       _shadowMessages.where((m) => !m.isRead).length;
 
+  Set<String> _phoneContactIdsForRelationship(String relationshipId) {
+    switch (relationshipId) {
+      case 'rel_businesswoman':
+        return const {'selin_arslan'};
+      case 'rel_journalist':
+        return const {'defne_karaca'};
+      case 'rel_lawyer':
+        return const {'maya_demir'};
+      case 'rel_model':
+        return const {'ece_yalcin'};
+      default:
+        return const {};
+    }
+  }
+
   Future<void> _openShadowChat() async {
     _audioService.playClick();
     final incomingCaller = _pendingIncomingCallerId;
@@ -2873,6 +2971,7 @@ class _MainGameShellState extends State<MainGameShell> {
       callLogs: _phoneCallLogs,
       isAuctionOpen: _isAuctionOpenNow,
       initialIncomingCallerId: incomingCaller,
+      unlockedContactIds: _unlockedPhoneContactIds,
       contentPool: _contentPool,
       onQuickReply: _handleMessageQuickReply,
       onCallOutcome: _handlePhoneCallOutcome,
@@ -3448,7 +3547,10 @@ class _MainGameShellState extends State<MainGameShell> {
     }
     final bankExpected = _bankState.investments.fold<double>(
       0.0,
-      (sum, f) => sum + (f.investedAmount * f.weeklyReturnRate).clamp(0.0, double.infinity),
+      (sum, f) {
+        final ret = f.investedAmount * f.weeklyReturnRate;
+        return sum + (ret.isFinite && ret > 0 ? ret : 0.0);
+      },
     );
     final otherIncome =
         relAndAuctionOther * combinedIncomeMult + bankExpected;
@@ -4608,19 +4710,24 @@ class _MainGameShellState extends State<MainGameShell> {
           detail: rivalMove.description,
         );
       }
-      // Gölge Hat şifreli mesaj kutusuna cooldown havuzundan 1-2 tekrarsız mesaj düşür
-      final incomingMessages = ShadowMessageGenerator.generateForWeek(
-        week: nextWeek,
-        random: _lifestyleRandom,
-        isRivalHostile: rivalMove.isHostileAction,
-        hasActiveRelationships: _relationships.any((r) => r.isDating),
-        existingMessages: _shadowMessages,
-        contentPool: _contentPool,
-      );
-      if (incomingMessages.isNotEmpty) {
-        _shadowMessages = [...incomingMessages, ..._shadowMessages]
-            .take(20)
-            .toList();
+      // Gölge Hat şifreli mesaj kutusuna yalnızca tanışılmış kişi veya aktif
+      // kurmay varsa cooldown havuzundan tekrarsız mesaj düşür.
+      if (_unlockedPhoneContactIds.isNotEmpty ||
+          _advisors.any((a) => a.isHired) ||
+          _relationships.any((r) => r.isDating)) {
+        final incomingMessages = ShadowMessageGenerator.generateForWeek(
+          week: nextWeek,
+          random: _lifestyleRandom,
+          isRivalHostile: rivalMove.isHostileAction,
+          hasActiveRelationships: _relationships.any((r) => r.isDating),
+          existingMessages: _shadowMessages,
+          contentPool: _contentPool,
+        );
+        if (incomingMessages.isNotEmpty) {
+          _shadowMessages = [...incomingMessages, ..._shadowMessages]
+              .take(20)
+              .toList();
+        }
       }
 
       _refreshAchievements();
@@ -4717,6 +4824,9 @@ class _MainGameShellState extends State<MainGameShell> {
   }
 
   Future<void> _requestNextTurnWithReport() async {
+    if (_isProcessingTurn) return;
+    _isProcessingTurn = true;
+    try {
     final nextWeek = _week + 1;
     final baseIncome = _calculateBasePropertyIncome();
     final activeSynergies = _synergyService.evaluateActiveSynergies(_regions);
@@ -4932,6 +5042,9 @@ class _MainGameShellState extends State<MainGameShell> {
           }
         }
       }
+    }
+    } finally {
+      _isProcessingTurn = false;
     }
   }
 
@@ -5815,6 +5928,13 @@ class _MainGameShellState extends State<MainGameShell> {
       person.affection = 45.0;
       person.weeksNeglected = 0;
       person.lastInteractionWeek = _week;
+      final newContactIds = _phoneContactIdsForRelationship(person.id);
+      if (newContactIds.isNotEmpty) {
+        _unlockedPhoneContactIds = {
+          ..._unlockedPhoneContactIds,
+          ...newContactIds,
+        };
+      }
       _latestTabloidHeadline =
           'CEMİYET KULİSİ: ${person.name} (${person.profession}) ile sürpriz bir yakınlaşma konuşuluyor!';
       _recordEvent(
@@ -6134,68 +6254,26 @@ class _MainGameShellState extends State<MainGameShell> {
         onEmergencyShield: _useEmergencyCrisisShield,
         onChoose: _handleCrisisChoice,
       ),
-      ProfileScreen(
-        initialProfile: _profile,
-        initialPhotoSlots: _photoSlots,
-        achievements: _achievements,
-        currentRank: _currentRank,
-        rankProgress: _rankProgress,
-        activePerks: _activePerks,
-        eventLogs: _eventLogs,
-        completedStoryRecords: _completedStoryRecords,
-        showEventLog: true,
-        selectedGameMode: _gameMode,
-        selectedDifficulty: _difficulty,
-        onDifficultyChanged: _handleDifficultyChanged,
-        onExportBackupCode: _handleExportBackupCode,
-        onImportBackupCode: _handleImportBackupCode,
-        modeUnlockProgress: _modeUnlockProgress,
-        selectedScenario: _startingScenario,
-        onStartNewGameWithMode: (mode, scenario) =>
-            _startFreshGame(mode, scenario: scenario),
-        onOpenShareCard: _openShareCard,
-        onOpenEconomyCharts: _openEconomyCharts,
-        onOpenCashflow: _openCashflowSheet,
-        onOpenPhilanthropy: _openPhilanthropyDialog,
-        philanthropyScore: _philanthropy.philanthropyScore,
-        alignmentInfo: _currentAlignment,
+      LifestyleTabScreen(
+        totalPrestige: _calculateTotalPrestige(),
         currentBalance: _balance,
         actionPoints: _actionPoints,
-        totalPrestige: _calculateTotalPrestige(),
+        weeklyNetCashflow: _buildWeeklyCashflowData().netCashflow,
         luxuryAssets: _luxuryAssets,
         relationships: _relationships,
         ownsAnyYacht: _ownsAnyYacht,
         ownedJewelryCount: _ownedJewelryCount,
         canHostParty: _canHostParty,
         partyUsedThisWeek: _partyUsedThisWeek,
+        ownedLifestyleItemIds: _ownedLifestyleItemIds,
         onOpenPartyDialog: _openPartyDialog,
+        onOpenCashflow: _openCashflowSheet,
         onBuyLuxury: _buyLuxuryAsset,
         onSellLuxury: _sellLuxuryAsset,
         onStartDating: _startDating,
         onInteractRelationship: _interactRelationship,
-        sfxEnabled: _sfxEnabled,
-        musicEnabled: _musicEnabled,
-        isVip: _isVip,
-        onOpenVipStore: _openVipStore,
-        legacy: _legacy,
-        ownedAuctionItemIds: _ownedAuctionItemIds,
-        ownedLifestyleItemIds: _ownedLifestyleItemIds,
         onBuyLifestyleItem: _buyLifestyleItem,
         onSellLifestyleItem: _sellLifestyleItem,
-        onAscendNewGeneration: _ascendNewGeneration,
-        isEditing: true,
-        isEmbedded: true,
-        onPhotoSlotsChanged: _handlePhotoSlotsChanged,
-        onClaimAchievement: _claimAchievementReward,
-        onSfxChanged: _handleSfxChanged,
-        onMusicChanged: _handleMusicChanged,
-        currentLanguage: LocalizationService.instance.language,
-        onLanguageChanged: (lang) =>
-            LocalizationService.instance.setLanguage(lang),
-        onSave: (updated) async {
-          await _saveProfile(updated);
-          _showToast('Profil güncellendi: ${updated.codename}');
-        },
       ),
     ];
 

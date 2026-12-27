@@ -12,6 +12,7 @@ class PublicWorkModel {
   final double weeklyRadarDrop; // Her hafta pasif Radar düşüşü (0.01 -> -%1/hf)
   final IconData icon;
   final Color accentColor;
+  final String? imagePath;
 
   const PublicWorkModel({
     required this.id,
@@ -23,6 +24,7 @@ class PublicWorkModel {
     required this.weeklyRadarDrop,
     required this.icon,
     required this.accentColor,
+    this.imagePath,
   });
 
   String get localizedTitle =>
@@ -45,6 +47,7 @@ class PublicWorkCatalog {
       weeklyRadarDrop: 0.01,
       icon: Icons.local_library_rounded,
       accentColor: Color(0xFF38BDF8),
+      imagePath: 'assets/images/1-halk-kutuphanesi-ve-etut-merkezi.jpg',
     ),
     PublicWorkModel(
       id: 'work_mosque',
@@ -56,6 +59,7 @@ class PublicWorkCatalog {
       weeklyRadarDrop: 0.015,
       icon: Icons.mosque_rounded,
       accentColor: Color(0xFF4ADE80),
+      imagePath: 'assets/images/2-tarihi-cami-ve-asevi-restorasyonu.jpg',
     ),
     PublicWorkModel(
       id: 'work_school',
@@ -67,6 +71,7 @@ class PublicWorkCatalog {
       weeklyRadarDrop: 0.02,
       icon: Icons.school_rounded,
       accentColor: Color(0xFFD4AF37),
+      imagePath: 'assets/images/3-meslek-lisesi-ve-spor-kompleksi.jpg',
     ),
   ];
 

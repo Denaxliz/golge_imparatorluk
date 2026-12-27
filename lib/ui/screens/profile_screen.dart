@@ -98,6 +98,8 @@ class ProfileScreen extends StatefulWidget {
   final ValueChanged<AppLanguage>? onLanguageChanged;
   final bool isEditing;
   final bool isEmbedded;
+  final bool hideLifeTab;
+  final VoidCallback? onReplayIntro;
 
   const ProfileScreen({
     super.key,
@@ -159,6 +161,8 @@ class ProfileScreen extends StatefulWidget {
     this.onLanguageChanged,
     this.isEditing = false,
     this.isEmbedded = false,
+    this.hideLifeTab = false,
+    this.onReplayIntro,
   });
 
   static const List<IconData> avatarIcons = [
@@ -666,7 +670,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 );
               },
             ),
-            if (widget.luxuryAssets.isNotEmpty) ...[
+            if (!widget.hideLifeTab && widget.luxuryAssets.isNotEmpty) ...[
               const SizedBox(height: 10),
               SegmentedButton<int>(
                 segments: [
@@ -713,6 +717,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 14),
           ],
           if (widget.isEmbedded &&
+              !widget.hideLifeTab &&
               _activeTab == 1 &&
               widget.luxuryAssets.isNotEmpty &&
               widget.onBuyLuxury != null &&
@@ -1062,6 +1067,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 currentLanguage: activeLang,
                 onLanguageChanged: widget.onLanguageChanged,
               ),
+              if (widget.onReplayIntro != null) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 36,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF5EEAD4),
+                      backgroundColor: const Color(0xFF0E2024),
+                      side: BorderSide(
+                        color: const Color(0xFF2DD4BF).withValues(alpha: 0.65),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                    ),
+                    onPressed: widget.onReplayIntro,
+                    icon: const Icon(Icons.auto_stories_rounded, size: 15),
+                    label: Text(
+                      activeLang == AppLanguage.en
+                          ? 'Replay Story Intro'
+                          : 'Hikayeyi Tekrar İzle',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
             if (widget.isEditing &&
                 widget.onExportBackupCode != null &&

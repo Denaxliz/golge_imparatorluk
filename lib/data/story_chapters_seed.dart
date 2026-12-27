@@ -13,7 +13,7 @@ class StoryChaptersSeed {
           'Arka arkaya devraldığın mülkler yerel kulislerde yankılandı. Araştırmacı gazeteci Defne Karaca elinde tapu fotokopileriyle masana oturdu: "Bu kadar hızlı büyüyen bir sermaye tesadüf olamaz. Ya bu hikâyeyi beraber yazarız ya da yarın sabah ilk sayfada adın geçer."',
       speakerName: 'Defne Karaca',
       speakerRole: 'Araştırmacı Gazeteci',
-      imagePath: 'assets/images/story_ch1_crack.jpg',
+      imagePath: 'assets/images/defne_karaca_ilk_catlak.jpg',
       triggerHint: 'Mahalle Baronu rütbesi veya en az 3 mülk',
       choiceA: StoryChoice(
         id: 'A',

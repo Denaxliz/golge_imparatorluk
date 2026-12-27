@@ -35,6 +35,7 @@ class ShadowPhoneDialog extends StatefulWidget {
   final List<PhoneCallLogEntry> callLogs;
   final bool isAuctionOpen;
   final String? initialIncomingCallerId;
+  final Set<String>? unlockedContactIds;
   final ContentPoolService? contentPool;
   final void Function(ShadowMessageModel message, MessageQuickReply reply)
       onQuickReply;
@@ -56,6 +57,7 @@ class ShadowPhoneDialog extends StatefulWidget {
     required this.callLogs,
     required this.isAuctionOpen,
     this.initialIncomingCallerId,
+    this.unlockedContactIds,
     this.contentPool,
     required this.onQuickReply,
     required this.onCallOutcome,
@@ -77,6 +79,7 @@ class ShadowPhoneDialog extends StatefulWidget {
     required List<PhoneCallLogEntry> callLogs,
     required bool isAuctionOpen,
     String? initialIncomingCallerId,
+    Set<String>? unlockedContactIds,
     ContentPoolService? contentPool,
     required void Function(ShadowMessageModel message, MessageQuickReply reply)
         onQuickReply,
@@ -101,6 +104,7 @@ class ShadowPhoneDialog extends StatefulWidget {
         callLogs: callLogs,
         isAuctionOpen: isAuctionOpen,
         initialIncomingCallerId: initialIncomingCallerId,
+        unlockedContactIds: unlockedContactIds,
         contentPool: contentPool,
         onQuickReply: onQuickReply,
         onCallOutcome: onCallOutcome,
@@ -141,7 +145,19 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
   @override
   void initState() {
     super.initState();
-    _contacts = PhoneDirectoryCatalog.buildContacts(advisors: widget.advisors);
+    final allContacts =
+        PhoneDirectoryCatalog.buildContacts(advisors: widget.advisors);
+    if (widget.unlockedContactIds != null) {
+      _contacts = allContacts
+          .where((c) =>
+              widget.unlockedContactIds!.contains(c.id) ||
+              (c.isAdvisor &&
+                  widget.advisors
+                      .any((a) => a.isHired && 'adv_${a.id}' == c.id)))
+          .toList();
+    } else {
+      _contacts = allContacts;
+    }
     _ringPulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
@@ -890,11 +906,57 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
           icon: Icons.contacts_rounded,
         ),
         Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.all(12),
-            itemCount: _contacts.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
+          child: _contacts.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF131823),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFFD4AF37).withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.person_search_rounded,
+                            size: 36,
+                            color: Color(0xFFD4AF37),
+                          ),
+                          SizedBox(height: 10),
+                          Text(
+                            'Henüz rehberde kayıtlı kişi yok.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.6,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          SizedBox(height: 5),
+                          Text(
+                            'Yaşam sekmesinden insanlarla tanışarak veya senaryo olaylarıyla karşılaşarak ağını genişlet.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11,
+                              height: 1.35,
+                              color: Colors.white60,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: _contacts.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
               final contact = _contacts[index];
               final usedThisWeek =
                   widget.usedCallContactIdsThisWeek.contains(contact.id);
@@ -1141,14 +1203,46 @@ class _ShadowPhoneDialogState extends State<ShadowPhoneDialog>
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text(
-                      _messageSenderFilter != null
-                          ? '$_messageSenderFilter kişisinden henüz mesaj gelmedi.'
-                          : 'Henüz gelen şifreli mesaj yok.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.white54,
+                    child: Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF131823),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFF2DD4BF).withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.mark_email_read_outlined,
+                            size: 36,
+                            color: Color(0xFF2DD4BF),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _messageSenderFilter != null
+                                ? '$_messageSenderFilter kişisinden henüz mesaj gelmedi.'
+                                : 'Şifreli mesaj kutusu boş.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12.6,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          const Text(
+                            'Tanıştığın kişiler ve kurmayların haftalık istihbaratlarını buradan gönderecek.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11,
+                              height: 1.35,
+                              color: Colors.white60,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

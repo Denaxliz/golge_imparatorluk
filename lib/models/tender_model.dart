@@ -20,6 +20,7 @@ class PublicTenderModel {
   final double? maxAllowedRadar; // Örn. 0.30 => Radar <%30 şartı
   final Color accentColor;
   final IconData icon;
+  final String? imagePath;
 
   const PublicTenderModel({
     required this.id,
@@ -33,6 +34,7 @@ class PublicTenderModel {
     this.maxAllowedRadar,
     required this.accentColor,
     required this.icon,
+    this.imagePath,
   });
 
   /// Siyaset desteği aktifse %20 daha düşük maliyetle girilir.
@@ -73,6 +75,7 @@ class TenderCatalog {
       prestigeBonus: 45,
       accentColor: Color(0xFF4ADE80),
       icon: Icons.factory_rounded,
+      imagePath: 'assets/images/4-eski-fabrika-arazisi.jpg',
     ),
     PublicTenderModel(
       id: 'tender_highway_toll',
@@ -85,6 +88,7 @@ class TenderCatalog {
       prestigeBonus: 95,
       accentColor: Color(0xFF38BDF8),
       icon: Icons.add_road_rounded,
+      imagePath: 'assets/images/5-otoyol-gise-isletmesi.jpg',
     ),
     PublicTenderModel(
       id: 'tender_port_privatization',
@@ -97,6 +101,7 @@ class TenderCatalog {
       prestigeBonus: 180,
       accentColor: Color(0xFFD4AF37),
       icon: Icons.directions_boat_filled_rounded,
+      imagePath: 'assets/images/6-liman-ozellestirmesi.jpg',
     ),
     PublicTenderModel(
       id: 'tender_defense_logistics',
@@ -110,6 +115,7 @@ class TenderCatalog {
       maxAllowedRadar: 0.30,
       accentColor: Color(0xFF2DD4BF),
       icon: Icons.shield_rounded,
+      imagePath: 'assets/images/7-savunma-ve-stratejik-lojistik.jpg',
     ),
   ];
 
