@@ -11,6 +11,7 @@ class LifestyleZoneSection extends StatefulWidget {
   final void Function(LifestyleItem item) onBuy;
   final void Function(LifestyleItem item) onSell;
   final VoidCallback? onOpenCashflow;
+  final LifestyleCategory? fixedCategory;
 
   const LifestyleZoneSection({
     super.key,
@@ -19,6 +20,7 @@ class LifestyleZoneSection extends StatefulWidget {
     required this.onBuy,
     required this.onSell,
     this.onOpenCashflow,
+    this.fixedCategory,
   });
 
   @override
@@ -30,8 +32,20 @@ class _LifestyleZoneSectionState extends State<LifestyleZoneSection> {
 
   @override
   Widget build(BuildContext context) {
+    final activeCategory = widget.fixedCategory ?? _selectedCategory;
     final visibleItems =
-        LifestyleItemsCatalog.itemsForCategory(_selectedCategory);
+        LifestyleItemsCatalog.itemsForCategory(activeCategory);
+    if (widget.fixedCategory != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (int i = 0; i < visibleItems.length; i++) ...[
+            _buildItemCard(visibleItems[i]),
+            if (i < visibleItems.length - 1) const SizedBox(height: 10),
+          ],
+        ],
+      );
+    }
     final ownedItems = LifestyleItemsCatalog.allItems
         .where((i) => widget.ownedIds.contains(i.id))
         .toList();

@@ -81,6 +81,7 @@ import 'widgets/danger_vignette_overlay.dart';
 import 'widgets/economy_charts_dialog.dart';
 import 'data/lifestyle_items.dart';
 import 'widgets/cashflow_sheet.dart';
+import 'widgets/confirm_action_dialog.dart';
 import 'widgets/event_chain_dialog.dart';
 import 'widgets/floating_feedback_overlay.dart';
 import 'widgets/legacy_dialog.dart';
@@ -3439,7 +3440,7 @@ class _MainGameShellState extends State<MainGameShell> {
     );
   }
 
-  void _buyLifestyleItem(LifestyleItem item) {
+  Future<void> _buyLifestyleItem(LifestyleItem item) async {
     if (_ownedLifestyleItemIds.contains(item.id)) {
       _showToast('Bu varlığa zaten sahipsin.');
       return;
@@ -3448,6 +3449,28 @@ class _MainGameShellState extends State<MainGameShell> {
       _showToast(
         'Yetersiz bakiye! Gerekli: ${MoneyFormatter.formatTl(item.buyPrice)}',
       );
+      return;
+    }
+    final impactParts = <String>[
+      if (item.weeklyUpkeep > 0)
+        'Bakım: -${MoneyFormatter.formatTl(item.weeklyUpkeep)}/hf',
+      if (item.weeklyIncome > 0)
+        'Gelir: +${MoneyFormatter.formatTl(item.weeklyIncome)}/hf',
+      if (item.bonusDescription.isNotEmpty) item.bonusDescription,
+    ];
+    final confirmed = await showConfirmActionDialog(
+      context,
+      title: 'Satın Alma Onayı',
+      message: '${item.name} satın alınsın mı?',
+      amountDelta: -item.buyPrice,
+      currentBalance: _balance,
+      weeklyImpact: impactParts.join(' • '),
+      confirmLabel: 'Satın Al',
+      accentColor: item.category.color,
+      icon: item.icon,
+    );
+    if (!mounted || !confirmed) return;
+    if (_ownedLifestyleItemIds.contains(item.id) || _balance < item.buyPrice) {
       return;
     }
     setState(() {
@@ -3475,9 +3498,25 @@ class _MainGameShellState extends State<MainGameShell> {
     _showToast('${item.name} satın alındı.');
   }
 
-  void _sellLifestyleItem(LifestyleItem item) {
+  Future<void> _sellLifestyleItem(LifestyleItem item) async {
     if (!_ownedLifestyleItemIds.contains(item.id)) return;
     final refund = item.sellPrice;
+    final confirmed = await showConfirmActionDialog(
+      context,
+      title: 'Satış Onayı',
+      message:
+          '${item.name} ikinci el (%${(item.sellRatio * 100).round()}) fiyatıyla satılsın mı?',
+      amountDelta: refund,
+      currentBalance: _balance,
+      weeklyImpact: item.weeklyUpkeep > 0
+          ? 'Haftalık bakım gideri (-${MoneyFormatter.formatTl(item.weeklyUpkeep)}/hf) kalkacak'
+          : null,
+      confirmLabel: 'Sat',
+      accentColor: const Color(0xFF4ADE80),
+      icon: Icons.sell_rounded,
+    );
+    if (!mounted || !confirmed) return;
+    if (!_ownedLifestyleItemIds.contains(item.id)) return;
     setState(() {
       _ownedLifestyleItemIds = Set<String>.from(_ownedLifestyleItemIds)
         ..remove(item.id);
@@ -5086,12 +5125,30 @@ class _MainGameShellState extends State<MainGameShell> {
     _showToast(opt.outcomeNote);
   }
 
-  void _buyProperty(RegionModel region, PropertyModel prop) {
+  Future<void> _buyProperty(RegionModel region, PropertyModel prop) async {
     if (prop.isOwned) return;
     if (_balance < prop.price) {
       _showToast('Yetersiz bakiye!');
       return;
     }
+    if (_actionPoints <= 0) {
+      _showToast('Bu hafta hamle hakkın bitti! Sağ üstten "Hafta Atla"ya bas.');
+      return;
+    }
+    final confirmed = await showConfirmActionDialog(
+      context,
+      title: 'Mülk Devralma Onayı',
+      message: '${region.name} bölgesindeki "${prop.title}" satın alınsın mı? (1 AP)',
+      amountDelta: -prop.price,
+      currentBalance: _balance,
+      weeklyImpact:
+          'Gelir: +${MoneyFormatter.formatTl(prop.weeklyIncome)}/hf • Bakım: -${MoneyFormatter.formatTl(prop.weeklyUpkeep)}/hf',
+      confirmLabel: 'Devral',
+      accentColor: const Color(0xFFD4AF37),
+      icon: Icons.domain_add_rounded,
+    );
+    if (!mounted || !confirmed) return;
+    if (prop.isOwned || _balance < prop.price) return;
     if (!_consumeActionPoint()) return;
     final hadSynergyBefore =
         _synergyService.activeSynergyForRegion(region) != null;
@@ -5201,7 +5258,7 @@ class _MainGameShellState extends State<MainGameShell> {
     }
   }
 
-  void _upgradeProperty(RegionModel region, PropertyModel prop) {
+  Future<void> _upgradeProperty(RegionModel region, PropertyModel prop) async {
     if (!prop.canUpgrade) return;
     final cost = prop.upgradeCost *
         _perkService.propertyUpgradeCostMultiplier(_activePerks);
@@ -5209,6 +5266,24 @@ class _MainGameShellState extends State<MainGameShell> {
       _showToast('Yükseltme için yetersiz bakiye!');
       return;
     }
+    if (_actionPoints <= 0) {
+      _showToast('Bu hafta hamle hakkın bitti! Sağ üstten "Hafta Atla"ya bas.');
+      return;
+    }
+    final confirmed = await showConfirmActionDialog(
+      context,
+      title: 'Yükseltme Onayı',
+      message:
+          '"${prop.title}" seviye ${prop.level + 1} düzeyine yükseltilsin mi? (1 AP)',
+      amountDelta: -cost,
+      currentBalance: _balance,
+      weeklyImpact: 'Bölge geliri ve ağ gücü kalıcı olarak artacak',
+      confirmLabel: 'Yükselt',
+      accentColor: const Color(0xFF38BDF8),
+      icon: Icons.upgrade_rounded,
+    );
+    if (!mounted || !confirmed) return;
+    if (!prop.canUpgrade || _balance < cost) return;
     if (!_consumeActionPoint()) return;
 
     final networkBonus = prop.upgradeNetworkGain;
@@ -5257,13 +5332,32 @@ class _MainGameShellState extends State<MainGameShell> {
     );
   }
 
-  void _buyAsset(AssetModel asset, int qty, bool isBlackMarket) {
+  Future<void> _buyAsset(AssetModel asset, int qty, bool isBlackMarket) async {
     final unitPrice = isBlackMarket ? asset.blackMarketPrice : asset.currentPrice;
     final totalCost = unitPrice * qty;
     if (_balance < totalCost) {
       _showToast('Yetersiz bakiye!');
       return;
     }
+    if (_actionPoints <= 0) {
+      _showToast('Bu hafta hamle hakkın bitti! Sağ üstten "Hafta Atla"ya bas.');
+      return;
+    }
+    final confirmed = await showConfirmActionDialog(
+      context,
+      title: 'Alım Onayı',
+      message:
+          '$qty ${asset.unit} ${asset.name} (${isBlackMarket ? "Kara Borsa" : "Resmi"}) alınsın mı? (1 AP)',
+      amountDelta: -totalCost,
+      currentBalance: _balance,
+      weeklyImpact: 'Birim fiyat: ${MoneyFormatter.formatTl(unitPrice)}',
+      confirmLabel: 'Al',
+      accentColor:
+          isBlackMarket ? const Color(0xFFFB923C) : const Color(0xFFD4AF37),
+      icon: Icons.candlestick_chart_rounded,
+    );
+    if (!mounted || !confirmed) return;
+    if (_balance < totalCost) return;
     if (!_consumeActionPoint()) return;
     setState(() {
       final qtyEffect = qty.clamp(1, 10);
@@ -5305,14 +5399,35 @@ class _MainGameShellState extends State<MainGameShell> {
     );
   }
 
-  void _sellAsset(AssetModel asset, int qty, bool isBlackMarket) {
+  Future<void> _sellAsset(AssetModel asset, int qty, bool isBlackMarket) async {
     if (qty <= 0 || asset.ownedQuantity < qty) return;
-    if (!_consumeActionPoint()) return;
+    if (_actionPoints <= 0) {
+      _showToast('Bu hafta hamle hakkın bitti! Sağ üstten "Hafta Atla"ya bas.');
+      return;
+    }
     final unitPrice = isBlackMarket ? asset.blackMarketPrice : asset.currentPrice;
     final perkSellMult = _perkService.marketSellMultiplier(_activePerks);
     final cycleBlackMarketMult =
         isBlackMarket ? _currentCycle.blackMarketSellMultiplier : 1.0;
     final totalGain = unitPrice * qty * perkSellMult * cycleBlackMarketMult;
+    final confirmed = await showConfirmActionDialog(
+      context,
+      title: 'Satış Onayı',
+      message:
+          '$qty ${asset.unit} ${asset.name} (${isBlackMarket ? "Kara Borsa • İzli Para" : "Resmi"}) satılsın mı? (1 AP)',
+      amountDelta: totalGain,
+      currentBalance: isBlackMarket ? _dirtyCash : _balance,
+      weeklyImpact: isBlackMarket
+          ? 'Kazanç izli (dirty) nakit bakiyesine eklenecek'
+          : 'Kazanç temiz nakit bakiyesine eklenecek',
+      confirmLabel: 'Sat',
+      accentColor:
+          isBlackMarket ? const Color(0xFFFB923C) : const Color(0xFF4ADE80),
+      icon: Icons.sell_rounded,
+    );
+    if (!mounted || !confirmed) return;
+    if (qty <= 0 || asset.ownedQuantity < qty) return;
+    if (!_consumeActionPoint()) return;
     final hasBonus = (perkSellMult * cycleBlackMarketMult) > 1.0;
     setState(() {
       if (isBlackMarket) {
@@ -5850,7 +5965,7 @@ class _MainGameShellState extends State<MainGameShell> {
     _scheduleStoryChapterCheck();
   }
 
-  void _buyLuxuryAsset(LuxuryAssetModel asset) {
+  Future<void> _buyLuxuryAsset(LuxuryAssetModel asset) async {
     if (!asset.canBuyMore) return;
     if (_balance < asset.buyPrice) {
       _showToast('Bu lüks varlık için yetersiz bakiye!');
@@ -5858,6 +5973,20 @@ class _MainGameShellState extends State<MainGameShell> {
     }
 
     final radarDelta = _scaledRadarDelta(asset.radarImpact);
+    final confirmed = await showConfirmActionDialog(
+      context,
+      title: 'Lüks Alım Onayı',
+      message: '${asset.name} satın alınsın mı?',
+      amountDelta: -asset.buyPrice,
+      currentBalance: _balance,
+      weeklyImpact:
+          'Prestij +${asset.prestigePoints} • Radar +%${(radarDelta * 100).round()}',
+      confirmLabel: 'Satın Al',
+      accentColor: const Color(0xFFD4AF37),
+      icon: asset.categoryType.icon,
+    );
+    if (!mounted || !confirmed) return;
+    if (!asset.canBuyMore || _balance < asset.buyPrice) return;
     setState(() {
       _balance -= asset.buyPrice;
       asset.ownedCount++;
@@ -5890,7 +6019,19 @@ class _MainGameShellState extends State<MainGameShell> {
     _scheduleStoryChapterCheck();
   }
 
-  void _sellLuxuryAsset(LuxuryAssetModel asset) {
+  Future<void> _sellLuxuryAsset(LuxuryAssetModel asset) async {
+    if (!asset.isOwned) return;
+    final confirmed = await showConfirmActionDialog(
+      context,
+      title: 'Satış Onayı',
+      message: '${asset.name} ikinci el fiyatıyla satılsın mı?',
+      amountDelta: asset.sellPrice,
+      currentBalance: _balance,
+      confirmLabel: 'Sat',
+      accentColor: const Color(0xFF4ADE80),
+      icon: Icons.monetization_on_outlined,
+    );
+    if (!mounted || !confirmed) return;
     if (!asset.isOwned) return;
 
     setState(() {
@@ -5914,13 +6055,28 @@ class _MainGameShellState extends State<MainGameShell> {
     _showToast('${asset.name} satıldı: +${MoneyFormatter.formatTl(asset.sellPrice)}');
   }
 
-  void _startDating(RelationshipModel person) {
+  Future<void> _startDating(RelationshipModel person) async {
     if (person.isDating) return;
     const cost = RelationshipModel.startDatingCost;
     if (_balance < cost) {
       _showToast('Tanışma daveti için yetersiz bakiye!');
       return;
     }
+    final confirmed = await showConfirmActionDialog(
+      context,
+      title: 'Tanışma & İlişki Onayı',
+      message:
+          '${person.name} (${person.profession}) ile tanışıp ilişki başlatılsın mı?',
+      amountDelta: -cost,
+      currentBalance: _balance,
+      weeklyImpact:
+          'Telefon Rehberine eklenecek • Bakım: -${MoneyFormatter.formatTl(person.upkeepCost)}/hf',
+      confirmLabel: 'Tanış',
+      accentColor: person.accentColor,
+      icon: Icons.favorite_rounded,
+    );
+    if (!mounted || !confirmed) return;
+    if (person.isDating || _balance < cost) return;
 
     setState(() {
       _balance -= cost;
@@ -6258,6 +6414,8 @@ class _MainGameShellState extends State<MainGameShell> {
         totalPrestige: _calculateTotalPrestige(),
         currentBalance: _balance,
         actionPoints: _actionPoints,
+        weeklyIncome: _buildWeeklyCashflowData().totalIncome,
+        weeklyExpense: _buildWeeklyCashflowData().totalExpense,
         weeklyNetCashflow: _buildWeeklyCashflowData().netCashflow,
         luxuryAssets: _luxuryAssets,
         relationships: _relationships,

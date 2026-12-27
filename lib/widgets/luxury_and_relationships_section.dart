@@ -19,6 +19,7 @@ class LuxuryAndRelationshipsSection extends StatefulWidget {
   final bool canHostParty;
   final bool partyUsedThisWeek;
   final VoidCallback onOpenPartyDialog;
+  final bool onlyRelationships;
   final void Function(LuxuryAssetModel asset) onBuyAsset;
   final void Function(LuxuryAssetModel asset) onSellAsset;
   final void Function(RelationshipModel person) onStartDating;
@@ -39,6 +40,7 @@ class LuxuryAndRelationshipsSection extends StatefulWidget {
     required this.canHostParty,
     required this.partyUsedThisWeek,
     required this.onOpenPartyDialog,
+    this.onlyRelationships = false,
     required this.onBuyAsset,
     required this.onSellAsset,
     required this.onStartDating,
@@ -56,6 +58,9 @@ class _LuxuryAndRelationshipsSectionState
 
   @override
   Widget build(BuildContext context) {
+    if (widget.onlyRelationships) {
+      return _buildRelationshipsPanel();
+    }
     final statusInfo =
         LuxuryAssetCatalog.statusInfoForPrestige(widget.totalPrestige);
     final statusProgress = statusInfo.progressFor(widget.totalPrestige);
