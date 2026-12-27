@@ -5,6 +5,8 @@ class PropertyModel {
   final String id;
   final String title;
   final String subtitle;
+  final String city; // İl sekmesi (eski kayıtlarda null ise varsayılan eşleşir)
+  final String district; // İlçe / hazne başlığı
   final String imagePath; // Örn: 'assets/images/firin.png'
   final String iconKey; // Görsel henüz yoksa gösterilecek simge anahtarı
   final double price;
@@ -19,6 +21,8 @@ class PropertyModel {
     required this.id,
     required this.title,
     required this.subtitle,
+    this.city = 'Merkez',
+    this.district = 'Merkez',
     this.imagePath = '',
     this.iconKey = 'business',
     required this.price,

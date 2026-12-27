@@ -225,14 +225,21 @@ class BankInvestmentCatalog {
 class BankStateModel {
   static const int defaultCreditScore = 620;
   static const int maxCreditScore = 1000;
+  static const int maxDepositsPerWeek = 2;
 
   int creditScore;
+  int lastLoanWeek;
+  int lastDepositWeek;
+  int depositsOpenedThisWeek;
   List<DepositAccount> deposits;
   List<BankInvestment> investments;
   List<BankLoan> loans;
 
   BankStateModel({
     int creditScore = defaultCreditScore,
+    this.lastLoanWeek = 0,
+    this.lastDepositWeek = 0,
+    this.depositsOpenedThisWeek = 0,
     List<DepositAccount>? deposits,
     List<BankInvestment>? investments,
     List<BankLoan>? loans,
@@ -301,8 +308,35 @@ class BankStateModel {
     return const Color(0xFFFF4D4F);
   }
 
+  int depositsUsedAtWeek(int week) =>
+      lastDepositWeek == week ? depositsOpenedThisWeek : 0;
+
+  int remainingDepositsAtWeek(int week) =>
+      (maxDepositsPerWeek - depositsUsedAtWeek(week))
+          .clamp(0, maxDepositsPerWeek);
+
+  /// Yüksek veya aynı hafta ardışık vadeli nakit girişinin Radar artışını hesaplar.
+  double previewDepositRadarPenalty({
+    required double amount,
+    required int week,
+  }) {
+    double penalty = 0.0;
+    if (amount >= 50000.0) {
+      penalty += 0.06;
+    } else if (amount >= 25000.0) {
+      penalty += 0.03;
+    }
+    if (depositsUsedAtWeek(week) >= 1) {
+      penalty += 0.04;
+    }
+    return penalty;
+  }
+
   Map<String, dynamic> toJson() => {
         'creditScore': creditScore,
+        'lastLoanWeek': lastLoanWeek,
+        'lastDepositWeek': lastDepositWeek,
+        'depositsOpenedThisWeek': depositsOpenedThisWeek,
         'deposits': deposits.map((d) => d.toJson()).toList(),
         'investments': investments.map((f) => f.toStateJson()).toList(),
         'loans': loans.map((l) => l.toJson()).toList(),
@@ -347,6 +381,10 @@ class BankStateModel {
     return BankStateModel(
       creditScore:
           (raw['creditScore'] as num?)?.toInt() ?? defaultCreditScore,
+      lastLoanWeek: (raw['lastLoanWeek'] as num?)?.toInt() ?? 0,
+      lastDepositWeek: (raw['lastDepositWeek'] as num?)?.toInt() ?? 0,
+      depositsOpenedThisWeek:
+          (raw['depositsOpenedThisWeek'] as num?)?.toInt() ?? 0,
       deposits: deposits,
       investments: freshInvestments,
       loans: loans,

@@ -127,6 +127,39 @@ flutter:
     - assets/images/5-otoyol-gise-isletmesi.jpg
     - assets/images/6-liman-ozellestirmesi.jpg
     - assets/images/7-savunma-ve-stratejik-lojistik.jpg
+    - assets/images/kibris_girne_otel.jpg
+    - assets/images/kibris_girne_kumarhane.jpg
+    - assets/images/kibris_lefkosa_finans.jpg
+    - assets/images/kibris_lefkosa_jet_terminal.jpg
+    - assets/images/kibris_magusa_liman.jpg
+    - assets/images/kibris_magusa_kacakcilik.jpg
+    - assets/images/kibris_iskele_marina.jpg
+    - assets/images/kibris_iskele_siginak.jpg
+    - assets/images/marmara_bursa_kumas_fabrikasi.jpg
+    - assets/images/marmara_bursa_oto_sanayi.jpg
+    - assets/images/marmara_kocaeli_tersane.jpg
+    - assets/images/ege_izmir_aliaga_rafineri.jpg
+    - assets/images/ege_aydin_zeytinyagi_fabrikasi.jpg
+    - assets/images/ege_mugla_mermer_ocagi.jpg
+    - assets/images/icanadolu_ankara_savunma_sanayi.jpg
+    - assets/images/icanadolu_konya_tahil_silolari.jpg
+    - assets/images/icanadolu_kayseri_mobilya_fabrikasi.jpg
+    - assets/images/akdeniz_antalya_sera_kompleksi.jpg
+    - assets/images/karadeniz_rize_cay_fabrikasi.jpg
+    - assets/images/karadeniz_trabzon_balikcilik_limani.jpg
+    - assets/images/dogu_baraj_enerji_santrali.jpg
+    - assets/images/guneydogu_gaziantep_fistik_tesisi.jpg
+    - assets/images/akdeniz_mersin_limani.jpg
+    - assets/images/guneydogu_sanliurfa_pamuk_tesisi.jpg
+    - assets/images/dogu_sinir_gumruk_lojistik.jpg
+    - assets/images/dogu_erzurum_palandoken_tesisi.jpg
+    - assets/images/inset_izmir.jpg
+    - assets/images/inset_ankara.jpg
+    - assets/images/inset_antalya.jpg
+    - assets/images/inset_trabzon.jpg
+    - assets/images/inset_gaziantep.jpg
+    - assets/images/inset_erzurum.jpg
+    - assets/images/inset_lefkosa.jpg
     - assets/images/app_icon.png
     - assets/sounds/
     - assets/sounds/sfx_click.wav

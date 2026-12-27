@@ -31,6 +31,8 @@ class RelationshipModel {
   int relationshipLevel; // 0..100
   int weeksNeglected;
   int lastInteractionWeek;
+  int lastDinnerWeek;
+  int lastGiftWeek;
 
   RelationshipModel({
     required this.id,
@@ -48,6 +50,8 @@ class RelationshipModel {
     int relationshipLevel = 35,
     this.weeksNeglected = 0,
     this.lastInteractionWeek = 0,
+    this.lastDinnerWeek = 0,
+    this.lastGiftWeek = 0,
   }) : relationshipLevel = relationshipLevel.clamp(0, 100);
 
   // Geriye dönük uyumluluk getter'ları
@@ -81,6 +85,8 @@ class RelationshipModel {
         'affection': relationshipLevel,
         'weeksNeglected': weeksNeglected,
         'lastInteractionWeek': lastInteractionWeek,
+        'lastDinnerWeek': lastDinnerWeek,
+        'lastGiftWeek': lastGiftWeek,
       };
 
   void applyStateJson(Map<String, dynamic> json) {
@@ -90,6 +96,8 @@ class RelationshipModel {
     relationshipLevel = (rawLevel?.round() ?? 35).clamp(0, 100);
     weeksNeglected = (json['weeksNeglected'] as num?)?.toInt() ?? 0;
     lastInteractionWeek = (json['lastInteractionWeek'] as num?)?.toInt() ?? 0;
+    lastDinnerWeek = (json['lastDinnerWeek'] as num?)?.toInt() ?? 0;
+    lastGiftWeek = (json['lastGiftWeek'] as num?)?.toInt() ?? 0;
   }
 }
 

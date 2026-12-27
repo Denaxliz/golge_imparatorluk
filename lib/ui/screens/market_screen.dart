@@ -48,10 +48,42 @@ class MarketScreen extends StatefulWidget {
   State<MarketScreen> createState() => _MarketScreenState();
 }
 
-class _MarketScreenState extends State<MarketScreen> {
+class _MarketScreenState extends State<MarketScreen>
+    with SingleTickerProviderStateMixin {
   bool _isBlackMarket = false;
   String _selectedFilter = 'Tümü';
   _MarketSector? _selectedSector;
+  late final TabController _categoryTabController;
+  late final PageController _categoryPageController;
+
+  @override
+  void initState() {
+    super.initState();
+    _categoryTabController = TabController(
+      length: MarketAssetCatalog.filterCategories.length,
+      vsync: this,
+    );
+    _categoryPageController = PageController();
+    _categoryTabController.addListener(() {
+      if (mounted) {
+        final nextCat =
+            MarketAssetCatalog.filterCategories[_categoryTabController.index];
+        if (_selectedFilter != nextCat || _selectedSector != null) {
+          setState(() {
+            _selectedSector = null;
+            _selectedFilter = nextCat;
+          });
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _categoryTabController.dispose();
+    _categoryPageController.dispose();
+    super.dispose();
+  }
 
   bool _matchesSector(AssetModel asset, _MarketSector sector) {
     switch (sector) {
@@ -614,89 +646,138 @@ class _MarketScreenState extends State<MarketScreen> {
         ),
         const SizedBox(height: 8),
 
-        // Kategori Filtre Çipleri
-        SizedBox(
-          height: 30,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: MarketAssetCatalog.filterCategories.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 6),
-            itemBuilder: (context, index) {
+        // Kategori Filtre Sekmeleri (TabBar: aktif kategoriye otomatik kayar)
+        Container(
+          height: 36,
+          decoration: BoxDecoration(
+            color: const Color(0xFF141820),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFF262E40)),
+          ),
+          child: TabBar(
+            controller: _categoryTabController,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            dividerColor: Colors.transparent,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(
+              color: _selectedSector == null
+                  ? const Color(0xFFD4AF37)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            indicatorPadding: const EdgeInsets.all(3),
+            labelColor:
+                _selectedSector == null ? Colors.black : Colors.white70,
+            unselectedLabelColor: Colors.white70,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+            labelStyle: const TextStyle(
+              fontSize: 10.6,
+              fontWeight: FontWeight.w900,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+            ),
+            onTap: (index) {
+              AppHaptics.selection();
               final cat = MarketAssetCatalog.filterCategories[index];
-              final selected = _selectedSector == null && _selectedFilter == cat;
-              return ChoiceChip(
-                label: Text(
-                  loc.t('mkt_cat_$cat'),
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
-                    color: selected ? Colors.black : Colors.white70,
-                  ),
-                ),
-                selected: selected,
-                selectedColor: const Color(0xFFD4AF37),
-                backgroundColor: const Color(0xFF141820),
-                side: BorderSide(
-                  color: selected
-                      ? const Color(0xFFD4AF37)
-                      : const Color(0xFF2A3244),
-                ),
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                onSelected: (_) {
-                  AppHaptics.selection();
-                  setState(() {
-                    _selectedSector = null;
-                    _selectedFilter = cat;
-                  });
-                },
-              );
+              setState(() {
+                _selectedSector = null;
+                _selectedFilter = cat;
+              });
+              if (_categoryPageController.hasClients) {
+                _categoryPageController.animateToPage(
+                  index,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                );
+              }
             },
+            tabs: MarketAssetCatalog.filterCategories
+                .map((cat) => Tab(text: loc.t('mkt_cat_$cat')))
+                .toList(),
           ),
         ),
         const SizedBox(height: 8),
 
-        // Geniş ekranda 2 sütunlu, mobilde tek sütunlu Borsa Terminal Listesi
+        // Sağa-sola parmakla kaydırılabilir kategori sayfaları (PageView)
         LayoutBuilder(
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 780;
-            if (!isWide) {
-              return Column(
-                children: [
-                  for (final asset in filteredAssets)
-                    _buildAssetTerminalCard(asset),
-                ],
-              );
+            if (_selectedSector != null) {
+              return _buildAssetsGrid(filteredAssets, isWide);
             }
+            final activeCount = filteredAssets.length;
+            final rows = isWide ? (activeCount / 2).ceil() : activeCount;
+            final estimatedHeight = (rows * 250.0).clamp(240.0, 4200.0);
 
-            final pairCount = (filteredAssets.length / 2).ceil();
-            return Column(
-              children: [
-                for (int rowIdx = 0; rowIdx < pairCount; rowIdx++)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _buildAssetTerminalCard(
-                          filteredAssets[rowIdx * 2],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: (rowIdx * 2 + 1) < filteredAssets.length
-                            ? _buildAssetTerminalCard(
-                                filteredAssets[rowIdx * 2 + 1],
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ],
-                  ),
-              ],
+            return SizedBox(
+              height: estimatedHeight,
+              child: PageView.builder(
+                controller: _categoryPageController,
+                physics: const BouncingScrollPhysics(),
+                itemCount: MarketAssetCatalog.filterCategories.length,
+                onPageChanged: (index) {
+                  AppHaptics.selection();
+                  final cat = MarketAssetCatalog.filterCategories[index];
+                  if (_categoryTabController.index != index) {
+                    _categoryTabController.animateTo(index);
+                  }
+                  if (mounted) {
+                    setState(() {
+                      _selectedSector = null;
+                      _selectedFilter = cat;
+                    });
+                  }
+                },
+                itemBuilder: (context, index) {
+                  final cat = MarketAssetCatalog.filterCategories[index];
+                  final pageAssets = widget.assets
+                      .where((a) => MarketAssetCatalog.matchesFilter(a, cat))
+                      .toList();
+                  return SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    child: _buildAssetsGrid(pageAssets, isWide),
+                  );
+                },
+              ),
             );
           },
         ),
       ],
       ),
+    );
+  }
+
+  Widget _buildAssetsGrid(List<AssetModel> assets, bool isWide) {
+    if (!isWide) {
+      return Column(
+        children: [
+          for (final asset in assets) _buildAssetTerminalCard(asset),
+        ],
+      );
+    }
+
+    final pairCount = (assets.length / 2).ceil();
+    return Column(
+      children: [
+        for (int rowIdx = 0; rowIdx < pairCount; rowIdx++)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _buildAssetTerminalCard(assets[rowIdx * 2]),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: (rowIdx * 2 + 1) < assets.length
+                    ? _buildAssetTerminalCard(assets[rowIdx * 2 + 1])
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+      ],
     );
   }
 

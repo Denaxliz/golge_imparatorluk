@@ -511,7 +511,7 @@ class _SettingsBottomSheetState extends State<SettingsBottomSheet> {
                                     Text(
                                       en
                                           ? 'Legacy of the Old Table • Current save stays untouched'
-                                          : 'Eski Masanın Mirası • Mevcut oyun sıfırlanmaz',
+                                          : 'Altı Sıfırlık Gece • Mevcut oyun sıfırlanmaz',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(

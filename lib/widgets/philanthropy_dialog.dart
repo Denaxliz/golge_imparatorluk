@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../models/reputation_models.dart';
 import '../services/localization_service.dart';
+import 'confirm_dialog.dart';
 import 'dialog_cover_banner.dart';
 import 'tactile_card.dart';
 
@@ -787,10 +788,22 @@ class _PhilanthropyDialogState extends State<PhilanthropyDialog> {
                         ),
                       ),
                       onPressed: canAfford
-                          ? () {
-                              AppHaptics.medium();
-                              if (widget.onBuildPublicWork(work)) {
-                                setState(() {});
+                          ? () async {
+                              final ok = await showActionConfirmDialog(
+                                context,
+                                title: work.localizedTitle,
+                                description:
+                                    'Bu hayır eseri yaptırılıp Vakıf/İtibar bonusu aktifleştirilsin mi?',
+                                costTl: work.buildCost,
+                                effectSummary:
+                                    'İtibar +${work.reputationBonus} • Radar artışı -%${(work.radarGainReduction * 100).round()} • Haftalık Radar -%${(work.weeklyRadarDrop * 100).toStringAsFixed(1)}',
+                                confirmLabel: 'Yaptır',
+                              );
+                              if (ok && mounted) {
+                                AppHaptics.medium();
+                                if (widget.onBuildPublicWork(work)) {
+                                  setState(() {});
+                                }
                               }
                             }
                           : null,

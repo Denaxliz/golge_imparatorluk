@@ -22,6 +22,7 @@ class LifestyleTabScreen extends StatefulWidget {
   final int totalPrestige;
   final double currentBalance;
   final int actionPoints;
+  final int currentWeek;
   final double weeklyIncome;
   final double weeklyExpense;
   final double weeklyNetCashflow;
@@ -49,6 +50,7 @@ class LifestyleTabScreen extends StatefulWidget {
     required this.totalPrestige,
     required this.currentBalance,
     required this.actionPoints,
+    this.currentWeek = 1,
     this.weeklyIncome = 0.0,
     this.weeklyExpense = 0.0,
     required this.weeklyNetCashflow,
@@ -73,8 +75,28 @@ class LifestyleTabScreen extends StatefulWidget {
   State<LifestyleTabScreen> createState() => _LifestyleTabScreenState();
 }
 
-class _LifestyleTabScreenState extends State<LifestyleTabScreen> {
-  _LifestyleSubTab _activeTab = _LifestyleSubTab.connections;
+class _LifestyleTabScreenState extends State<LifestyleTabScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController =
+        TabController(length: _LifestyleSubTab.values.length, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  _LifestyleSubTab get _activeTab =>
+      _LifestyleSubTab.values[_tabController.index];
 
   int _ownedCountForCategory(LifestyleCategory cat) {
     return LifestyleItemsCatalog.allItems
@@ -90,8 +112,6 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen> {
   @override
   Widget build(BuildContext context) {
     final en = LocalizationService.instance.isEnglish;
-    final statusInfo =
-        LuxuryAssetCatalog.statusInfoForPrestige(widget.totalPrestige);
     final isPositive = widget.weeklyNetCashflow >= 0;
     final netColor =
         isPositive ? const Color(0xFF4ADE80) : const Color(0xFFFF4D4F);
@@ -132,46 +152,18 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      en ? 'WEEKLY BALANCE SUMMARY' : 'HAFTALIK BİLANÇO ÖZETİ',
+                      en ? 'WEEKLY BALANCE' : 'HAFTALIK BİLANÇO',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 10.6,
-                        letterSpacing: 0.9,
+                        letterSpacing: 0.4,
                         fontWeight: FontWeight.w900,
                         color: Color(0xFFD4AF37),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: statusInfo.color.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: statusInfo.color.withValues(alpha: 0.6),
-                          width: 0.8,
-                        ),
-                      ),
-                      child: Text(
-                        '${widget.totalPrestige} P',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 9.2,
-                          fontWeight: FontWeight.w900,
-                          color: statusInfo.color,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   TactileCard(
                     onTap: widget.onOpenCashflow,
                     borderRadius: BorderRadius.circular(7),
@@ -245,22 +237,36 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen> {
           ),
         ),
 
-        // 2. YATAY KAYDIRILABİLİR KOYU NOIR ALT SEKMELER (5 Sekme)
-        SizedBox(
-          height: 40,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            children: [
-              _subTabPill(
+        // 2. YATAY KAYDIRILABİLİR KOYU NOIR ALT SEKMELER (TabBar: otomatik hizalama)
+        Container(
+          height: 44,
+          decoration: const BoxDecoration(
+            color: Color(0xFF10141F),
+            border: Border(
+              top: BorderSide(color: Color(0xFF202736)),
+              bottom: BorderSide(color: Color(0xFF202736)),
+            ),
+          ),
+          child: TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            dividerColor: Colors.transparent,
+            indicatorColor: _accentForTab(_activeTab),
+            indicatorWeight: 2.5,
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white60,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+            onTap: (_) => AppHaptics.selection(),
+            tabs: [
+              _subTab(
                 tab: _LifestyleSubTab.connections,
                 icon: Icons.favorite_outline_rounded,
                 label: en ? 'Connections' : 'Bağlantılar',
                 badge: '$metCount/$totalRelCount',
                 accent: const Color(0xFFE879F9),
               ),
-              const SizedBox(width: 7),
-              _subTabPill(
+              _subTab(
                 tab: _LifestyleSubTab.properties,
                 icon: Icons.villa_rounded,
                 label: en ? 'Properties' : 'Mülkler',
@@ -268,8 +274,7 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen> {
                     '${_ownedCountForCategory(LifestyleCategory.properties)}/${_totalCountForCategory(LifestyleCategory.properties)}',
                 accent: LifestyleCategory.properties.color,
               ),
-              const SizedBox(width: 7),
-              _subTabPill(
+              _subTab(
                 tab: _LifestyleSubTab.vehicles,
                 icon: Icons.directions_car_filled_rounded,
                 label: en ? 'Vehicles' : 'Araçlar',
@@ -277,8 +282,7 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen> {
                     '${_ownedCountForCategory(LifestyleCategory.vehicles)}/${_totalCountForCategory(LifestyleCategory.vehicles)}',
                 accent: LifestyleCategory.vehicles.color,
               ),
-              const SizedBox(width: 7),
-              _subTabPill(
+              _subTab(
                 tab: _LifestyleSubTab.collection,
                 icon: Icons.palette_rounded,
                 label: en ? 'Collection' : 'Koleksiyon',
@@ -286,8 +290,7 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen> {
                     '${_ownedCountForCategory(LifestyleCategory.collection)}/${_totalCountForCategory(LifestyleCategory.collection)}',
                 accent: LifestyleCategory.collection.color,
               ),
-              const SizedBox(width: 7),
-              _subTabPill(
+              _subTab(
                 tab: _LifestyleSubTab.staff,
                 icon: Icons.shield_rounded,
                 label: en ? 'Staff' : 'Ekip',
@@ -300,19 +303,40 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen> {
         ),
         const SizedBox(height: 8),
 
-        // 3. SEÇİLİ ALT SEKMENİN KARTLARI
+        // 3. PARMAKLA SAĞA-SOLA KAYDIRILABİLİR KATEGORİ SAYFALARI (TabBarView)
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-            child: _buildActiveContent(),
+          child: TabBarView(
+            controller: _tabController,
+            physics: const BouncingScrollPhysics(),
+            children: _LifestyleSubTab.values.map((tab) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                child: _buildContentForTab(tab),
+              );
+            }).toList(),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildActiveContent() {
-    switch (_activeTab) {
+  Color _accentForTab(_LifestyleSubTab tab) {
+    switch (tab) {
+      case _LifestyleSubTab.connections:
+        return const Color(0xFFE879F9);
+      case _LifestyleSubTab.properties:
+        return LifestyleCategory.properties.color;
+      case _LifestyleSubTab.vehicles:
+        return LifestyleCategory.vehicles.color;
+      case _LifestyleSubTab.collection:
+        return LifestyleCategory.collection.color;
+      case _LifestyleSubTab.staff:
+        return LifestyleCategory.staff.color;
+    }
+  }
+
+  Widget _buildContentForTab(_LifestyleSubTab tab) {
+    switch (tab) {
       case _LifestyleSubTab.connections:
         return LuxuryAndRelationshipsSection(
           assets: widget.luxuryAssets,
@@ -320,6 +344,7 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen> {
           totalPrestige: widget.totalPrestige,
           currentBalance: widget.currentBalance,
           actionPoints: widget.actionPoints,
+          currentWeek: widget.currentWeek,
           ownsAnyYacht: widget.ownsAnyYacht,
           ownedJewelryCount: widget.ownedJewelryCount,
           canHostParty: widget.canHostParty,
@@ -353,7 +378,7 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen> {
     );
   }
 
-  Widget _subTabPill({
+  Widget _subTab({
     required _LifestyleSubTab tab,
     required IconData icon,
     required String label,
@@ -361,59 +386,41 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen> {
     required Color accent,
   }) {
     final selected = _activeTab == tab;
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: () {
-        AppHaptics.selection();
-        setState(() => _activeTab = tab);
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected
-              ? accent.withValues(alpha: 0.22)
-              : const Color(0xFF131722),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? accent : const Color(0xFF283042),
-            width: selected ? 1.3 : 1.0,
+    return Tab(
+      height: 44,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: selected ? accent : Colors.white60),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.2,
+              fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+              color: selected ? Colors.white : Colors.white70,
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: selected ? accent : Colors.white60),
-            const SizedBox(width: 5),
-            Text(
-              label,
+          const SizedBox(width: 5),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: selected
+                  ? accent.withValues(alpha: 0.28)
+                  : const Color(0xFF0C1018),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              badge,
               style: TextStyle(
-                fontSize: 11.2,
-                fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
-                color: selected ? Colors.white : Colors.white70,
+                fontFamily: 'monospace',
+                fontSize: 9.2,
+                fontWeight: FontWeight.w800,
+                color: selected ? accent : Colors.white54,
               ),
             ),
-            const SizedBox(width: 5),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              decoration: BoxDecoration(
-                color: selected
-                    ? accent.withValues(alpha: 0.28)
-                    : const Color(0xFF0C1018),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                badge,
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 9.2,
-                  fontWeight: FontWeight.w800,
-                  color: selected ? accent : Colors.white54,
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

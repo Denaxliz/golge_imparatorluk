@@ -44,28 +44,28 @@ class IntroStoryScreen extends StatefulWidget {
 class _IntroStoryScreenState extends State<IntroStoryScreen> {
   static const List<_StorySlideData> _storySlides = [
     _StorySlideData(
-      tag: 'ESKİ MASANIN MİRASI • BÖLÜM I',
-      title: 'Boş Kalan Koltuk',
+      tag: 'SİSTEMSEL HATA • BÖLÜM I',
+      title: 'Altı Sıfırlık Gece',
       body:
-          'Şehrin ışıkları altında her şey normal görünür. Ama asıl kararlar, perdelerin arkasındaki o dumanlı odalarda verilir. Yıllarca bu ağı ayakta tutan eski lider bir gecede ortadan kayboldu.',
+          'Bir gecede paradan 6 sıfır atıldı. Şehirde herkesin serveti ve tüm mülk fiyatları bir anda yeniden etiketlendi. Fakat eski bir banka sunucusunda tek bir satır güncellenmedi; senin maaşının sıfırları olduğu gibi kaldı.',
       icon: Icons.chair_alt_rounded,
       accentColor: Color(0xFFD4AF37),
       secondaryNote: 'İstanbul • Gece 02:14',
     ),
     _StorySlideData(
-      tag: 'ESKİ MASANIN MİRASI • BÖLÜM II',
+      tag: 'SİSTEMSEL HATA • BÖLÜM II',
       title: 'Şifreli Mesaj',
       body:
-          'Masasında sadece iki şey bıraktı: yarım kalmış bir defter ve yalnızca sana tanımlı Gölge Hat telefonu. Kuzgun Ailesi kapıda, Bozkurt Holding müzayedelerde ipleri eline almaya çalışıyor. Siyaset ise kime yaslanacağını seçmek üzere.',
+          'Eski sıfırlı bakiyenle artık bir daire fiyatına dev limanlar, fabrikalar ve holdingler alabilirsin. Ama Gölge Hat çaldı: Kuzgun Ailesi ve Bozkurt Holding bu anormal para akışının kokusunu aldı; her büyük harcama ve ani banka işlemi seni Radar\'a yaklaştırıyor.',
       icon: Icons.phone_locked_rounded,
       accentColor: Color(0xFF2DD4BF),
       secondaryNote: 'Gölge Hat • Şifreli Kanal #99',
     ),
     _StorySlideData(
-      tag: 'ESKİ MASANIN MİRASI • BÖLÜM III',
+      tag: 'SİSTEMSEL HATA • BÖLÜM III',
       title: 'İlk Hamle',
       body:
-          'Artık kenarda durma şansın yok. Ya bu masanın kurallarını sen yazarsın ya da birilerinin oyununda piyon olursun.',
+          'Hata fark edilmeden ve paranın kaynağı takibe düşmeden bu parayı akıllıca dağıt. Bölgeleri sırayla kontrol altına al, ağını kur ve kendi Gölge İmparatorluğunu inşa et.',
       icon: Icons.local_fire_department_rounded,
       accentColor: Color(0xFFF59E0B),
       secondaryNote: 'Masanın sırası sende.',
@@ -561,7 +561,7 @@ class _IntroStoryScreenState extends State<IntroStoryScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Her köken masaya farklı bir güç getirir. Seçimini yapıp imparatorluğu devral.',
+            'Bu sistemsel hatayı nasıl yöneteceksin? Her köken, sıfırları silinmemiş servetini gizlemek ve büyütmek için farklı bir avantaj sağlar.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,

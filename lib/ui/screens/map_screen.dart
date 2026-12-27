@@ -9,6 +9,7 @@ import '../../services/synergy_service.dart';
 import '../../widgets/floating_feedback_overlay.dart';
 import '../../widgets/map_economy_sidebar.dart';
 import '../../widgets/news_ticker.dart';
+import '../../widgets/region_properties_sheet.dart';
 
 class MapScreen extends StatefulWidget {
   final List<RegionModel> regions;
@@ -37,6 +38,8 @@ class MapScreen extends StatefulWidget {
   final VoidCallback? onOpenSabotage;
   final VoidCallback? onOpenAdvisors;
   final VoidCallback? onOpenEconomyCharts;
+  final VoidCallback? onOpenCyprus;
+  final int cyprusOwnedCount;
 
   const MapScreen({
     super.key,
@@ -64,6 +67,8 @@ class MapScreen extends StatefulWidget {
     this.onOpenSabotage,
     this.onOpenAdvisors,
     this.onOpenEconomyCharts,
+    this.onOpenCyprus,
+    this.cyprusOwnedCount = 0,
   });
 
   @override
@@ -73,6 +78,43 @@ class MapScreen extends StatefulWidget {
 class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   final SynergyService _synergyService = const SynergyService();
   int _selectedRegionIndex = 0;
+  bool _isCyprusSelected = false;
+
+  ({String path, String label}) _insetMapForSelection(RegionModel region) {
+    if (_isCyprusSelected) {
+      return (path: 'assets/images/inset_lefkosa.jpg', label: 'LEFKOŞA');
+    }
+    switch (region.id) {
+      case 'marmara':
+        return (path: 'assets/images/istanbul_map.png', label: 'İSTANBUL');
+      case 'ege':
+        return (path: 'assets/images/inset_izmir.jpg', label: 'İZMİR');
+      case 'ic_anadolu':
+        return (path: 'assets/images/inset_ankara.jpg', label: 'ANKARA');
+      case 'akdeniz':
+        return (path: 'assets/images/inset_antalya.jpg', label: 'ANTALYA');
+      case 'karadeniz':
+        return (path: 'assets/images/inset_trabzon.jpg', label: 'TRABZON');
+      case 'guneydogu':
+        return (path: 'assets/images/inset_gaziantep.jpg', label: 'GAZİANTEP');
+      case 'dogu_anadolu':
+        return (path: 'assets/images/inset_erzurum.jpg', label: 'ERZURUM');
+      default:
+        return (path: 'assets/images/istanbul_map.png', label: 'İSTANBUL');
+    }
+  }
+
+  /// Sıralı bölge kilit kontrolü (Marmara açık; sonraki bölgeler hem önceki
+  /// bölgenin açık olmasını hem de kendi Ağ eşiğini gerektirir).
+  bool _isRegionLocked(int index) {
+    if (index <= 0) return false;
+    for (int i = 1; i <= index && i < widget.regions.length; i++) {
+      if (widget.currentNetwork < widget.regions[i].requiredNetwork) {
+        return true;
+      }
+    }
+    return false;
+  }
   late AnimationController _pulseController;
   late AnimationController _unlockBurstController;
   late AnimationController _propertyFlashController;
@@ -437,6 +479,9 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   /// Mobil görünümde haritanın altında yer alan ferah, kompakt bölge kartı.
   /// Mülkler ve Belediye detaylarını aşağıdan açılan Modal Bottom Sheet ile sunar.
   Widget _buildMobileRegionActionCard(RegionModel region, bool isLocked) {
+    if (_isCyprusSelected && widget.onOpenCyprus != null) {
+      return _buildCyprusActionCard();
+    }
     final loc = LocalizationService.instance;
     final pct = (region.controlProgress * 100).round();
     final ownedCount = region.properties.where((p) => p.isOwned).length;
@@ -568,6 +613,14 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                 ),
               ],
             ),
+          ] else if (isLocked) ...[
+            const SizedBox(height: 4),
+            Text(
+              '${region.name} operasyonları için Gölge Ağı %${(region.requiredNetwork * 100).round()} seviyesine ulaşmalı.',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 9.5, color: Colors.white54),
+            ),
           ] else ...[
             const SizedBox(height: 4),
             Text(
@@ -578,206 +631,128 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
             ),
           ],
           const SizedBox(height: 9),
-          Row(
-            children: [
-              Expanded(
-                flex: 6,
-                child: SizedBox(
-                  height: 38,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFD4AF37),
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+          if (isLocked)
+            SizedBox(
+              height: 38,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF232A38),
+                  foregroundColor: Colors.white38,
+                  disabledBackgroundColor: const Color(0xFF232A38),
+                  disabledForegroundColor: Colors.white38,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                onPressed: null,
+                icon: const Icon(Icons.lock_rounded, size: 16),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    loc.tf('map_net_required', {
+                      'pct': '${(region.requiredNetwork * 100).round()}',
+                    }),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
                     ),
-                    onPressed: () =>
-                        _openRegionPropertiesSheet(region, isLocked),
-                    icon: const Icon(Icons.storefront_rounded, size: 16),
-                    label: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        loc.tf('map_btn_properties', {
-                          'owned': '$ownedCount',
-                          'total': '$totalCount',
-                        }),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  flex: 6,
+                  child: SizedBox(
+                    height: 38,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFD4AF37),
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: () =>
+                          _openRegionPropertiesSheet(region, isLocked),
+                      icon: const Icon(Icons.storefront_rounded, size: 16),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          loc.tf('map_btn_properties', {
+                            'owned': '$ownedCount',
+                            'total': '$totalCount',
+                          }),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 5,
-                child: SizedBox(
-                  height: 38,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: relColor,
-                      backgroundColor: relColor.withValues(alpha: 0.12),
-                      side: BorderSide(
-                        color: relColor.withValues(alpha: 0.65),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 5,
+                  child: SizedBox(
+                    height: 38,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: relColor,
+                        backgroundColor: relColor.withValues(alpha: 0.12),
+                        side: BorderSide(
+                          color: relColor.withValues(alpha: 0.65),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    onPressed: () =>
-                        _openRegionMunicipalitySheet(region, isLocked),
-                    icon: const Icon(Icons.location_city_rounded, size: 15),
-                    label: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        loc.tf('map_btn_municipality', {
-                          'pct': '${region.municipalityPercent}',
-                        }),
-                        style: const TextStyle(
-                          fontSize: 11.2,
-                          fontWeight: FontWeight.w900,
+                      onPressed: () =>
+                          _openRegionMunicipalitySheet(region, isLocked),
+                      icon: const Icon(Icons.location_city_rounded, size: 15),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          loc.tf('map_btn_municipality', {
+                            'pct': '${region.municipalityPercent}',
+                          }),
+                          style: const TextStyle(
+                            fontSize: 11.2,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );
   }
 
-  /// Seçili bölgenin mülklerini alttan açılan şık Modal Bottom Sheet içinde gösterir.
+  /// Seçili bölgenin mülklerini İl (TabBar) + PageView (sağa-sola kaydırılabilir)
+  /// ve İlçe/Hazne başlıklarıyla modüler Modal Bottom Sheet içinde gösterir.
   Future<void> _openRegionPropertiesSheet(
     RegionModel region,
     bool isLocked,
   ) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF10141D),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: Color(0xFFD4AF37), width: 1.1),
-      ),
-      builder: (sheetCtx) {
-        final maxH = MediaQuery.sizeOf(sheetCtx).height * 0.80;
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final loc = LocalizationService.instance;
-            final pct = (region.controlProgress * 100).round();
-            final liveLocked = widget.currentNetwork < region.requiredNetwork;
-
-            return ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxH),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(top: 10, bottom: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.white24,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 2, 10, 10),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.storefront_rounded,
-                            size: 19,
-                            color: Color(0xFFD4AF37),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  loc.tf('map_sheet_properties_title', {
-                                    'region': region.name,
-                                  }),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                Text(
-                                  liveLocked
-                                      ? loc.tf('map_net_required', {
-                                          'pct':
-                                              '${(region.requiredNetwork * 100).round()}',
-                                        })
-                                      : loc.tf('map_control_pct', {
-                                          'pct': '$pct',
-                                        }),
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: liveLocked
-                                        ? const Color(0xFFFF6B6B)
-                                        : const Color(0xFFD4AF37),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () => Navigator.of(sheetCtx).pop(),
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              color: Colors.white60,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Divider(color: Color(0xFF232B3C), height: 1),
-                    Flexible(
-                      child: ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-                        shrinkWrap: true,
-                        itemCount: region.properties.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (_, idx) {
-                          final prop = region.properties[idx];
-                          return SizedBox(
-                            height: 248,
-                            child: _buildVisualPropertyCard(
-                              region,
-                              prop,
-                              liveLocked,
-                              fillGridCell: true,
-                              onAfterAction: () => setSheetState(() {}),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+    if (isLocked) return;
+    await RegionPropertiesSheet.show(
+      context,
+      region: region,
+      currentNetwork: widget.currentNetwork,
+      upgradeCostMultiplier: widget.upgradeCostMultiplier,
+      onBuyProperty: widget.onBuyProperty,
+      onUpgradeProperty: widget.onUpgradeProperty,
+      onTogglePropertySilent: widget.onTogglePropertySilent,
     );
   }
 
@@ -1088,62 +1063,81 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                     ),
                   ),
                 ),
-                // Sol üstte İstanbul küçük önizleme penceresi (Marmara seçiliyken belirgin)
-                Positioned(
-                  left: 10,
-                  top: 10,
-                  child: Container(
-                    width: isMarmara ? 110 : 88,
-                    height: isMarmara ? 68 : 54,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: const Color(0xFFD4AF37).withValues(alpha: isMarmara ? 0.9 : 0.45),
-                        width: 1.5,
-                      ),
-                      boxShadow: const [
-                        BoxShadow(color: Colors.black54, blurRadius: 8),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(6.5),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.asset(
-                            'assets/images/istanbul_map.png',
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF141820)),
+                // Sol üstte seçili bölgeye göre dinamik detay haritası (8 bölge + AnimatedSwitcher)
+                Builder(
+                  builder: (_) {
+                    final inset = _insetMapForSelection(selectedRegion);
+                    final isHighlighted = isMarmara || _isCyprusSelected || selectedIndex >= 0;
+                    return Positioned(
+                      left: 10,
+                      top: 10,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        width: isHighlighted ? 110 : 88,
+                        height: isHighlighted ? 68 : 54,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: const Color(0xFFD4AF37).withValues(
+                              alpha: isHighlighted ? 0.9 : 0.45,
+                            ),
+                            width: 1.5,
                           ),
-                          Positioned(
-                            left: 4,
-                            top: 3,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.7),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                              child: const Text(
-                                'İSTANBUL',
-                                style: TextStyle(
-                                  fontSize: 7.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFFD4AF37),
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black54, blurRadius: 8),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(6.5),
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 260),
+                            switchInCurve: Curves.easeOut,
+                            switchOutCurve: Curves.easeIn,
+                            child: Stack(
+                              key: ValueKey<String>(inset.path),
+                              fit: StackFit.expand,
+                              children: [
+                                Image.asset(
+                                  inset.path,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) =>
+                                      const ColoredBox(color: Color(0xFF141820)),
                                 ),
-                              ),
+                                Positioned(
+                                  left: 4,
+                                  top: 3,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.72),
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                    child: Text(
+                                      inset.label,
+                                      style: const TextStyle(
+                                        fontSize: 7.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFFD4AF37),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
                 // 7 Bölge Tıklanabilir Pinler
                 ...List.generate(widget.regions.length, (i) {
                   final region = widget.regions[i];
                   final isSelected = i == selectedIndex;
-                  final locked = widget.currentNetwork < region.requiredNetwork;
+                  final locked = _isRegionLocked(i);
                   final pct = (region.controlProgress * 100).round();
                   final isCompactMap = constraints.maxWidth < 370;
                   final pinName = _pinLabelForRegion(
@@ -1174,10 +1168,15 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                     top: top.clamp(10.0, constraints.maxHeight - 32),
                     child: GestureDetector(
                       onTap: () {
-                        if (openSheetOnRetap && isSelected) {
-                          _openRegionPropertiesSheet(region, locked);
+                        if (openSheetOnRetap && isSelected && !_isCyprusSelected) {
+                          if (!locked) {
+                            _openRegionPropertiesSheet(region, locked);
+                          }
                         } else {
-                          setState(() => _selectedRegionIndex = i);
+                          setState(() {
+                            _isCyprusSelected = false;
+                            _selectedRegionIndex = i;
+                          });
                         }
                       },
                       child: AnimatedBuilder(
@@ -1273,6 +1272,95 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                     ),
                   );
                 }),
+                // Kıbrıs Genişletme Paketi Tıklanabilir Pin/Rozet (Diğer 7 bölgeyle aynı kilit/format)
+                if (widget.onOpenCyprus != null)
+                  Builder(
+                    builder: (_) {
+                      final cyprusLocked = widget.currentNetwork < 0.70;
+                      final cyprusPct =
+                          ((widget.cyprusOwnedCount / 8.0) * 100).round();
+                      final isCyprusConquered = widget.cyprusOwnedCount >= 8;
+                      final pinAccent = cyprusLocked
+                          ? Colors.white54
+                          : (isCyprusConquered
+                              ? const Color(0xFF4ADE80)
+                              : const Color(0xFFD4AF37));
+                      return Positioned(
+                        left: (constraints.maxWidth * 0.44 - 44).clamp(
+                          6.0,
+                          (constraints.maxWidth - 96)
+                              .clamp(6.0, constraints.maxWidth),
+                        ),
+                        top: (constraints.maxHeight * 0.88 - 14).clamp(
+                          10.0,
+                          (constraints.maxHeight - 30)
+                              .clamp(10.0, constraints.maxHeight),
+                        ),
+                        child: GestureDetector(
+                          onTap: () {
+                            if (_isCyprusSelected) {
+                              if (!cyprusLocked) {
+                                widget.onOpenCyprus?.call();
+                              }
+                            } else {
+                              setState(() => _isCyprusSelected = true);
+                            }
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _isCyprusSelected
+                                  ? pinAccent.withValues(alpha: 0.28)
+                                  : const Color(0xFF141820)
+                                      .withValues(alpha: 0.90),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: _isCyprusSelected
+                                    ? pinAccent
+                                    : pinAccent.withValues(alpha: 0.55),
+                                width: _isCyprusSelected ? 1.5 : 1.0,
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black54,
+                                  blurRadius: 6,
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  cyprusLocked
+                                      ? Icons.lock_rounded
+                                      : Icons.location_on_rounded,
+                                  size: 11,
+                                  color: pinAccent,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  cyprusLocked
+                                      ? 'Kıbrıs'
+                                      : 'Kıbrıs %$cyprusPct',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: _isCyprusSelected
+                                        ? Colors.white
+                                        : Colors.white70,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
               ],
             );
           },
@@ -1281,7 +1369,144 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     );
   }
 
+  Widget _buildCyprusActionCard() {
+    final cyprusLocked = widget.currentNetwork < 0.70;
+    final cyprusPct = ((widget.cyprusOwnedCount / 8.0) * 100).round();
+    final isConquered = widget.cyprusOwnedCount >= 8;
+
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141820),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: isConquered
+              ? const Color(0xFF4ADE80).withValues(alpha: 0.6)
+              : (cyprusLocked
+                  ? const Color(0xFF283042)
+                  : const Color(0xFFD4AF37).withValues(alpha: 0.55)),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '8. BÖLGE • KIBRIS',
+                      style: TextStyle(
+                        fontSize: 8.8,
+                        letterSpacing: 1.0,
+                        fontWeight: FontWeight.bold,
+                        color: cyprusLocked
+                            ? Colors.white38
+                            : const Color(0xFFD4AF37),
+                      ),
+                    ),
+                    const Text(
+                      'Kıbrıs',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (cyprusLocked)
+                const Text(
+                  'AĞ %70 GEREKLİ',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFE74C3C),
+                  ),
+                )
+              else
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
+                    ),
+                  ),
+                  child: Text(
+                    'KONTROL: %$cyprusPct',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFD4AF37),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            cyprusLocked
+                ? 'Kıbrıs operasyonları için Gölge Ağı %70 seviyesine ulaşmalı.'
+                : 'Girne, Lefkoşa, Gazimağusa ve İskele tesislerini yönet.',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 9.5, color: Colors.white54),
+          ),
+          const SizedBox(height: 9),
+          SizedBox(
+            height: 38,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: cyprusLocked
+                    ? const Color(0xFF232A38)
+                    : const Color(0xFFD4AF37),
+                foregroundColor: cyprusLocked ? Colors.white38 : Colors.black,
+                disabledBackgroundColor: const Color(0xFF232A38),
+                disabledForegroundColor: Colors.white38,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: cyprusLocked ? null : widget.onOpenCyprus,
+              icon: Icon(
+                cyprusLocked
+                    ? Icons.lock_rounded
+                    : Icons.storefront_rounded,
+                size: 16,
+              ),
+              label: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  cyprusLocked
+                      ? 'AĞ %70 GEREKLİ'
+                      : 'Mülkler (${widget.cyprusOwnedCount}/8)',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSelectedRegionHeader(RegionModel region, bool isLocked) {
+    if (_isCyprusSelected && widget.onOpenCyprus != null) {
+      return _buildCyprusActionCard();
+    }
     final loc = LocalizationService.instance;
     final pct = (region.controlProgress * 100).round();
     final isFlashingUnlock = _flashingRegionIds.contains(region.id);

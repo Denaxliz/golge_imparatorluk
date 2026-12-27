@@ -15,6 +15,7 @@ class BankDialog extends StatefulWidget {
   final List<PropertyModel> ownedProperties;
   final int accountantLevel;
   final bool hasFoundation;
+  final int currentWeek;
   final double Function() getBalance;
   final double Function() getDirtyCash;
   final ActiveLoanModel? Function() getLegacyLoan;
@@ -36,6 +37,7 @@ class BankDialog extends StatefulWidget {
     required this.ownedProperties,
     required this.accountantLevel,
     required this.hasFoundation,
+    this.currentWeek = 1,
     required this.getBalance,
     required this.getDirtyCash,
     required this.getLegacyLoan,
@@ -57,6 +59,7 @@ class BankDialog extends StatefulWidget {
     required List<PropertyModel> ownedProperties,
     required int accountantLevel,
     required bool hasFoundation,
+    int currentWeek = 1,
     required double Function() getBalance,
     required double Function() getDirtyCash,
     required ActiveLoanModel? Function() getLegacyLoan,
@@ -81,6 +84,7 @@ class BankDialog extends StatefulWidget {
         ownedProperties: ownedProperties,
         accountantLevel: accountantLevel,
         hasFoundation: hasFoundation,
+        currentWeek: currentWeek,
         getBalance: getBalance,
         getDirtyCash: getDirtyCash,
         getLegacyLoan: getLegacyLoan,
@@ -105,8 +109,21 @@ class _BankDialogState extends State<BankDialog> {
   static const List<double> _depositPresets = [2500, 10000, 25000, 50000];
 
   int _activeTab = 0; // 0: Vadeli, 1: Fonlar, 2: Kredi, 3: Offshore
+  late final PageController _pageController;
   double _selectedDepositAmount = 10000.0;
   String? _selectedCollateralId;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: _activeTab);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
 
   double get _cycleRateMultiplier {
     switch (widget.economicCycle.type) {
@@ -245,6 +262,17 @@ class _BankDialogState extends State<BankDialog> {
                         }),
                         widget.economicCycle.color,
                       ),
+                      _topChip(
+                        'Haftalık Limit: ${bank.remainingDepositsAtWeek(widget.currentWeek)}/${BankStateModel.maxDepositsPerWeek}',
+                        bank.remainingDepositsAtWeek(widget.currentWeek) > 0
+                            ? const Color(0xFF4ADE80)
+                            : const Color(0xFFFF6B6B),
+                      ),
+                      if (bank.deposits.isNotEmpty)
+                        _topChip(
+                          'Aktif Vadeli: ${bank.deposits.length}',
+                          const Color(0xFFD4AF37),
+                        ),
                       if (bank.totalDepositedAmount > 0)
                         _topChip(
                           loc.tf('bank_deposit_chip', {
@@ -328,11 +356,34 @@ class _BankDialogState extends State<BankDialog> {
               ),
             ),
 
-            // AKTİF SEKME İÇERİĞİ (TAŞMA KORUMALI)
+            // AKTİF SEKME İÇERİĞİ (PARMAKLA SAĞA-SOLA KAYDIRILABİLİR PageView)
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-                child: _buildActiveTabContent(balance, dirtyCash),
+              child: PageView(
+                controller: _pageController,
+                physics: const BouncingScrollPhysics(),
+                onPageChanged: (index) {
+                  if (_activeTab != index) {
+                    setState(() => _activeTab = index);
+                  }
+                },
+                children: [
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                    child: _buildDepositsTab(balance),
+                  ),
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                    child: _buildInvestmentsTab(balance),
+                  ),
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                    child: _buildLoansTab(balance),
+                  ),
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                    child: _buildOffshoreTab(dirtyCash),
+                  ),
+                ],
               ),
             ),
 
@@ -362,7 +413,16 @@ class _BankDialogState extends State<BankDialog> {
     final selected = _activeTab == index;
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() => _activeTab = index),
+        onTap: () {
+          setState(() => _activeTab = index);
+          if (_pageController.hasClients) {
+            _pageController.animateToPage(
+              index,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+            );
+          }
+        },
         borderRadius: BorderRadius.circular(9),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
@@ -405,19 +465,6 @@ class _BankDialogState extends State<BankDialog> {
         ),
       ),
     );
-  }
-
-  Widget _buildActiveTabContent(double balance, double dirtyCash) {
-    switch (_activeTab) {
-      case 0:
-        return _buildDepositsTab(balance);
-      case 1:
-        return _buildInvestmentsTab(balance);
-      case 2:
-        return _buildLoansTab(balance);
-      default:
-        return _buildOffshoreTab(dirtyCash);
-    }
   }
 
   /// SEKME 1: VADELİ MEVDUAT (2, 4, 8 Hafta + Erken Boz)
@@ -541,40 +588,155 @@ class _BankDialogState extends State<BankDialog> {
           const SizedBox(height: 8),
           SizedBox(
             height: 32,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor:
-                    canAfford ? plan.color : const Color(0xFF232A38),
-                foregroundColor: canAfford ? Colors.black : Colors.white38,
-                disabledBackgroundColor: const Color(0xFF232A38),
-                disabledForegroundColor: Colors.white38,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              onPressed: canAfford
-                  ? () {
-                      AppHaptics.medium();
-                      if (widget.onOpenDeposit(
-                        _selectedDepositAmount,
-                        plan.weeks,
-                        effectiveRate,
-                      )) {
-                        setState(() {});
-                      }
-                    }
-                  : null,
-              child: Text(
-                canAfford
-                    ? LocalizationService.instance.tf('bank_open_deposit_btn', {
-                        'amount': MoneyFormatter.formatTl(_selectedDepositAmount),
-                      })
-                    : LocalizationService.instance.t('bank_insufficient_balance'),
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
+            child: Builder(
+              builder: (_) {
+                final depositsUsed =
+                    widget.bankState.depositsUsedAtWeek(widget.currentWeek);
+                final limitReached =
+                    depositsUsed >= BankStateModel.maxDepositsPerWeek;
+                final radarPenalty =
+                    widget.bankState.previewDepositRadarPenalty(
+                  amount: _selectedDepositAmount,
+                  week: widget.currentWeek,
+                );
+                final enabled = canAfford && !limitReached;
+                final estTotal =
+                    _selectedDepositAmount * (1.0 + effectiveRate * plan.weeks);
+                return ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor:
+                        enabled ? plan.color : const Color(0xFF232A38),
+                    foregroundColor: enabled ? Colors.black : Colors.white38,
+                    disabledBackgroundColor: const Color(0xFF232A38),
+                    disabledForegroundColor: Colors.white38,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  onPressed: enabled
+                      ? () async {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              backgroundColor: const Color(0xFF131824),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                side: BorderSide(
+                                  color: const Color(0xFFD4AF37)
+                                      .withValues(alpha: 0.72),
+                                ),
+                              ),
+                              title: const Text(
+                                'Vadeli Hesap Onayı',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFD4AF37),
+                                ),
+                              ),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Tutar: ${MoneyFormatter.formatTl(_selectedDepositAmount)}',
+                                    style: const TextStyle(
+                                      fontSize: 12.2,
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'Vade: ${plan.weeks} Hafta',
+                                    style: const TextStyle(
+                                      fontSize: 11.8,
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'Tahmini Vade Sonu: ${MoneyFormatter.formatTl(estTotal)}',
+                                    style: const TextStyle(
+                                      fontSize: 11.8,
+                                      color: Color(0xFF4ADE80),
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  if (radarPenalty > 0) ...[
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF2B1216),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: const Color(0xFFFF4D4F)
+                                              .withValues(alpha: 0.7),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Uyarı: Bu işlem kaynak takibi nedeniyle Radar\'ı +%${(radarPenalty * 100).round()} artırabilir.',
+                                        style: const TextStyle(
+                                          fontSize: 10.6,
+                                          color: Color(0xFFFFA8A8),
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(ctx).pop(false),
+                                  child: const Text('Vazgeç'),
+                                ),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFD4AF37),
+                                    foregroundColor: Colors.black,
+                                  ),
+                                  onPressed: () => Navigator.of(ctx).pop(true),
+                                  child: const Text(
+                                    'Onayla',
+                                    style: TextStyle(fontWeight: FontWeight.w900),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ok == true && mounted) {
+                            AppHaptics.medium();
+                            if (widget.onOpenDeposit(
+                              _selectedDepositAmount,
+                              plan.weeks,
+                              effectiveRate,
+                            )) {
+                              setState(() {});
+                            }
+                          }
+                        }
+                      : null,
+                  child: Text(
+                    limitReached
+                        ? 'Haftalık Limit Doldu (${BankStateModel.maxDepositsPerWeek}/${BankStateModel.maxDepositsPerWeek})'
+                        : (canAfford
+                            ? LocalizationService.instance
+                                .tf('bank_open_deposit_btn', {
+                                'amount': MoneyFormatter.formatTl(
+                                  _selectedDepositAmount,
+                                ),
+                              })
+                            : LocalizationService.instance
+                                .t('bank_insufficient_balance')),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -639,9 +801,56 @@ class _BankDialogState extends State<BankDialog> {
                   borderRadius: BorderRadius.circular(7),
                 ),
               ),
-              onPressed: () {
-                widget.onBreakDeposit(dep);
-                setState(() {});
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    backgroundColor: const Color(0xFF131824),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: const Color(0xFFFF4D4F).withValues(alpha: 0.72),
+                      ),
+                    ),
+                    title: const Text(
+                      'Erken Bozma Onayı',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFFF8A8A),
+                      ),
+                    ),
+                    content: const Text(
+                      'Erken bozarsanız birikmiş faiz yanacak ve sadece anapara dönecektir. Onaylıyor musunuz?',
+                      style: TextStyle(
+                        fontSize: 12.2,
+                        height: 1.4,
+                        color: Colors.white70,
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        child: const Text('Vazgeç'),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFF4D4F),
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                        child: const Text(
+                          'Boz',
+                          style: TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok == true && mounted) {
+                  widget.onBreakDeposit(dep);
+                  setState(() {});
+                }
               },
               child: Text(
                 LocalizationService.instance.t('bank_break_early'),
@@ -1140,7 +1349,8 @@ class _BankDialogState extends State<BankDialog> {
         (rawRate - (collateral != null ? 0.04 : 0.0)).clamp(0.06, 0.40);
     final totalRepay = offer.principal * (1.0 + effectiveRate);
     final weeklyPay = totalRepay / offer.totalWeeks;
-    final withinLimit = offer.principal <= remainingLimit;
+    final loanTakenThisWeek = widget.bankState.lastLoanWeek >= widget.currentWeek;
+    final withinLimit = !loanTakenThisWeek && offer.principal <= remainingLimit;
 
     return Container(
       padding: const EdgeInsets.all(11),
@@ -1203,11 +1413,13 @@ class _BankDialogState extends State<BankDialog> {
                     }
                   : null,
               child: Text(
-                withinLimit
-                    ? LocalizationService.instance.tf('bank_take_loan_btn', {
-                        'amount': MoneyFormatter.formatTl(offer.principal),
-                      })
-                    : LocalizationService.instance.t('bank_limit_insufficient'),
+                loanTakenThisWeek
+                    ? 'Bu Hafta Kredi Çekildi ✓'
+                    : (withinLimit
+                        ? LocalizationService.instance.tf('bank_take_loan_btn', {
+                            'amount': MoneyFormatter.formatTl(offer.principal),
+                          })
+                        : LocalizationService.instance.t('bank_limit_insufficient')),
                 style: const TextStyle(
                   fontSize: 10.8,
                   fontWeight: FontWeight.w900,

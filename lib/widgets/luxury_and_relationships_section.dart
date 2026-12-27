@@ -14,6 +14,7 @@ class LuxuryAndRelationshipsSection extends StatefulWidget {
   final int totalPrestige;
   final double currentBalance;
   final int actionPoints;
+  final int currentWeek;
   final bool ownsAnyYacht;
   final int ownedJewelryCount;
   final bool canHostParty;
@@ -35,6 +36,7 @@ class LuxuryAndRelationshipsSection extends StatefulWidget {
     required this.totalPrestige,
     required this.currentBalance,
     required this.actionPoints,
+    this.currentWeek = 1,
     required this.ownsAnyYacht,
     required this.ownedJewelryCount,
     required this.canHostParty,
@@ -894,10 +896,18 @@ class _LuxuryAndRelationshipsSectionState
             ? const Color(0xFFFF4D4F)
             : const Color(0xFFF472B6));
 
-    final canDinner = widget.currentBalance >= RelationshipModel.dinnerCost;
-    final canGift = widget.ownedJewelryCount > 0;
-    final canSpendAp = widget.actionPoints > 0;
-    final canYacht = widget.ownsAnyYacht &&
+    final isMaxAffection = level >= 100;
+    final dinnerUsedThisWeek = person.lastDinnerWeek >= widget.currentWeek;
+    final giftUsedThisWeek = person.lastGiftWeek >= widget.currentWeek;
+    final canDinner = !isMaxAffection &&
+        !dinnerUsedThisWeek &&
+        widget.currentBalance >= RelationshipModel.dinnerCost;
+    final canGift = !isMaxAffection &&
+        !giftUsedThisWeek &&
+        widget.ownedJewelryCount > 0;
+    final canSpendAp = !isMaxAffection && widget.actionPoints > 0;
+    final canYacht = !isMaxAffection &&
+        widget.ownsAnyYacht &&
         widget.currentBalance >= RelationshipModel.yachtTripCost;
 
     return Column(
@@ -958,9 +968,15 @@ class _LuxuryAndRelationshipsSectionState
           children: [
             Expanded(
               child: _interactionButton(
-                label: 'Yemeğe Çıkar',
-                sub: '450 TL • +14',
-                icon: Icons.restaurant_rounded,
+                label: dinnerUsedThisWeek
+                    ? 'Bu Hafta Çıkıldı ✓'
+                    : (isMaxAffection ? 'İlgi Maks (%100)' : 'Yemeğe Çıkar'),
+                sub: dinnerUsedThisWeek
+                    ? 'Haftalık limit doldu'
+                    : (isMaxAffection ? 'Tam seviye' : '450 TL • +14'),
+                icon: dinnerUsedThisWeek
+                    ? Icons.check_circle_outline_rounded
+                    : Icons.restaurant_rounded,
                 color: const Color(0xFFF472B6),
                 enabled: canDinner,
                 onTap: () => widget.onInteractRelationship(
@@ -972,9 +988,19 @@ class _LuxuryAndRelationshipsSectionState
             const SizedBox(width: 6),
             Expanded(
               child: _interactionButton(
-                label: 'Hediye Ver',
-                sub: canGift ? 'Elde: ${widget.ownedJewelryCount} • +32' : 'Mücevher Yok',
-                icon: Icons.diamond_rounded,
+                label: giftUsedThisWeek
+                    ? 'Bu Hafta Verildi ✓'
+                    : (isMaxAffection ? 'İlgi Maks (%100)' : 'Hediye Ver'),
+                sub: giftUsedThisWeek
+                    ? 'Haftalık limit doldu'
+                    : (isMaxAffection
+                        ? 'Tam seviye'
+                        : (canGift
+                            ? 'Elde: ${widget.ownedJewelryCount} • +32'
+                            : 'Mücevher Yok')),
+                icon: giftUsedThisWeek
+                    ? Icons.check_circle_outline_rounded
+                    : Icons.diamond_rounded,
                 color: const Color(0xFFD4AF37),
                 enabled: canGift,
                 onTap: () => widget.onInteractRelationship(
@@ -986,8 +1012,10 @@ class _LuxuryAndRelationshipsSectionState
             const SizedBox(width: 6),
             Expanded(
               child: _interactionButton(
-                label: 'AP Harca',
-                sub: canSpendAp ? '1 AP • +18' : 'AP Bitti',
+                label: isMaxAffection ? 'İlgi Maks (%100)' : 'AP Harca',
+                sub: isMaxAffection
+                    ? 'Tam seviye'
+                    : (canSpendAp ? '1 AP • +18' : 'AP Bitti'),
                 icon: Icons.bolt_rounded,
                 color: const Color(0xFF38BDF8),
                 enabled: canSpendAp,
