@@ -13,6 +13,7 @@ enum _LifestyleSubTab {
   properties,
   vehicles,
   collection,
+  jewelry,
   staff,
 }
 
@@ -291,6 +292,13 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen>
                 accent: LifestyleCategory.collection.color,
               ),
               _subTab(
+                tab: _LifestyleSubTab.jewelry,
+                icon: Icons.diamond_rounded,
+                label: en ? 'Jewelry' : 'Mücevher',
+                badge: '${widget.ownedJewelryCount}',
+                accent: const Color(0xFFE879F9),
+              ),
+              _subTab(
                 tab: _LifestyleSubTab.staff,
                 icon: Icons.shield_rounded,
                 label: en ? 'Staff' : 'Ekip',
@@ -330,6 +338,8 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen>
         return LifestyleCategory.vehicles.color;
       case _LifestyleSubTab.collection:
         return LifestyleCategory.collection.color;
+      case _LifestyleSubTab.jewelry:
+        return const Color(0xFFE879F9);
       case _LifestyleSubTab.staff:
         return LifestyleCategory.staff.color;
     }
@@ -362,9 +372,255 @@ class _LifestyleTabScreenState extends State<LifestyleTabScreen>
         return _buildCategoryZone(LifestyleCategory.vehicles);
       case _LifestyleSubTab.collection:
         return _buildCategoryZone(LifestyleCategory.collection);
+      case _LifestyleSubTab.jewelry:
+        return _buildJewelryGiftsSection();
       case _LifestyleSubTab.staff:
         return _buildCategoryZone(LifestyleCategory.staff);
     }
+  }
+
+  Widget _buildJewelryGiftsSection() {
+    final en = LocalizationService.instance.isEnglish;
+    final jewelryItems = widget.luxuryAssets
+        .where((a) => a.categoryType == LuxuryCategory.jewelry)
+        .toList();
+    if (jewelryItems.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF131823),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFE879F9).withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.diamond_rounded,
+                size: 16,
+                color: Color(0xFFE879F9),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  en ? 'JEWELRY & GIFTS' : 'MÜCEVHER / TAKI',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    letterSpacing: 0.8,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFFE879F9),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE879F9).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  en
+                      ? 'Owned: ${widget.ownedJewelryCount}'
+                      : 'Elde: ${widget.ownedJewelryCount}',
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 9.8,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFF5D0FE),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            en
+                ? 'Buy jewelry/watches here (stackable) and pick which gift to give in Connections.'
+                : 'Buradan birden fazla takı satın alıp Bağlantılar sekmesinde "Hediye Ver" ile seçerek verebilirsin (İlgi +%15 / +%25 / +%35 / +%50).',
+            style: const TextStyle(
+              fontSize: 10.5,
+              color: Colors.white60,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (int i = 0; i < jewelryItems.length; i++) ...[
+            _buildJewelryCard(jewelryItems[i], en),
+            if (i < jewelryItems.length - 1) const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildJewelryCard(LuxuryAssetModel asset, bool en) {
+    final canAfford = widget.currentBalance >= asset.purchasePrice;
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF0E121B),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: asset.isOwned
+              ? const Color(0xFFE879F9).withValues(alpha: 0.6)
+              : const Color(0xFF252D3D),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 96,
+            height: 96,
+            child: Image.asset(
+              asset.imagePath,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Container(
+                color: const Color(0xFF1A2030),
+                child: const Icon(
+                  Icons.diamond_rounded,
+                  color: Color(0xFFE879F9),
+                  size: 32,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          asset.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.2,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      if (asset.ownedCount > 0) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          'x${asset.ownedCount}',
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFFE879F9),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE879F9).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      '${en ? "Affection" : "İlgi"} +%${asset.affectionBonus}',
+                      style: const TextStyle(
+                        fontSize: 9.2,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFF5D0FE),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 30,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: canAfford
+                                  ? const Color(0xFFE879F9)
+                                  : const Color(0xFF232937),
+                              foregroundColor:
+                                  canAfford ? Colors.black : Colors.white38,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            onPressed: canAfford
+                                ? () {
+                                    AppHaptics.medium();
+                                    widget.onBuyLuxury(asset);
+                                  }
+                                : null,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${en ? "Buy" : "Satın Al"} • ${MoneyFormatter.formatTl(asset.purchasePrice)}',
+                                style: const TextStyle(
+                                  fontSize: 10.2,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (asset.isOwned) ...[
+                        const SizedBox(width: 6),
+                        SizedBox(
+                          height: 30,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFFFF8A8A),
+                              side: BorderSide(
+                                color: const Color(0xFFFF6B6B)
+                                    .withValues(alpha: 0.6),
+                              ),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            onPressed: () {
+                              AppHaptics.light();
+                              widget.onSellLuxury(asset);
+                            },
+                            child: Text(
+                              en ? 'Sell' : 'Sat',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildCategoryZone(LifestyleCategory category) {

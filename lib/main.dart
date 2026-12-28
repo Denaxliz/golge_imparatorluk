@@ -6436,10 +6436,10 @@ class _MainGameShellState extends State<MainGameShell> {
     _showToast('${person.name} ile ilişki başladı!');
   }
 
-  void _interactRelationship(
+  Future<void> _interactRelationship(
     RelationshipModel person,
     RelationshipInteractionType type,
-  ) {
+  ) async {
     if (!person.isDating) return;
 
     switch (type) {
@@ -6545,21 +6545,29 @@ class _MainGameShellState extends State<MainGameShell> {
           _showToast('${person.name} için bu hafta zaten hediye verdin!');
           return;
         }
-        LuxuryAssetModel? jewelry;
-        for (final item in _luxuryAssets) {
-          if (item.categoryType == LuxuryCategory.jewelry && item.isOwned) {
-            jewelry = item;
-            break;
-          }
-        }
-        if (jewelry == null) {
-          _showToast('Hediye etmek için önce bir Mücevher satın almalısın!');
+        final ownedJewelries = _luxuryAssets
+            .where((item) =>
+                item.categoryType == LuxuryCategory.jewelry && item.isOwned)
+            .toList();
+        if (ownedJewelries.isEmpty) {
+          _showToast(
+            'Hediye etmek için Yaşam → Mücevher sekmesinden takı satın almalısın!',
+          );
           return;
         }
-        final giftedName = jewelry.name;
+        final selectedJewelry = await _showJewelryGiftPickerDialog(
+          person: person,
+          items: ownedJewelries,
+        );
+        if (selectedJewelry == null || !mounted) return;
+        if (!selectedJewelry.isOwned || person.lastGiftWeek >= _week) return;
+        final giftedName = selectedJewelry.name;
+        final affectionGain = selectedJewelry.affectionBonus;
         setState(() {
-          jewelry!.ownedCount = (jewelry.ownedCount - 1).clamp(0, 999);
-          person.relationshipLevel = (person.relationshipLevel + 32).clamp(0, 100);
+          selectedJewelry.ownedCount =
+              (selectedJewelry.ownedCount - 1).clamp(0, 999);
+          person.relationshipLevel =
+              (person.relationshipLevel + affectionGain).clamp(0, 100);
           person.weeksNeglected = 0;
           person.lastInteractionWeek = _week;
           person.lastGiftWeek = _week;
@@ -6569,20 +6577,183 @@ class _MainGameShellState extends State<MainGameShell> {
             category: EventLogCategory.lifestyle,
             title: 'Mücevher Hediyesi: ${person.name}',
             detail:
-                '$giftedName hediye edildi • İlgi +32 (Güncel: %${person.relationshipLevel}).',
+                '$giftedName hediye edildi • İlgi +$affectionGain (Güncel: %${person.relationshipLevel}).',
           );
         });
         _persistState();
         _audioService.playReward();
         FloatingFeedbackOverlay.show(
           context,
-          text: 'HEDİYE: ${person.name} +32!',
+          text: 'HEDİYE: ${person.name} +$affectionGain%!',
           color: const Color(0xFFD4AF37),
           icon: Icons.diamond_rounded,
         );
-        _showToast('${person.name} hediyeni çok beğendi ($giftedName • Seviye: %${person.relationshipLevel})!');
+        _showToast(
+          '${person.name} hediyeni çok beğendi ($giftedName • İlgi +$affectionGain% • Seviye: %${person.relationshipLevel})!',
+        );
         break;
     }
+  }
+
+  Future<LuxuryAssetModel?> _showJewelryGiftPickerDialog({
+    required RelationshipModel person,
+    required List<LuxuryAssetModel> items,
+  }) {
+    return showDialog<LuxuryAssetModel>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: const Color(0xFF10141D),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: const Color(0xFFE879F9).withValues(alpha: 0.7),
+            width: 1.3,
+          ),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400, maxHeight: 460),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.card_giftcard_rounded,
+                      color: Color(0xFFE879F9),
+                      size: 19,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Hediye Seç • ${person.name}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(null),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white60,
+                        size: 20,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Envanterindeki takılardan birini seç. Hediye edilen takı 1 adet eksilir (Mevcut İlgi: %${person.relationshipLevel}).',
+                  style: const TextStyle(fontSize: 10.6, color: Colors.white60),
+                ),
+                const SizedBox(height: 10),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, index) {
+                      final item = items[index];
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(11),
+                        onTap: () => Navigator.of(ctx).pop(item),
+                        child: Container(
+                          padding: const EdgeInsets.all(9),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF161B28),
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(
+                              color: const Color(0xFFE879F9)
+                                  .withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.asset(
+                                  item.imagePath,
+                                  width: 48,
+                                  height: 48,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Container(
+                                    width: 48,
+                                    height: 48,
+                                    color: const Color(0xFF1E2433),
+                                    child: const Icon(
+                                      Icons.diamond_rounded,
+                                      color: Color(0xFFE879F9),
+                                      size: 22,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      'Elde: x${item.ownedCount} • İlgi +%${item.affectionBonus}',
+                                      style: const TextStyle(
+                                        fontSize: 10.4,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFFF5D0FE),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                color: Color(0xFFE879F9),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white70,
+                    side: const BorderSide(color: Color(0xFF333C4F)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                  ),
+                  onPressed: () => Navigator.of(ctx).pop(null),
+                  child: const Text('Vazgeç'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _showToast(String msg) {

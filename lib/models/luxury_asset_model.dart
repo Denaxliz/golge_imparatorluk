@@ -66,6 +66,7 @@ class LuxuryAssetModel {
   final double radarImpact;
   final String imagePath;
   final bool allowMultiple; // Mücevherler hediye edilebilmesi için birden fazla alınabilir
+  final int affectionBonus; // Hediye edildiğinde sağladığı İlgi artışı (%)
   int ownedCount;
 
   LuxuryAssetModel({
@@ -80,6 +81,7 @@ class LuxuryAssetModel {
     required this.radarImpact,
     required this.imagePath,
     this.allowMultiple = false,
+    this.affectionBonus = 32,
     this.ownedCount = 0,
   }) : category = categoryType.labelTr;
 
@@ -151,9 +153,65 @@ class LuxuryAssetCatalog {
         imagePath: 'assets/images/luxury_yacht.jpg',
       ),
       LuxuryAssetModel(
+        id: 'jewelry_gold_necklace',
+        name: 'Altın Zincir Kolye',
+        description: 'Şık ve zarif hediye • İlişkilerde İlgi +%15 sağlar',
+        categoryType: LuxuryCategory.jewelry,
+        purchasePrice: 3500.0,
+        sellPrice: 2800.0,
+        upkeepCost: 0.0,
+        prestigeBonus: 8,
+        radarImpact: 0.005,
+        imagePath: 'assets/images/mucevher_altin_kolye.jpg',
+        allowMultiple: true,
+        affectionBonus: 15,
+      ),
+      LuxuryAssetModel(
+        id: 'jewelry_diamond_ring',
+        name: 'Pırlanta Tektaş Yüzük',
+        description: 'Göz alıcı klasik hediye • İlişkilerde İlgi +%25 sağlar',
+        categoryType: LuxuryCategory.jewelry,
+        purchasePrice: 8500.0,
+        sellPrice: 6800.0,
+        upkeepCost: 0.0,
+        prestigeBonus: 18,
+        radarImpact: 0.008,
+        imagePath: 'assets/images/mucevher_pirlanta_yuzuk.jpg',
+        allowMultiple: true,
+        affectionBonus: 25,
+      ),
+      LuxuryAssetModel(
+        id: 'jewelry_emerald_bracelet',
+        name: 'Zümrüt Taşlı Bileklik',
+        description: 'Nadir işçilikli bileklik • İlişkilerde İlgi +%35 sağlar',
+        categoryType: LuxuryCategory.jewelry,
+        purchasePrice: 14000.0,
+        sellPrice: 11200.0,
+        upkeepCost: 0.0,
+        prestigeBonus: 30,
+        radarImpact: 0.01,
+        imagePath: 'assets/images/mucevher_zumrut_bileklik.jpg',
+        allowMultiple: true,
+        affectionBonus: 35,
+      ),
+      LuxuryAssetModel(
+        id: 'jewelry_swiss_watch',
+        name: 'İsviçre Lüks Kol Saati',
+        description: 'Özel seri koleksiyon saati • İlişkilerde İlgi +%50 sağlar',
+        categoryType: LuxuryCategory.jewelry,
+        purchasePrice: 28000.0,
+        sellPrice: 22400.0,
+        upkeepCost: 0.0,
+        prestigeBonus: 55,
+        radarImpact: 0.015,
+        imagePath: 'assets/images/mucevher_isvicre_saat.jpg',
+        allowMultiple: true,
+        affectionBonus: 50,
+      ),
+      LuxuryAssetModel(
         id: 'luxury_jewelry',
         name: 'Elmas & Zümrüt Set',
-        description: 'Bakımsız prestij yatırımı • İlişkilerde lüks hediye olarak verilebilir',
+        description: 'Bakımsız prestij yatırımı • İlişkilerde İlgi +%32 sağlar',
         categoryType: LuxuryCategory.jewelry,
         purchasePrice: 18000.0,
         sellPrice: 14400.0,
@@ -162,6 +220,7 @@ class LuxuryAssetCatalog {
         radarImpact: 0.01,
         imagePath: 'assets/images/luxury_jewelry.jpg',
         allowMultiple: true,
+        affectionBonus: 32,
       ),
     ];
   }

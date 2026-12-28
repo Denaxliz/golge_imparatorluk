@@ -996,7 +996,7 @@ class _LuxuryAndRelationshipsSectionState
                     : (isMaxAffection
                         ? 'Tam seviye'
                         : (canGift
-                            ? 'Elde: ${widget.ownedJewelryCount} • +32'
+                            ? 'Elde: ${widget.ownedJewelryCount} • Seç & Ver'
                             : 'Mücevher Yok')),
                 icon: giftUsedThisWeek
                     ? Icons.check_circle_outline_rounded
