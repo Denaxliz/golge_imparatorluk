@@ -133,6 +133,8 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
   late bool _musicEnabled;
   late GameDifficulty _difficulty;
   late AppLanguage _language;
+  late Set<String> _claimedAchievementIds;
+  final Set<String> _claimingAchievementIds = <String>{};
   bool _isPhotoBusy = false;
 
   @override
@@ -154,6 +156,10 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     _difficulty = widget.selectedDifficulty;
     _language =
         widget.currentLanguage ?? LocalizationService.instance.language;
+    _claimedAchievementIds = widget.achievements
+        .where((a) => a.isClaimed)
+        .map((a) => a.id)
+        .toSet();
   }
 
   @override
@@ -679,9 +685,26 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
               badge: '$completedAchievements/${widget.achievements.length}',
               child: AchievementsSection(
                 achievements: widget.achievements,
+                claimedIds: _claimedAchievementIds,
+                claimingIds: _claimingAchievementIds,
                 onClaimReward: (a) {
-                  widget.onClaimAchievement?.call(a);
-                  setState(() {});
+                  if (a.isClaimed || _claimedAchievementIds.contains(a.id)) {
+                    return;
+                  }
+                  if (_claimingAchievementIds.contains(a.id)) return;
+                  setState(() {
+                    _claimingAchievementIds.add(a.id);
+                    _claimedAchievementIds.add(a.id);
+                  });
+                  try {
+                    widget.onClaimAchievement?.call(a);
+                  } finally {
+                    if (mounted) {
+                      setState(() => _claimingAchievementIds.remove(a.id));
+                    } else {
+                      _claimingAchievementIds.remove(a.id);
+                    }
+                  }
                 },
               ),
             ),

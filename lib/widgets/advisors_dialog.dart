@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../models/advisor_model.dart';
@@ -16,12 +17,15 @@ enum AdvisorActionType {
 class AdvisorsDialog extends StatefulWidget {
   final List<AdvisorModel> advisors;
   final double currentBalance;
-  final void Function(AdvisorModel advisor, AdvisorActionType action) onAction;
+  final double Function()? getBalance;
+  final FutureOr<void> Function(AdvisorModel advisor, AdvisorActionType action)
+      onAction;
 
   const AdvisorsDialog({
     super.key,
     required this.advisors,
     required this.currentBalance,
+    this.getBalance,
     required this.onAction,
   });
 
@@ -29,8 +33,11 @@ class AdvisorsDialog extends StatefulWidget {
     BuildContext context, {
     required List<AdvisorModel> advisors,
     required double currentBalance,
-    required void Function(AdvisorModel advisor, AdvisorActionType action)
-        onAction,
+    double Function()? getBalance,
+    required FutureOr<void> Function(
+      AdvisorModel advisor,
+      AdvisorActionType action,
+    ) onAction,
   }) {
     return showDialog<void>(
       context: context,
@@ -38,6 +45,7 @@ class AdvisorsDialog extends StatefulWidget {
       builder: (_) => AdvisorsDialog(
         advisors: advisors,
         currentBalance: currentBalance,
+        getBalance: getBalance,
         onAction: onAction,
       ),
     );
@@ -49,6 +57,7 @@ class AdvisorsDialog extends StatefulWidget {
 
 class _AdvisorsDialogState extends State<AdvisorsDialog> {
   late double _balance;
+  bool _isProcessing = false;
 
   @override
   void initState() {
@@ -56,22 +65,39 @@ class _AdvisorsDialogState extends State<AdvisorsDialog> {
     _balance = widget.currentBalance;
   }
 
-  void _trigger(AdvisorModel advisor, AdvisorActionType action) {
+  Future<void> _trigger(AdvisorModel advisor, AdvisorActionType action) async {
+    if (_isProcessing) return;
+    if (action == AdvisorActionType.hire && advisor.isHired) return;
+    if (action == AdvisorActionType.promote && !advisor.canPromote) return;
+
     double cost = 0.0;
     if (action == AdvisorActionType.hire) cost = advisor.hireCost;
     if (action == AdvisorActionType.promote) cost = advisor.promoteCost;
     if (action == AdvisorActionType.giveBonus) cost = advisor.bonusCost;
-    if (_balance < cost) return;
+    final currentBal = widget.getBalance?.call() ?? _balance;
+    if (currentBal < cost) return;
 
     if (action == AdvisorActionType.hire || action == AdvisorActionType.promote) {
       AppHaptics.medium();
     } else {
       AppHaptics.light();
     }
-    widget.onAction(advisor, action);
-    setState(() {
-      _balance = (_balance - cost).clamp(0.0, double.infinity);
-    });
+
+    setState(() => _isProcessing = true);
+    try {
+      await widget.onAction(advisor, action);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          if (widget.getBalance != null) {
+            _balance = widget.getBalance!();
+          }
+        });
+      } else {
+        _isProcessing = false;
+      }
+    }
   }
 
   @override

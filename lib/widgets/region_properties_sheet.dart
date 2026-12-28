@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../core/utils/money_formatter.dart';
 import '../data/models/region_model.dart';
@@ -10,10 +11,11 @@ class RegionPropertiesSheet extends StatefulWidget {
   final RegionModel region;
   final double currentNetwork;
   final double upgradeCostMultiplier;
-  final void Function(RegionModel region, PropertyModel property) onBuyProperty;
-  final void Function(RegionModel region, PropertyModel property)
+  final FutureOr<void> Function(RegionModel region, PropertyModel property)
+      onBuyProperty;
+  final FutureOr<void> Function(RegionModel region, PropertyModel property)
       onUpgradeProperty;
-  final void Function(RegionModel region, PropertyModel property)
+  final FutureOr<void> Function(RegionModel region, PropertyModel property)
       onTogglePropertySilent;
 
   const RegionPropertiesSheet({
@@ -31,12 +33,18 @@ class RegionPropertiesSheet extends StatefulWidget {
     required RegionModel region,
     required double currentNetwork,
     required double upgradeCostMultiplier,
-    required void Function(RegionModel region, PropertyModel property)
-        onBuyProperty,
-    required void Function(RegionModel region, PropertyModel property)
-        onUpgradeProperty,
-    required void Function(RegionModel region, PropertyModel property)
-        onTogglePropertySilent,
+    required FutureOr<void> Function(
+      RegionModel region,
+      PropertyModel property,
+    ) onBuyProperty,
+    required FutureOr<void> Function(
+      RegionModel region,
+      PropertyModel property,
+    ) onUpgradeProperty,
+    required FutureOr<void> Function(
+      RegionModel region,
+      PropertyModel property,
+    ) onTogglePropertySilent,
   }) {
     AppHaptics.light();
     return showModalBottomSheet<void>(
@@ -63,6 +71,43 @@ class _RegionPropertiesSheetState extends State<RegionPropertiesSheet>
   late final List<String> _cities;
   late final TabController _tabController;
   late final PageController _pageController;
+  bool _isProcessingAction = false;
+
+  Future<void> _handleBuy(PropertyModel prop) async {
+    if (_isProcessingAction || prop.isOwned) return;
+    _isProcessingAction = true;
+    AppHaptics.medium();
+    try {
+      await widget.onBuyProperty(widget.region, prop);
+    } finally {
+      _isProcessingAction = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _handleUpgrade(PropertyModel prop) async {
+    if (_isProcessingAction || !prop.isOwned || !prop.canUpgrade) return;
+    _isProcessingAction = true;
+    AppHaptics.medium();
+    try {
+      await widget.onUpgradeProperty(widget.region, prop);
+    } finally {
+      _isProcessingAction = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _handleToggleSilent(PropertyModel prop) async {
+    if (_isProcessingAction || !prop.isOwned) return;
+    _isProcessingAction = true;
+    AppHaptics.light();
+    try {
+      await widget.onTogglePropertySilent(widget.region, prop);
+    } finally {
+      _isProcessingAction = false;
+      if (mounted) setState(() {});
+    }
+  }
 
   @override
   void initState() {
@@ -522,13 +567,9 @@ class _RegionPropertiesSheetState extends State<RegionPropertiesSheet>
                           borderRadius: BorderRadius.circular(9),
                         ),
                       ),
-                      onPressed: isRegionLocked
+                      onPressed: isRegionLocked || prop.isOwned
                           ? null
-                          : () {
-                              AppHaptics.medium();
-                              widget.onBuyProperty(widget.region, prop);
-                              setState(() {});
-                            },
+                          : () => _handleBuy(prop),
                       icon: Icon(
                         isRegionLocked
                             ? Icons.lock_rounded
@@ -568,14 +609,7 @@ class _RegionPropertiesSheetState extends State<RegionPropertiesSheet>
                               ),
                             ),
                             onPressed: prop.canUpgrade
-                                ? () {
-                                    AppHaptics.medium();
-                                    widget.onUpgradeProperty(
-                                      widget.region,
-                                      prop,
-                                    );
-                                    setState(() {});
-                                  }
+                                ? () => _handleUpgrade(prop)
                                 : null,
                             icon: Icon(
                               prop.canUpgrade
@@ -616,11 +650,7 @@ class _RegionPropertiesSheetState extends State<RegionPropertiesSheet>
                               borderRadius: BorderRadius.circular(8),
                             ),
                           ),
-                          onPressed: () {
-                            AppHaptics.light();
-                            widget.onTogglePropertySilent(widget.region, prop);
-                            setState(() {});
-                          },
+                          onPressed: () => _handleToggleSilent(prop),
                           icon: Icon(
                             prop.isSilent
                                 ? Icons.visibility_off_rounded

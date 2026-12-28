@@ -8,20 +8,32 @@ import 'tactile_card.dart';
 /// aksiyonlarını yöneten modüler Görevler & Başarımlar bileşeni.
 class AchievementsSection extends StatelessWidget {
   final List<AchievementModel> achievements;
+  final Set<String>? claimedIds;
+  final Set<String>? claimingIds;
   final void Function(AchievementModel achievement) onClaimReward;
 
   const AchievementsSection({
     super.key,
     required this.achievements,
+    this.claimedIds,
+    this.claimingIds,
     required this.onClaimReward,
   });
+
+  bool _isItemClaimed(AchievementModel item) =>
+      item.isClaimed || (claimedIds?.contains(item.id) ?? false);
+
+  bool _canClaimItem(AchievementModel item) =>
+      item.isCompleted &&
+      !_isItemClaimed(item) &&
+      !(claimingIds?.contains(item.id) ?? false);
 
   @override
   Widget build(BuildContext context) {
     final loc = LocalizationService.instance;
     final en = loc.isEnglish;
     final completedCount = achievements.where((a) => a.isCompleted).length;
-    final claimableCount = achievements.where((a) => a.canClaim).length;
+    final claimableCount = achievements.where(_canClaimItem).length;
     final totalProgress = achievements.isEmpty
         ? 0.0
         : (completedCount / achievements.length).clamp(0.0, 1.0);
@@ -135,16 +147,18 @@ class AchievementsSection extends StatelessWidget {
 
   Widget _buildAchievementCard(AchievementModel item) {
     final loc = LocalizationService.instance;
+    final isClaimed = _isItemClaimed(item);
+    final canClaim = _canClaimItem(item);
     final titleKey = 'ach_${item.id}_title';
     final descKey = 'ach_${item.id}_desc';
     final localizedTitle = loc.t(titleKey) != titleKey ? loc.t(titleKey) : item.title;
     final localizedDesc = loc.t(descKey) != descKey ? loc.t(descKey) : item.description;
-    final statusText = item.isClaimed
+    final statusText = isClaimed
         ? loc.t('ach_claimed')
         : (item.isCompleted ? loc.t('ach_completed') : item.progressText);
-    final accent = item.isClaimed
+    final accent = isClaimed
         ? const Color(0xFF4ADE80)
-        : (item.canClaim ? const Color(0xFFD4AF37) : const Color(0xFF38BDF8));
+        : (canClaim ? const Color(0xFFD4AF37) : const Color(0xFF38BDF8));
 
     return Container(
       padding: const EdgeInsets.all(11),
@@ -152,14 +166,14 @@ class AchievementsSection extends StatelessWidget {
         color: const Color(0xFF10131A),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: item.canClaim
+          color: canClaim
               ? const Color(0xFFD4AF37)
-              : (item.isClaimed
+              : (isClaimed
                   ? const Color(0xFF4ADE80).withValues(alpha: 0.45)
                   : const Color(0xFF252C3A)),
-          width: item.canClaim ? 1.4 : 1.0,
+          width: canClaim ? 1.4 : 1.0,
         ),
-        boxShadow: item.canClaim
+        boxShadow: canClaim
             ? [
                 BoxShadow(
                   color: const Color(0xFFD4AF37).withValues(alpha: 0.2),
@@ -174,9 +188,9 @@ class AchievementsSection extends StatelessWidget {
           Row(
             children: [
               Icon(
-                item.isClaimed
+                isClaimed
                     ? Icons.verified_rounded
-                    : (item.canClaim
+                    : (canClaim
                         ? Icons.emoji_events_rounded
                         : Icons.flag_outlined),
                 size: 16,
@@ -243,7 +257,7 @@ class AchievementsSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              if (item.canClaim)
+              if (canClaim)
                 SizedBox(
                   height: 30,
                   child: ElevatedButton(
@@ -268,13 +282,37 @@ class AchievementsSection extends StatelessWidget {
                     ),
                   ),
                 )
-              else if (item.isClaimed)
-                Text(
-                  loc.t('ach_claimed_upper'),
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF4ADE80),
+              else if (isClaimed)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF4ADE80).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: const Color(0xFF4ADE80).withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        size: 13,
+                        color: Color(0xFF4ADE80),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        loc.isEnglish ? 'Claimed' : 'Alındı',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF4ADE80),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
             ],

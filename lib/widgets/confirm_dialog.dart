@@ -22,6 +22,8 @@ Future<bool> showActionConfirmDialog(
   final accent = isDanger ? const Color(0xFFFF4D4F) : const Color(0xFFD4AF37);
   final hasCost = costTl > 0 || costAp > 0;
 
+  bool hasResponded = false;
+
   final result = await showDialog<bool>(
     context: context,
     barrierDismissible: true,
@@ -167,6 +169,8 @@ Future<bool> showActionConfirmDialog(
                           ),
                         ),
                         onPressed: () {
+                          if (hasResponded) return;
+                          hasResponded = true;
                           AppHaptics.light();
                           Navigator.of(ctx).pop(false);
                         },
@@ -194,6 +198,8 @@ Future<bool> showActionConfirmDialog(
                           ),
                         ),
                         onPressed: () {
+                          if (hasResponded) return;
+                          hasResponded = true;
                           AppHaptics.medium();
                           Navigator.of(ctx).pop(true);
                         },

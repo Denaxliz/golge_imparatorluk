@@ -1539,40 +1539,51 @@ class _MainGameShellState extends State<MainGameShell> {
     }
   }
 
+  final Set<String> _claimingAchievementIds = <String>{};
+
   void _claimAchievementReward(AchievementModel achievement) {
-    if (!achievement.canClaim) return;
+    final id = achievement.id;
+    final isClaimed =
+        achievement.isClaimed || _achievementState.claimedIds.contains(id);
+    if (!achievement.isCompleted || isClaimed) return;
+    if (_claimingAchievementIds.contains(id)) return;
 
-    setState(() {
-      _balance += achievement.rewardMoney;
-      _shadowNetwork =
-          (_shadowNetwork + achievement.rewardNetwork).clamp(0.0, 1.0);
-      _achievementState = _achievementState.copyWith(
-        claimedIds: {..._achievementState.claimedIds, achievement.id},
-      );
-      _refreshAchievements(persist: true, notifyNewCompletion: false);
-      _syncRankAndRegions();
-      _checkEndConditions();
-    });
-    _persistState();
-    _audioService.playReward();
+    _claimingAchievementIds.add(id);
+    try {
+      setState(() {
+        _balance += achievement.rewardMoney;
+        _shadowNetwork =
+            (_shadowNetwork + achievement.rewardNetwork).clamp(0.0, 1.0);
+        _achievementState = _achievementState.copyWith(
+          claimedIds: {..._achievementState.claimedIds, id},
+        );
+        _refreshAchievements(persist: true, notifyNewCompletion: false);
+        _syncRankAndRegions();
+        _checkEndConditions();
+      });
+      _persistState();
+      _audioService.playReward();
 
-    FloatingFeedbackOverlay.show(
-      context,
-      text: '+${MoneyFormatter.format(achievement.rewardMoney)}',
-      color: const Color(0xFF4ADE80),
-      icon: Icons.emoji_events_rounded,
-    );
-    if (achievement.rewardNetwork > 0) {
       FloatingFeedbackOverlay.show(
         context,
-        text: '+Ağ %${(achievement.rewardNetwork * 100).round()}',
-        color: const Color(0xFFD4AF37),
-        icon: Icons.hub_rounded,
+        text: '+${MoneyFormatter.format(achievement.rewardMoney)}',
+        color: const Color(0xFF4ADE80),
+        icon: Icons.emoji_events_rounded,
       );
+      if (achievement.rewardNetwork > 0) {
+        FloatingFeedbackOverlay.show(
+          context,
+          text: '+Ağ %${(achievement.rewardNetwork * 100).round()}',
+          color: const Color(0xFFD4AF37),
+          icon: Icons.hub_rounded,
+        );
+      }
+      _showToast(
+        '${achievement.title} ödülü alındı: +${MoneyFormatter.format(achievement.rewardMoney)}',
+      );
+    } finally {
+      _claimingAchievementIds.remove(id);
     }
-    _showToast(
-      '${achievement.title} ödülü alındı: +${MoneyFormatter.format(achievement.rewardMoney)}',
-    );
   }
 
   Uint8List? _extractPrimaryPhotoBytes(List<ProfilePhotoSlotModel> slots) {
@@ -2281,47 +2292,61 @@ class _MainGameShellState extends State<MainGameShell> {
         context,
         advisors: _advisors,
         currentBalance: _balance,
+        getBalance: () => _balance,
         onAction: _handleAdvisorAction,
       ),
     );
   }
 
+  bool _isProcessingAdvisorAction = false;
+
   Future<void> _handleAdvisorAction(
     AdvisorModel advisor,
     AdvisorActionType action,
   ) async {
+    if (_isProcessingAdvisorAction) return;
     switch (action) {
       case AdvisorActionType.hire:
-        if (_balance < advisor.hireCost) return;
-        final hireOk = await showActionConfirmDialog(
-          context,
-          title: 'Kurmay Atama: ${advisor.name}',
-          description: '${advisor.roleTitle} ekibine dahil edilsin mi?',
-          costTl: advisor.hireCost,
-          effectSummary: advisor.currentEffectText,
-          confirmLabel: 'İşe Al',
-        );
-        if (!hireOk || !mounted || _balance < advisor.hireCost) return;
-        setState(() {
-          _balance -= advisor.hireCost;
-          advisor.isHired = true;
-          advisor.level = 1;
-          advisor.loyalty = 80.0;
-          _recordEvent(
-            category: EventLogCategory.rankUp,
-            title: 'Kurmay Atandı: ${advisor.name}',
-            detail: '${advisor.roleTitle} • ${advisor.currentEffectText}',
+        if (advisor.isHired || _balance < advisor.hireCost) return;
+        _isProcessingAdvisorAction = true;
+        try {
+          final hireOk = await showActionConfirmDialog(
+            context,
+            title: 'Kurmay Atama: ${advisor.name}',
+            description: '${advisor.roleTitle} ekibine dahil edilsin mi?',
+            costTl: advisor.hireCost,
+            effectSummary: advisor.currentEffectText,
+            confirmLabel: 'İşe Al',
           );
-        });
-        _persistState();
-        _audioService.playReward();
-        FloatingFeedbackOverlay.show(
-          context,
-          text: 'KURMAY: ${advisor.roleTitle.toUpperCase()}',
-          color: advisor.accentColor,
-          icon: advisor.icon,
-        );
-        _showToast('${advisor.name} (${advisor.roleTitle}) ekibine katıldı!');
+          if (!hireOk ||
+              !mounted ||
+              advisor.isHired ||
+              _balance < advisor.hireCost) {
+            return;
+          }
+          setState(() {
+            _balance -= advisor.hireCost;
+            advisor.isHired = true;
+            advisor.level = 1;
+            advisor.loyalty = 80.0;
+            _recordEvent(
+              category: EventLogCategory.rankUp,
+              title: 'Kurmay Atandı: ${advisor.name}',
+              detail: '${advisor.roleTitle} • ${advisor.currentEffectText}',
+            );
+          });
+          _persistState();
+          _audioService.playReward();
+          FloatingFeedbackOverlay.show(
+            context,
+            text: 'KURMAY: ${advisor.roleTitle.toUpperCase()}',
+            color: advisor.accentColor,
+            icon: advisor.icon,
+          );
+          _showToast('${advisor.name} (${advisor.roleTitle}) ekibine katıldı!');
+        } finally {
+          _isProcessingAdvisorAction = false;
+        }
         break;
 
       case AdvisorActionType.promote:
