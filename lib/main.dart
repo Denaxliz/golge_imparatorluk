@@ -2748,6 +2748,12 @@ class _MainGameShellState extends State<MainGameShell> {
         currentBalance: _balance,
         actionPoints: _actionPoints,
         alreadyCompletedThisWeek: _lastCompletedAuctionWeek >= _week,
+        canClaimAdAp: _actionPoints == 0 && _lastAdApWeek < _week,
+        onClaimAdAp: () async {
+          final before = _actionPoints;
+          await _claimRewardedActionPoint();
+          return _actionPoints > before;
+        },
       ),
     );
     if (result == null || !mounted) return;

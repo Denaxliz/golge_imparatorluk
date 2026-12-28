@@ -16,6 +16,8 @@ class AuctionDialog extends StatefulWidget {
   final double currentBalance;
   final int actionPoints;
   final bool alreadyCompletedThisWeek;
+  final bool canClaimAdAp;
+  final Future<bool> Function()? onClaimAdAp;
 
   const AuctionDialog({
     super.key,
@@ -24,6 +26,8 @@ class AuctionDialog extends StatefulWidget {
     required this.currentBalance,
     required this.actionPoints,
     this.alreadyCompletedThisWeek = false,
+    this.canClaimAdAp = false,
+    this.onClaimAdAp,
   });
 
   static Future<AuctionResult?> show(
@@ -33,6 +37,8 @@ class AuctionDialog extends StatefulWidget {
     required double currentBalance,
     required int actionPoints,
     bool alreadyCompletedThisWeek = false,
+    bool canClaimAdAp = false,
+    Future<bool> Function()? onClaimAdAp,
   }) {
     return showDialog<AuctionResult>(
       context: context,
@@ -43,6 +49,8 @@ class AuctionDialog extends StatefulWidget {
         currentBalance: currentBalance,
         actionPoints: actionPoints,
         alreadyCompletedThisWeek: alreadyCompletedThisWeek,
+        canClaimAdAp: canClaimAdAp,
+        onClaimAdAp: onClaimAdAp,
       ),
     );
   }
@@ -63,6 +71,9 @@ class _AuctionDialogState extends State<AuctionDialog>
 
   late final AnimationController _stampController;
   late final Animation<double> _stampScale;
+  late int _actionPoints;
+  bool _isClaimingAp = false;
+  bool _adApUsedInSession = false;
   late final Animation<double> _stampOpacity;
 
   late double _currentBid;
@@ -122,6 +133,7 @@ class _AuctionDialogState extends State<AuctionDialog>
     _stampScale = Tween<double>(begin: 2.35, end: 1.0).animate(
       CurvedAnimation(parent: _stampController, curve: Curves.easeOutBack),
     );
+    _actionPoints = widget.actionPoints;
     _stampOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: _stampController,
@@ -223,7 +235,7 @@ class _AuctionDialogState extends State<AuctionDialog>
     if (_isFinished || widget.alreadyCompletedThisWeek || _isRivalThinking) {
       return;
     }
-    final nextBid = _leadingBidder == 'Açılış Fiyatı'
+    final nextBid = (_leadingBidder == 'Açılış Fiyatı' && increment < 1500.0)
         ? _currentBid
         : _currentBid + increment;
 
@@ -311,9 +323,12 @@ class _AuctionDialogState extends State<AuctionDialog>
     final accent = item.accentColor;
     final minSmallBid =
         _leadingBidder == 'Açılış Fiyatı' ? _currentBid : _currentBid + 500.0;
-    final minBigBid =
-        _leadingBidder == 'Açılış Fiyatı' ? _currentBid : _currentBid + 1500.0;
-    final hasAp = widget.actionPoints > 0;
+    final minBigBid = _currentBid + 1500.0;
+    final hasAp = _actionPoints > 0;
+    final canClaimApNow = !hasAp &&
+        widget.canClaimAdAp &&
+        !_adApUsedInSession &&
+        widget.onClaimAdAp != null;
     final canBidBase = hasAp &&
         !widget.alreadyCompletedThisWeek &&
         !_isFinished &&
@@ -688,6 +703,115 @@ class _AuctionDialogState extends State<AuctionDialog>
                             ),
                           ),
                         ] else ...[
+                          if (!hasAp) ...[
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: canClaimApNow
+                                    ? const Color(0xFF102430)
+                                    : const Color(0xFF24171A),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: canClaimApNow
+                                      ? const Color(0xFF38BDF8)
+                                          .withValues(alpha: 0.7)
+                                      : const Color(0xFFFF6B6B)
+                                          .withValues(alpha: 0.55),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    canClaimApNow
+                                        ? Icons.bolt_rounded
+                                        : Icons.info_outline_rounded,
+                                    size: 16,
+                                    color: canClaimApNow
+                                        ? const Color(0xFF38BDF8)
+                                        : const Color(0xFFFF8A8A),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Expanded(
+                                    child: Text(
+                                      canClaimApNow
+                                          ? 'AP bitti! Müzayededen çıkmadan +1 AP alabilirsin.'
+                                          : 'AP 0 — Bu hafta ek AP hakkı kullanıldı. Hafta Atla ile AP yenilenir.',
+                                      style: TextStyle(
+                                        fontSize: 10.3,
+                                        color: canClaimApNow
+                                            ? Colors.white
+                                            : const Color(0xFFFFB4B4),
+                                      ),
+                                    ),
+                                  ),
+                                  if (canClaimApNow) ...[
+                                    const SizedBox(width: 8),
+                                    SizedBox(
+                                      height: 29,
+                                      child: ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              const Color(0xFF38BDF8),
+                                          foregroundColor: Colors.black,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(7),
+                                          ),
+                                        ),
+                                        onPressed: _isClaimingAp
+                                            ? null
+                                            : () async {
+                                                setState(
+                                                  () => _isClaimingAp = true,
+                                                );
+                                                _countdownTimer?.cancel();
+                                                bool granted = false;
+                                                try {
+                                                  granted = await widget
+                                                      .onClaimAdAp!();
+                                                } finally {
+                                                  if (mounted) {
+                                                    setState(() {
+                                                      _isClaimingAp = false;
+                                                      if (granted) {
+                                                        _actionPoints++;
+                                                        _adApUsedInSession =
+                                                            true;
+                                                      }
+                                                    });
+                                                    if (!_isFinished) {
+                                                      _startOrResetCountdown();
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                        icon: const Icon(
+                                          Icons.ondemand_video_rounded,
+                                          size: 13,
+                                        ),
+                                        label: Text(
+                                          _isClaimingAp
+                                              ? '...'
+                                              : '+1 AP (Video)',
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
                           Row(
                             children: [
                               Expanded(
