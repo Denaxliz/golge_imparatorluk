@@ -1562,6 +1562,7 @@ class _MainGameShellState extends State<MainGameShell> {
         _checkEndConditions();
       });
       _persistState();
+      AppHaptics.heavy();
       _audioService.playReward();
 
       FloatingFeedbackOverlay.show(
@@ -1648,6 +1649,25 @@ class _MainGameShellState extends State<MainGameShell> {
           musicEnabled: _musicEnabled,
           isVip: _isVip,
           onOpenVipStore: _openVipStore,
+          shadowCoins: _shadowCoins,
+          getShadowCoins: () => _shadowCoins,
+          onOpenCoinStore: _openCoinStore,
+          onSpendCoins: (cost) async {
+            final ok = await _monetizationService.spendCoins(cost);
+            if (ok && mounted) {
+              setState(() => _shadowCoins = _monetizationService.shadowCoins);
+            }
+            return ok;
+          },
+          remainingFreeNameChanges:
+              _monetizationService.remainingFreeIdentityChanges,
+          maxFreeNameChanges:
+              _monetizationService.maxFreeIdentityChangesPerMonth,
+          getRemainingFreeNameChanges: () =>
+              _monetizationService.remainingFreeIdentityChanges,
+          onConsumeFreeNameChange: () async {
+            await _monetizationService.consumeFreeIdentityChange();
+          },
           legacy: _legacy,
           ownedAuctionItemIds: _ownedAuctionItemIds,
           onAscendNewGeneration: _ascendNewGeneration,
@@ -2998,6 +3018,7 @@ class _MainGameShellState extends State<MainGameShell> {
         _checkEndConditions();
       });
       _persistState();
+      AppHaptics.heavy();
       _audioService.playReward();
       _impactController.triggerDanger(intensity: 4.5);
       FloatingFeedbackOverlay.show(
@@ -3421,10 +3442,19 @@ class _MainGameShellState extends State<MainGameShell> {
   }
 
   Future<void> _openVipStore() async {
+    final activeNow = await _monetizationService.refreshVipExpiry();
+    if (!mounted) return;
+    if (_isVip != activeNow) {
+      setState(() => _isVip = activeNow);
+    }
     final result = await VipStoreDialog.show(
       context,
-      isVip: _isVip,
+      isVip: activeNow,
       dailyAdRewardCount: _monetizationService.dailyAdRewardCount,
+      remainingDays: _monetizationService.remainingVipDays,
+      expiryDateText: activeNow
+          ? _monetizationService.formattedVipExpiryDate
+          : null,
     );
     if (result == null || !mounted) return;
 
@@ -3432,14 +3462,14 @@ class _MainGameShellState extends State<MainGameShell> {
     if (!mounted) return;
 
     setState(() {
-      _isVip = result;
+      _isVip = _monetizationService.isVip;
       _recordEvent(
         category: EventLogCategory.rankUp,
         title: result
-            ? 'VIP / Destekçi Üyelik Aktif Edildi'
+            ? 'Aylık VIP Üyelik Aktif Edildi'
             : 'VIP Üyelik Sıfırlandı (Test)',
         detail: result
-            ? 'Anlık reklamsız ödüller, VIP rozeti ve altın tema vurgusu tüm slotlarda açıldı.'
+            ? 'Bitiş: ${_monetizationService.formattedVipExpiryDate} (${_monetizationService.remainingVipDays} gün) • Anlık ödüller ve +1 ek ücretsiz kimlik değişikliği açıldı.'
             : 'Standart reklam simülasyonu moduna dönüldü.',
       );
     });
@@ -3448,11 +3478,13 @@ class _MainGameShellState extends State<MainGameShell> {
       _audioService.playReward();
       FloatingFeedbackOverlay.show(
         context,
-        text: 'VIP ÜYELİK AKTİF! ★',
+        text: 'AYLIK VIP AKTİF! (${_monetizationService.remainingVipDays} GÜN)',
         color: const Color(0xFFD4AF37),
         icon: Icons.workspace_premium_rounded,
       );
-      _showToast('VIP / Destekçi paketi aktif edildi!');
+      _showToast(
+        'Aylık VIP aktif edildi! Kalan süre: ${_monetizationService.remainingVipDays} gün (${_monetizationService.formattedVipExpiryDate}).',
+      );
     } else {
       _audioService.playClick();
       _showToast('VIP durumu sıfırlandı (Test Modu).');
@@ -4505,6 +4537,7 @@ class _MainGameShellState extends State<MainGameShell> {
   }
 
   void _nextTurn({RivalMoveModel? preRolledRivalMove}) {
+    AppHaptics.heavy();
     final prevCycle = _currentCycle;
     final nextWeek = _week + 1;
     final newCycle = _economyCycleService.cycleForWeek(nextWeek);
@@ -5521,6 +5554,7 @@ class _MainGameShellState extends State<MainGameShell> {
       _checkEndConditions();
     });
     _persistState();
+    AppHaptics.medium();
     final activatedSynergy = _synergyService.activeSynergyForRegion(region);
     if (!hadSynergyBefore && activatedSynergy != null) {
       _audioService.playReward();
@@ -6601,6 +6635,7 @@ class _MainGameShellState extends State<MainGameShell> {
           );
         });
         _persistState();
+        AppHaptics.medium();
         _audioService.playReward();
         FloatingFeedbackOverlay.show(
           context,

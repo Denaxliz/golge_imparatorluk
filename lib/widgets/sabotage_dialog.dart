@@ -119,25 +119,25 @@ class _SabotageDialogState extends State<SabotageDialog> {
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 440,
-          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.78,
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              DialogCoverBanner(
-                imagePath: FeatureCoverAssets.sabotage,
-                badgeText: 'KARANLIK OPERASYONLAR',
-                rightBadgeText: 'AP: ${widget.actionPoints}',
-                title: 'Aktif Sabotaj & Manipülasyon',
-                subtitle:
-                    'Önce İzli Para (${MoneyFormatter.formatTl(widget.dirtyCash)}) kullanılır',
-                accentColor: const Color(0xFFFF4D4F),
-                fallbackIcon: Icons.local_fire_department_rounded,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DialogCoverBanner(
+              imagePath: FeatureCoverAssets.sabotage,
+              badgeText: 'KARANLIK OPERASYONLAR',
+              rightBadgeText: 'AP: ${widget.actionPoints}',
+              title: 'Aktif Sabotaj & Manipülasyon',
+              subtitle:
+                  'Önce İzli Para (${MoneyFormatter.formatTl(widget.dirtyCash)}) kullanılır',
+              accentColor: const Color(0xFFFF4D4F),
+              fallbackIcon: Icons.local_fire_department_rounded,
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -274,76 +274,56 @@ class _SabotageDialogState extends State<SabotageDialog> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: widget.assets.map((asset) {
-                              final selected = asset.id == _selectedAssetId;
-                              return ChoiceChip(
-                                selected: selected,
-                                showCheckmark: false,
-                                label: Text(
-                                  asset.name,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: selected
-                                        ? FontWeight.bold
-                                        : FontWeight.normal,
-                                    color:
-                                        selected ? Colors.black : Colors.white70,
-                                  ),
-                                ),
-                                selectedColor: const Color(0xFF38BDF8),
-                                backgroundColor: const Color(0xFF10131C),
-                                side: BorderSide(
-                                  color: selected
-                                      ? const Color(0xFF38BDF8)
-                                      : const Color(0xFF2B3447),
-                                ),
-                                visualDensity: VisualDensity.compact,
-                                onSelected: (_) =>
-                                    setState(() => _selectedAssetId = asset.id),
-                              );
-                            }).toList(),
-                          ),
-                          const SizedBox(height: 9),
-                          SizedBox(
-                            height: 34,
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: canManipulate
-                                    ? const Color(0xFF38BDF8)
-                                    : const Color(0xFF252C3A),
-                                foregroundColor: canManipulate
-                                    ? Colors.black
-                                    : Colors.white38,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight:
+                                  MediaQuery.sizeOf(context).height * 0.24,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0B0E15),
+                                borderRadius: BorderRadius.circular(9),
+                                border: Border.all(
+                                  color: const Color(0xFF232C3D),
                                 ),
                               ),
-                              onPressed: canManipulate
-                                  ? () => Navigator.of(context).pop(
-                                        SabotageActionResult(
-                                          type:
-                                              SabotageOpType.marketManipulation,
-                                          targetAsset: _selectedAsset,
+                              child: SingleChildScrollView(
+                                physics: const BouncingScrollPhysics(),
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: widget.assets.map((asset) {
+                                    final selected =
+                                        asset.id == _selectedAssetId;
+                                    return ChoiceChip(
+                                      selected: selected,
+                                      showCheckmark: false,
+                                      label: Text(
+                                        asset.name,
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: selected
+                                              ? FontWeight.bold
+                                              : FontWeight.normal,
+                                          color: selected
+                                              ? Colors.black
+                                              : Colors.white70,
                                         ),
-                                      )
-                                  : null,
-                              icon: const Icon(
-                                Icons.trending_down_rounded,
-                                size: 15,
-                              ),
-                              label: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  widget.manipulationUsedThisWeek
-                                      ? 'Bu Hafta Manipülasyon Yapıldı'
-                                      : 'Fiyatı %25 Düşür • 1 AP + ${MoneyFormatter.formatTl(SabotageDialog.manipulationCost)}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w900,
-                                  ),
+                                      ),
+                                      selectedColor: const Color(0xFF38BDF8),
+                                      backgroundColor: const Color(0xFF10131C),
+                                      side: BorderSide(
+                                        color: selected
+                                            ? const Color(0xFF38BDF8)
+                                            : const Color(0xFF2B3447),
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                      onSelected: (_) => setState(
+                                        () => _selectedAssetId = asset.id,
+                                      ),
+                                    );
+                                  }).toList(),
                                 ),
                               ),
                             ),
@@ -351,24 +331,82 @@ class _SabotageDialogState extends State<SabotageDialog> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white70,
-                        side: const BorderSide(color: Color(0xFF31394D)),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                      ),
-                      onPressed: () => Navigator.of(context).pop(null),
-                      child: const Text('Kapat'),
-                    ),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+            // SABİT ALT AKSİYON ALANI (her zaman görünür)
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              decoration: const BoxDecoration(
+                color: Color(0xFF0D111A),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(17),
+                ),
+                border: Border(
+                  top: BorderSide(color: Color(0xFF232B3C)),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: 36,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: canManipulate
+                            ? const Color(0xFF38BDF8)
+                            : const Color(0xFF252C3A),
+                        foregroundColor:
+                            canManipulate ? Colors.black : Colors.white38,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: canManipulate
+                          ? () => Navigator.of(context).pop(
+                                SabotageActionResult(
+                                  type: SabotageOpType.marketManipulation,
+                                  targetAsset: _selectedAsset,
+                                ),
+                              )
+                          : null,
+                      icon: const Icon(
+                        Icons.trending_down_rounded,
+                        size: 15,
+                      ),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          widget.manipulationUsedThisWeek
+                              ? 'Bu Hafta Manipülasyon Yapıldı'
+                              : 'Fiyatı %25 Düşür • 1 AP + ${MoneyFormatter.formatTl(SabotageDialog.manipulationCost)}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white70,
+                      side: const BorderSide(color: Color(0xFF31394D)),
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(context).pop(null),
+                    child: const Text('Kapat'),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

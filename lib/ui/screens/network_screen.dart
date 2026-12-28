@@ -780,6 +780,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
                 child: Row(
                   children: [
                     _buildFilterChip(
@@ -819,13 +820,29 @@ class _NetworkScreenState extends State<NetworkScreen> {
             ),
             const Divider(color: Color(0xFF232B3C), height: 1),
             Flexible(
-              child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
-                shrinkWrap: true,
-                itemCount: filtered.length,
-                itemBuilder: (_, idx) => _buildContactCard(
-                  filtered[idx],
-                  onAfterAction: () => setModalState(() {}),
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragEnd: (details) {
+                  final v = details.primaryVelocity ?? 0;
+                  if (v.abs() < 260) return;
+                  const filters = _NetworkFilter.values;
+                  final idx = filters.indexOf(_selectedFilter);
+                  if (v < 0 && idx < filters.length - 1) {
+                    setModalState(() => _selectedFilter = filters[idx + 1]);
+                    setState(() {});
+                  } else if (v > 0 && idx > 0) {
+                    setModalState(() => _selectedFilter = filters[idx - 1]);
+                    setState(() {});
+                  }
+                },
+                child: ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+                  shrinkWrap: true,
+                  itemCount: filtered.length,
+                  itemBuilder: (_, idx) => _buildContactCard(
+                    filtered[idx],
+                    onAfterAction: () => setModalState(() {}),
+                  ),
                 ),
               ),
             ),

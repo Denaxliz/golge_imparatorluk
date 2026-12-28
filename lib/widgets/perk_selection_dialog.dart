@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../services/perk_service.dart';
+import 'tactile_card.dart';
 import '../services/rank_service.dart';
 
 /// Oyuncu yeni bir rütbeye yükseldiğinde 2 kalıcı yetenekten birini
@@ -111,7 +112,10 @@ class PerkSelectionDialog extends StatelessWidget {
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        onTap: () => Navigator.of(context).pop(info.perk),
+        onTap: () {
+          AppHaptics.heavy();
+          Navigator.of(context).pop(info.perk);
+        },
         borderRadius: BorderRadius.circular(12),
         child: Ink(
           padding: const EdgeInsets.all(13),

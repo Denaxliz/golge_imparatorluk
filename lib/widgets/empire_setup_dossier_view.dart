@@ -9,9 +9,9 @@ import 'mode_locked_dialog.dart';
 import 'profile_photo_slots_section.dart';
 import 'tactile_card.dart';
 
-/// Yeni Oyun / Profil Kurulumu ekranının iki sütunlu, modern "İmparatorluk Dosyası"
-/// görünümü. Geniş ekranlarda yan yana 2 sütun, dar ekranlarda alt alta akış kullanır.
-class EmpireSetupDossierView extends StatelessWidget {
+/// Yeni Oyun / Profil Kurulumu ekranının 3 adımlı, sağa-sola kaydırılabilir
+/// modern "İmparatorluk Dosyası" sihirbazı (wizard).
+class EmpireSetupDossierView extends StatefulWidget {
   final TextEditingController fullNameController;
   final TextEditingController codenameController;
   final int selectedAvatarIndex;
@@ -66,62 +66,356 @@ class EmpireSetupDossierView extends StatelessWidget {
   });
 
   @override
+  State<EmpireSetupDossierView> createState() => _EmpireSetupDossierViewState();
+}
+
+class _EmpireSetupDossierViewState extends State<EmpireSetupDossierView> {
+  static const int _totalSteps = 3;
+  late final PageController _pageController;
+  int _currentStep = 0;
+
+  TextEditingController get fullNameController => widget.fullNameController;
+  TextEditingController get codenameController => widget.codenameController;
+  int get selectedAvatarIndex => widget.selectedAvatarIndex;
+  List<IconData> get avatarIcons => widget.avatarIcons;
+  List<Color> get avatarColors => widget.avatarColors;
+  Uint8List? get primaryPhotoBytes => widget.primaryPhotoBytes;
+  List<ProfilePhotoSlotModel> get photoSlots => widget.photoSlots;
+  bool get isPhotoBusy => widget.isPhotoBusy;
+  StartingScenario get selectedScenario => widget.selectedScenario;
+  GameMode get selectedMode => widget.selectedMode;
+  GameDifficulty get selectedDifficulty => widget.selectedDifficulty;
+  ModeUnlockProgress get modeUnlockProgress => widget.modeUnlockProgress;
+  bool get isVip => widget.isVip;
+  VoidCallback? get onOpenVipStore => widget.onOpenVipStore;
+  AppLanguage get activeLanguage => widget.activeLanguage;
+  ValueChanged<int> get onAvatarSelected => widget.onAvatarSelected;
+  void Function(int slotIndex) get onPickPhoto => widget.onPickPhoto;
+  void Function(int slotIndex) get onDeletePhoto => widget.onDeletePhoto;
+  VoidCallback get onLockExpired => widget.onLockExpired;
+  ValueChanged<StartingScenario> get onScenarioSelected =>
+      widget.onScenarioSelected;
+  ValueChanged<GameMode> get onModeSelected => widget.onModeSelected;
+  ValueChanged<GameDifficulty>? get onDifficultySelected =>
+      widget.onDifficultySelected;
+  ValueChanged<AppLanguage> get onLanguageChanged => widget.onLanguageChanged;
+  VoidCallback get onStartGame => widget.onStartGame;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: _currentStep);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _goToStep(int step) {
+    final target = step.clamp(0, _totalSteps - 1);
+    AppHaptics.selection();
+    setState(() => _currentStep = target);
+    if (_pageController.hasClients) {
+      _pageController.animateToPage(
+        target,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final loc = LocalizationService.instance;
+    final en = loc.isEnglish;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 880;
         final isMedium = constraints.maxWidth >= 560;
+        final hPad = isWide ? 24.0 : 12.0;
 
-        return SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: isWide ? 24 : 14,
-            vertical: 14,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildDossierHeader(loc, isMedium: isMedium),
-                  const SizedBox(height: 16),
-                  if (isWide)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 5,
-                          child: _buildLeftIdentityColumn(),
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Üst Başlık & Adım Göstergesi (Sabit)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildDossierHeader(loc, isMedium: isMedium),
+                      const SizedBox(height: 10),
+                      _buildStepIndicator(en),
+                      const SizedBox(height: 10),
+                    ],
+                  ),
+                ),
+
+                // Orta Alan: Parmakla sağa-sola kaydırılabilir 3 adımlı PageView
+                Expanded(
+                  child: PageView(
+                    controller: _pageController,
+                    physics: const BouncingScrollPhysics(),
+                    onPageChanged: (index) {
+                      if (_currentStep != index) {
+                        setState(() => _currentStep = index);
+                      }
+                    },
+                    children: [
+                      // Adım 1: Kimlik & Dosya
+                      SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(hPad, 2, hPad, 14),
+                        physics: const BouncingScrollPhysics(),
+                        child: _buildLeftIdentityColumn(),
+                      ),
+                      // Adım 2: Senaryo Seçimi
+                      SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(hPad, 2, hPad, 14),
+                        physics: const BouncingScrollPhysics(),
+                        child: _buildScenarioStepSection(
+                          useThreeColumns: isMedium,
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          flex: 7,
-                          child: _buildRightStrategyColumn(
-                            context,
-                            useThreeColumns: true,
-                          ),
+                      ),
+                      // Adım 3: Mod & Zorluk
+                      SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(hPad, 2, hPad, 14),
+                        physics: const BouncingScrollPhysics(),
+                        child: _buildModeAndDifficultyStepSection(
+                          context,
+                          useTwoColumns: isMedium,
                         ),
-                      ],
-                    )
-                  else ...[
-                    _buildLeftIdentityColumn(),
-                    const SizedBox(height: 16),
-                    _buildRightStrategyColumn(
-                      context,
-                      useThreeColumns: isMedium,
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  _buildStartActionArea(loc),
-                  const SizedBox(height: 12),
-                ],
-              ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Alt Sabit Navigasyon Barı (Geri / İleri / Oyuna Başla)
+                _buildWizardBottomBar(loc, hPad: hPad),
+              ],
             ),
           ),
         );
       },
+    );
+  }
+
+  /// Tıklanabilir 1 - 2 - 3 Adım Göstergesi (Step Indicator)
+  Widget _buildStepIndicator(bool en) {
+    final labels = en
+        ? const ['Identity & Dossier', 'Scenario', 'Mode & Difficulty']
+        : const ['Kimlik & Dosya', 'Senaryo Seçimi', 'Mod & Zorluk'];
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFF10141F),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFFD4AF37).withValues(alpha: 0.28),
+        ),
+      ),
+      child: Row(
+        children: [
+          for (int i = 0; i < _totalSteps; i++) ...[
+            Expanded(
+              child: _buildStepItem(
+                index: i,
+                label: labels[i],
+              ),
+            ),
+            if (i < _totalSteps - 1)
+              Container(
+                width: 18,
+                height: 2,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: i < _currentStep
+                      ? const Color(0xFFD4AF37)
+                      : const Color(0xFF283145),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStepItem({
+    required int index,
+    required String label,
+  }) {
+    final isCompleted = index < _currentStep;
+    final isActive = index == _currentStep;
+    const gold = Color(0xFFD4AF37);
+
+    return InkWell(
+      onTap: () => _goToStep(index),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isCompleted
+                    ? gold
+                    : (isActive
+                        ? gold.withValues(alpha: 0.20)
+                        : const Color(0xFF161C29)),
+                border: Border.all(
+                  color: (isCompleted || isActive)
+                      ? gold
+                      : const Color(0xFF2F394F),
+                  width: isActive ? 1.8 : 1.1,
+                ),
+                boxShadow: isActive
+                    ? [
+                        BoxShadow(
+                          color: gold.withValues(alpha: 0.30),
+                          blurRadius: 8,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Center(
+                child: isCompleted
+                    ? const Icon(
+                        Icons.check_rounded,
+                        size: 15,
+                        color: Colors.black,
+                      )
+                    : Text(
+                        '${index + 1}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w900,
+                          color: isActive ? gold : Colors.white54,
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 9.8,
+                  fontWeight: (isActive || isCompleted)
+                      ? FontWeight.w800
+                      : FontWeight.w600,
+                  color: isCompleted
+                      ? gold
+                      : (isActive ? Colors.white : Colors.white54),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Alttaki Sabit Navigasyon Barı
+  Widget _buildWizardBottomBar(
+    LocalizationService loc, {
+    required double hPad,
+  }) {
+    final en = loc.isEnglish;
+    final isFirst = _currentStep == 0;
+    final isLast = _currentStep == _totalSteps - 1;
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 12),
+        decoration: const BoxDecoration(
+          color: Color(0xFF0B0F17),
+          border: Border(
+            top: BorderSide(color: Color(0xFF232B3C)),
+          ),
+        ),
+        child: Row(
+          children: [
+            if (!isFirst) ...[
+              Expanded(
+                flex: isLast ? 4 : 5,
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _goToStep(_currentStep - 1),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white70,
+                      backgroundColor: const Color(0xFF121722),
+                      side: const BorderSide(color: Color(0xFF333E54)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: Text(
+                      en ? 'BACK' : 'GERİ',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              flex: isLast ? 6 : 5,
+              child: isLast
+                  ? _buildStartActionArea(loc)
+                  : SizedBox(
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: () => _goToStep(_currentStep + 1),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFD4AF37),
+                          foregroundColor: Colors.black,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              en ? 'NEXT' : 'İLERİ',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.4,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(Icons.arrow_forward_rounded, size: 19),
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -504,11 +798,8 @@ class EmpireSetupDossierView extends StatelessWidget {
     );
   }
 
-  /// 2B. SAĞ SÜTUN — BAŞLANGIÇ SENARYOSU & ZORLUK
-  Widget _buildRightStrategyColumn(
-    BuildContext context, {
-    required bool useThreeColumns,
-  }) {
+  /// ADIM 2 — BAŞLANGIÇ SENARYOSU SEÇ
+  Widget _buildScenarioStepSection({required bool useThreeColumns}) {
     final loc = LocalizationService.instance;
     return Container(
       padding: const EdgeInsets.all(15),
@@ -520,7 +811,6 @@ class EmpireSetupDossierView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Bölüm 1: BAŞLANGIÇ SENARYOSU SEÇ
           Row(
             children: [
               const Icon(
@@ -566,10 +856,27 @@ class EmpireSetupDossierView extends StatelessWidget {
                 ],
               ],
             ),
+        ],
+      ),
+    );
+  }
 
-          const SizedBox(height: 18),
-
-          // Bölüm 2: ZORLUK / OYUN MODU SEÇ
+  /// ADIM 3 — ZORLUK / OYUN MODU SEÇ
+  Widget _buildModeAndDifficultyStepSection(
+    BuildContext context, {
+    required bool useTwoColumns,
+  }) {
+    final loc = LocalizationService.instance;
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: const Color(0xFF121620),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF262E40)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Row(
             children: [
               const Icon(
@@ -590,7 +897,7 @@ class EmpireSetupDossierView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          if (useThreeColumns)
+          if (useTwoColumns)
             Column(
               children: [
                 IntrinsicHeight(
@@ -1119,41 +1426,39 @@ class EmpireSetupDossierView extends StatelessWidget {
 
   /// 3. ALT AKSİYON ALANI — ALTIN PARLAMALI "OYUNA BAŞLA" BUTONU
   Widget _buildStartActionArea(LocalizationService loc) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(13),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFD4AF37).withValues(alpha: 0.35),
-                blurRadius: 20,
-                spreadRadius: 1,
-              ),
-            ],
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFD4AF37).withValues(alpha: 0.32),
+            blurRadius: 16,
+            spreadRadius: 0.5,
           ),
-          child: SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              onPressed: onStartGame,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFD4AF37),
-                foregroundColor: Colors.black,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                elevation: 0,
-              ),
-              icon: const Icon(Icons.play_arrow_rounded, size: 22),
-              label: Text(
-                loc.t('start_game'),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.8,
-                ),
+        ],
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        height: 48,
+        child: ElevatedButton.icon(
+          onPressed: onStartGame,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFD4AF37),
+            foregroundColor: Colors.black,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            elevation: 0,
+          ),
+          icon: const Icon(Icons.play_arrow_rounded, size: 21),
+          label: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              loc.t('start_game'),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.4,
               ),
             ),
           ),

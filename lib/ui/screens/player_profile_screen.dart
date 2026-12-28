@@ -19,6 +19,7 @@ import '../../services/perk_service.dart';
 import '../../services/photo_moderation_service.dart';
 import '../../services/rank_service.dart';
 import '../../widgets/achievements_section.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../../widgets/event_log_section.dart';
 import '../../widgets/profile_photo_slots_section.dart';
 import '../../widgets/save_backup_section.dart';
@@ -60,6 +61,14 @@ class PlayerProfileScreen extends StatefulWidget {
   final bool musicEnabled;
   final bool isVip;
   final VoidCallback? onOpenVipStore;
+  final int shadowCoins;
+  final int Function()? getShadowCoins;
+  final VoidCallback? onOpenCoinStore;
+  final Future<bool> Function(int cost)? onSpendCoins;
+  final int remainingFreeNameChanges;
+  final int maxFreeNameChanges;
+  final int Function()? getRemainingFreeNameChanges;
+  final Future<void> Function()? onConsumeFreeNameChange;
   final LegacyModel legacy;
   final Set<String> ownedAuctionItemIds;
   final VoidCallback? onAscendNewGeneration;
@@ -103,6 +112,14 @@ class PlayerProfileScreen extends StatefulWidget {
     this.musicEnabled = true,
     this.isVip = false,
     this.onOpenVipStore,
+    this.shadowCoins = 0,
+    this.getShadowCoins,
+    this.onOpenCoinStore,
+    this.onSpendCoins,
+    this.remainingFreeNameChanges = 1,
+    this.maxFreeNameChanges = 1,
+    this.getRemainingFreeNameChanges,
+    this.onConsumeFreeNameChange,
     this.legacy = const LegacyModel(),
     this.ownedAuctionItemIds = const {},
     this.onAscendNewGeneration,
@@ -135,7 +152,12 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
   late AppLanguage _language;
   late Set<String> _claimedAchievementIds;
   final Set<String> _claimingAchievementIds = <String>{};
+  late String _lastSavedFullName;
+  late String _lastSavedCodename;
+  late int _remainingFreeNameChanges;
+  late int _shadowCoins;
   bool _isPhotoBusy = false;
+  bool _isSavingIdentity = false;
 
   @override
   void initState() {
@@ -146,6 +168,11 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     _codenameController = TextEditingController(
       text: widget.initialProfile?.codename ?? '',
     );
+    _lastSavedFullName = _fullNameController.text.trim();
+    _lastSavedCodename = _codenameController.text.trim();
+    _remainingFreeNameChanges = widget.getRemainingFreeNameChanges?.call() ??
+        widget.remainingFreeNameChanges;
+    _shadowCoins = widget.getShadowCoins?.call() ?? widget.shadowCoins;
     _selectedAvatar = (widget.initialProfile?.avatarIndex ?? 0)
         .clamp(0, ProfileScreen.avatarIcons.length - 1);
     _photoSlots = widget.initialPhotoSlots != null
@@ -245,22 +272,123 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     _showToast('${slotIndex + 1}. slot temizlendi (24 saat kilit).');
   }
 
-  void _saveIdentity() {
+  Future<void> _saveIdentity() async {
+    if (_isSavingIdentity) return;
+    final en = LocalizationService.instance.isEnglish;
     final fullName = _fullNameController.text.trim();
     final codename = _codenameController.text.trim();
     if (fullName.isEmpty || codename.isEmpty) {
-      _showToast('Ad Soyad ve Mahlas boş bırakılamaz.');
+      _showToast(
+        en
+            ? 'Full Name and Codename cannot be empty.'
+            : 'Ad Soyad ve Mahlas boş bırakılamaz.',
+      );
       return;
     }
-    AppHaptics.medium();
-    widget.onSave(
-      PlayerProfileModel(
-        fullName: fullName,
-        codename: codename,
-        avatarIndex: _selectedAvatar,
-      ),
-    );
-    setState(() {});
+
+    final nameChanged =
+        fullName != _lastSavedFullName || codename != _lastSavedCodename;
+
+    if (!nameChanged) {
+      AppHaptics.medium();
+      widget.onSave(
+        PlayerProfileModel(
+          fullName: fullName,
+          codename: codename,
+          avatarIndex: _selectedAvatar,
+        ),
+      );
+      setState(() {});
+      return;
+    }
+
+    final remainingFree = widget.getRemainingFreeNameChanges?.call() ??
+        _remainingFreeNameChanges;
+    final currentCoins = widget.getShadowCoins?.call() ?? _shadowCoins;
+    const coinCost = 5000;
+
+    _isSavingIdentity = true;
+    try {
+      if (remainingFree > 0) {
+        final ok = await showActionConfirmDialog(
+          context,
+          title: en ? 'Confirm Identity Change' : 'Kimlik Değişikliği Onayı',
+          description: en
+              ? 'Are you sure? This change will use your free allowance for this month.'
+              : 'Emin misiniz? Bu değişiklik bu ayki ücretsiz hakkınızı kullanacaktır.',
+          effectSummary: en
+              ? 'Remaining free changes after this: ${remainingFree - 1}/${widget.maxFreeNameChanges}'
+              : 'Bu işlemden sonra kalan ücretsiz hak: ${remainingFree - 1}/${widget.maxFreeNameChanges}',
+          confirmLabel: en ? 'Confirm' : 'Onayla',
+          cancelLabel: en ? 'Cancel' : 'Vazgeç',
+        );
+        if (!ok || !mounted) return;
+        await widget.onConsumeFreeNameChange?.call();
+        if (!mounted) return;
+        setState(() {
+          _remainingFreeNameChanges =
+              (remainingFree - 1).clamp(0, widget.maxFreeNameChanges);
+          _lastSavedFullName = fullName;
+          _lastSavedCodename = codename;
+        });
+      } else {
+        final ok = await showActionConfirmDialog(
+          context,
+          title: en
+              ? 'Paid Identity Change'
+              : 'Ücretli Kimlik Değişikliği',
+          description: en
+              ? '5,000 Coins will be spent for this change. Do you confirm?'
+              : 'Bu değişiklik için 5.000 Coin harcanacaktır. Onaylıyor musunuz?',
+          effectSummary: en
+              ? 'Current balance: $currentCoins Coin'
+              : 'Mevcut bakiye: $currentCoins Coin',
+          confirmLabel: en ? 'Pay 5,000 Coin' : '5.000 Coin Öde',
+          cancelLabel: en ? 'Cancel' : 'Vazgeç',
+        );
+        if (!ok || !mounted) return;
+
+        final freshCoins = widget.getShadowCoins?.call() ?? _shadowCoins;
+        if (freshCoins < coinCost) {
+          _showToast(
+            en
+                ? 'Insufficient Coin! You can buy a Starter Pouch (5,000 Coin).'
+                : 'Yetersiz Coin! Başlangıç Kesesi (5.000 Coin) alabilirsiniz.',
+          );
+          widget.onOpenCoinStore?.call();
+          return;
+        }
+
+        final paid = await widget.onSpendCoins?.call(coinCost) ?? false;
+        if (!paid || !mounted) {
+          _showToast(
+            en
+                ? 'Insufficient Coin! You can buy a Starter Pouch (5,000 Coin).'
+                : 'Yetersiz Coin! Başlangıç Kesesi (5.000 Coin) alabilirsiniz.',
+          );
+          widget.onOpenCoinStore?.call();
+          return;
+        }
+        setState(() {
+          _shadowCoins =
+              widget.getShadowCoins?.call() ?? (freshCoins - coinCost);
+          _lastSavedFullName = fullName;
+          _lastSavedCodename = codename;
+        });
+      }
+
+      AppHaptics.medium();
+      widget.onSave(
+        PlayerProfileModel(
+          fullName: fullName,
+          codename: codename,
+          avatarIndex: _selectedAvatar,
+        ),
+      );
+      if (mounted) setState(() {});
+    } finally {
+      _isSavingIdentity = false;
+    }
   }
 
   void _showToast(String msg) {
@@ -640,24 +768,74 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _remainingFreeNameChanges > 0
+                              ? (en
+                                  ? 'Free changes this month: $_remainingFreeNameChanges/${widget.maxFreeNameChanges}'
+                                  : 'Bu ay ücretsiz hak: $_remainingFreeNameChanges/${widget.maxFreeNameChanges}')
+                              : (en
+                                  ? 'No free changes left • Cost: 5,000 Coin'
+                                  : 'Ücretsiz hak doldu • Ücret: 5.000 Coin'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10.2,
+                            fontWeight: FontWeight.w700,
+                            color: _remainingFreeNameChanges > 0
+                                ? const Color(0xFF4ADE80)
+                                : const Color(0xFFF59E0B),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Coin: ${widget.getShadowCoins?.call() ?? _shadowCoins}',
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFD4AF37),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   SizedBox(
                     height: 38,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFD4AF37),
+                        backgroundColor: _remainingFreeNameChanges > 0
+                            ? const Color(0xFFD4AF37)
+                            : const Color(0xFFF59E0B),
                         foregroundColor: Colors.black,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(9),
                         ),
                       ),
-                      onPressed: _saveIdentity,
-                      icon: const Icon(Icons.save_rounded, size: 16),
-                      label: Text(
-                        en ? 'Save Identity' : 'Kimliği Kaydet',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
+                      onPressed: _isSavingIdentity ? null : _saveIdentity,
+                      icon: Icon(
+                        _remainingFreeNameChanges > 0
+                            ? Icons.save_rounded
+                            : Icons.monetization_on_rounded,
+                        size: 16,
+                      ),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _remainingFreeNameChanges > 0
+                              ? (en ? 'Save Identity' : 'Kimliği Kaydet')
+                              : (en
+                                  ? 'Save Identity • 5,000 Coin'
+                                  : 'Kimliği Kaydet • 5.000 Coin'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
                     ),

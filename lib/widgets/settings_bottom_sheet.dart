@@ -263,6 +263,9 @@ class _SettingsBottomSheetState extends State<SettingsBottomSheet> {
                             onChanged: (v) async {
                               setState(() => _hapticsEnabled = v);
                               await widget.onHapticsChanged(v);
+                              if (v) {
+                                AppHaptics.medium();
+                              }
                             },
                           ),
                         ],

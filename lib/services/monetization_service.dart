@@ -2,24 +2,70 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Ödüllü reklam (Rewarded Ad) ve tek seferlik VIP / Destekçi Paketi altyapısı.
+/// Ödüllü reklam (Rewarded Ad), Aylık takvim bazlı VIP ve Gölge Coin altyapısı.
 ///
 /// İleride mobil için Google AdMob (`google_mobile_ads`) veya Web için
 /// AdSense / H5 Games Ads SDK entegrasyonu yalnızca `showRewardedAd` içindeki
 /// reklam oynatma adımını değiştirerek doğrudan bağlanabilir.
 class MonetizationService {
   static const String _vipKey = 'golge_imparatorluk_is_vip_v1';
+  static const String _vipExpiryKey = 'vipExpiryDateIso';
   static const String _dailyCountKey = 'golge_imparatorluk_daily_ad_count_v1';
   static const String _dailyDateKey = 'golge_imparatorluk_daily_ad_date_v1';
   static const String _shadowCoinsKey = 'golge_imparatorluk_shadow_coins_v1';
+  static const String _nameChangeMonthKey =
+      'golge_imparatorluk_name_change_month_v1';
+  static const String _nameChangeUsedKey =
+      'golge_imparatorluk_name_change_used_v1';
+
+  static const int identityChangeCoinCost = 5000;
 
   bool _isVip = false;
+  DateTime? _vipExpiryDate;
   int _dailyAdRewardCount = 0;
   int _shadowCoins = 0;
+  String _nameChangeMonth = '';
+  int _nameChangeUsedCount = 0;
 
-  bool get isVip => _isVip;
+  bool get isVip {
+    if (!_isVip) return false;
+    if (_vipExpiryDate != null && !DateTime.now().isBefore(_vipExpiryDate!)) {
+      return false;
+    }
+    return true;
+  }
+
+  DateTime? get vipExpiryDate => isVip ? _vipExpiryDate : null;
+
+  int get remainingVipDays {
+    final expiry = vipExpiryDate;
+    if (expiry == null) return 0;
+    final diff = expiry.difference(DateTime.now());
+    if (diff.inSeconds <= 0) return 0;
+    return (diff.inHours / 24).ceil().clamp(1, 365);
+  }
+
+  String get formattedVipExpiryDate {
+    final expiry = vipExpiryDate;
+    if (expiry == null) return '-';
+    final d = expiry.day.toString().padLeft(2, '0');
+    final m = expiry.month.toString().padLeft(2, '0');
+    return '$d.$m.${expiry.year}';
+  }
+
   int get dailyAdRewardCount => _dailyAdRewardCount;
   int get shadowCoins => _shadowCoins;
+
+  int get maxFreeIdentityChangesPerMonth => isVip ? 2 : 1;
+
+  int get usedFreeIdentityChangesThisMonth =>
+      _nameChangeMonth == _currentMonthKey() ? _nameChangeUsedCount : 0;
+
+  int get remainingFreeIdentityChanges {
+    final rem =
+        maxFreeIdentityChangesPerMonth - usedFreeIdentityChangesThisMonth;
+    return rem.clamp(0, maxFreeIdentityChangesPerMonth);
+  }
 
   String _todayKey() {
     final now = DateTime.now();
@@ -28,11 +74,39 @@ class MonetizationService {
     return '${now.year}-$m-$d';
   }
 
-  /// Kayıtlı VIP durumunu, günlük reklam sayacını ve hesap geneli Gölge Coin bakiyesini yükler.
+  String _currentMonthKey() {
+    final now = DateTime.now();
+    final m = now.month.toString().padLeft(2, '0');
+    return '${now.year}-$m';
+  }
+
+  /// Kayıtlı VIP durumunu, bitiş tarihini, günlük reklam sayacını, aylık
+  /// kimlik değişikliği hakkını ve hesap geneli Gölge Coin bakiyesini yükler.
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _isVip = prefs.getBool(_vipKey) ?? false;
+    final expiryIso = prefs.getString(_vipExpiryKey);
+    if (expiryIso != null && expiryIso.isNotEmpty) {
+      _vipExpiryDate = DateTime.tryParse(expiryIso);
+    } else {
+      _vipExpiryDate = null;
+    }
+    await refreshVipExpiry(prefs: prefs);
+
     _shadowCoins = (prefs.getInt(_shadowCoinsKey) ?? 0).clamp(0, 999999999);
+
+    final savedMonth = prefs.getString(_nameChangeMonthKey);
+    final currentMonth = _currentMonthKey();
+    if (savedMonth == currentMonth) {
+      _nameChangeMonth = currentMonth;
+      _nameChangeUsedCount =
+          (prefs.getInt(_nameChangeUsedKey) ?? 0).clamp(0, 999);
+    } else {
+      _nameChangeMonth = currentMonth;
+      _nameChangeUsedCount = 0;
+      await prefs.setString(_nameChangeMonthKey, currentMonth);
+      await prefs.setInt(_nameChangeUsedKey, 0);
+    }
 
     final savedDate = prefs.getString(_dailyDateKey);
     final today = _todayKey();
@@ -45,13 +119,51 @@ class MonetizationService {
     }
   }
 
-  /// VIP durumunu tüm kayıt slotlarında geçerli olacak şekilde kaydeder.
-  /// İleride mağaza ödeme doğrulaması (`in_app_purchase` / Shopier / itch.io anahtarı)
-  /// tamamlandığında bu metot `true` ile çağrılır.
-  Future<void> setVip(bool enabled) async {
-    _isVip = enabled;
+  /// Mevcut tarih `vipExpiryDateIso` tarihini geçtiyse VIP'yi otomatik pasife çeker.
+  Future<bool> refreshVipExpiry({SharedPreferences? prefs}) async {
+    final store = prefs ?? await SharedPreferences.getInstance();
+    if (_isVip &&
+        _vipExpiryDate != null &&
+        !DateTime.now().isBefore(_vipExpiryDate!)) {
+      _isVip = false;
+      _vipExpiryDate = null;
+      await store.setBool(_vipKey, false);
+      await store.remove(_vipExpiryKey);
+    }
+    return isVip;
+  }
+
+  /// Bu ay kullanılan ücretsiz isim/mahlas değişikliği hakkını 1 artırır.
+  Future<void> consumeFreeIdentityChange() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_vipKey, enabled);
+    final currentMonth = _currentMonthKey();
+    if (_nameChangeMonth != currentMonth) {
+      _nameChangeMonth = currentMonth;
+      _nameChangeUsedCount = 0;
+    }
+    _nameChangeUsedCount++;
+    await prefs.setString(_nameChangeMonthKey, currentMonth);
+    await prefs.setInt(_nameChangeUsedKey, _nameChangeUsedCount);
+  }
+
+  /// Aylık VIP durumunu tüm kayıt slotlarında geçerli olacak şekilde kaydeder.
+  /// Aktif edildiğinde bulunduğumuz ayın gerçek gün sayısı (`DateTime(y, m + 1, 0).day`)
+  /// eklenerek `vipExpiryDateIso` olarak kaydedilir.
+  Future<void> setVip(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (enabled) {
+      final now = DateTime.now();
+      final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+      _isVip = true;
+      _vipExpiryDate = now.add(Duration(days: daysInMonth));
+      await prefs.setBool(_vipKey, true);
+      await prefs.setString(_vipExpiryKey, _vipExpiryDate!.toIso8601String());
+    } else {
+      _isVip = false;
+      _vipExpiryDate = null;
+      await prefs.setBool(_vipKey, false);
+      await prefs.remove(_vipExpiryKey);
+    }
   }
 
   /// Seçilen Gölge Coin paketini hesap geneli bakiyeye ekler (tüm kayıt slotlarında ortaktır).

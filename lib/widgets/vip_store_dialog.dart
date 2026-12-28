@@ -1,18 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Tek seferlik VIP / Reklamsız Destekçi Paketi penceresi.
+/// Aylık takvim bazlı VIP / Reklamsız Destekçi Paketi penceresi.
 ///
 /// NOT: İleride gerçek mağaza ödeme akışı (mobil için `in_app_purchase`,
 /// web için Shopier / itch.io lisans anahtarı doğrulaması) bu penceredeki
-/// "VIP Aktifleştir" butonuna bağlanacaktır.
+/// "Aylık VIP Aktifleştir" butonuna bağlanacaktır.
 class VipStoreDialog extends StatelessWidget {
   final bool isVip;
   final int dailyAdRewardCount;
+  final int remainingDays;
+  final String? expiryDateText;
 
   const VipStoreDialog({
     super.key,
     required this.isVip,
     required this.dailyAdRewardCount,
+    this.remainingDays = 0,
+    this.expiryDateText,
   });
 
   /// Kullanıcı VIP durumunu değiştirdiyse yeni `bool` değerini, kapattıysa `null` döner.
@@ -20,6 +24,8 @@ class VipStoreDialog extends StatelessWidget {
     BuildContext context, {
     required bool isVip,
     required int dailyAdRewardCount,
+    int remainingDays = 0,
+    String? expiryDateText,
   }) {
     return showDialog<bool>(
       context: context,
@@ -27,6 +33,8 @@ class VipStoreDialog extends StatelessWidget {
       builder: (_) => VipStoreDialog(
         isVip: isVip,
         dailyAdRewardCount: dailyAdRewardCount,
+        remainingDays: remainingDays,
+        expiryDateText: expiryDateText,
       ),
     );
   }
@@ -74,7 +82,7 @@ class VipStoreDialog extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'VIP / DESTEKÇİ PAKETİ',
+                          'AYLIK VIP ÜYELİK',
                           style: TextStyle(
                             fontSize: 13,
                             letterSpacing: 1.1,
@@ -84,8 +92,8 @@ class VipStoreDialog extends StatelessWidget {
                         ),
                         Text(
                           isVip
-                              ? 'Aktif Durum: VIP ÜYE • Reklamsız Deneyim'
-                              : 'Tek seferlik yükseltme • Reklamsız & Altın Tema',
+                              ? 'Aktif Durum: Aylık VIP Üye • Reklamsız Deneyim'
+                              : 'Aylık VIP Üyelik • Reklamsız & Altın Tema',
                           style: TextStyle(
                             fontSize: 10.5,
                             color: isVip
@@ -127,6 +135,54 @@ class VipStoreDialog extends StatelessWidget {
                   ),
                 ],
               ),
+              if (isVip) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF12261F),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFF4ADE80).withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_month_rounded,
+                            size: 16,
+                            color: Color(0xFF4ADE80),
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            'Kalan Süre: $remainingDays gün',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF86EFAC),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (expiryDateText != null && expiryDateText!.isNotEmpty)
+                        Text(
+                          'Bitiş: $expiryDateText',
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10.2,
+                            color: Colors.white70,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
 
               // Avantaj Listesi
@@ -141,7 +197,7 @@ class VipStoreDialog extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'TEK SEFERLİK VIP AVANTAJLARI',
+                      'AYLIK VIP AVANTAJLARI',
                       style: TextStyle(
                         fontSize: 9.5,
                         letterSpacing: 1.1,
@@ -157,9 +213,15 @@ class VipStoreDialog extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     _perkRow(
+                      Icons.badge_outlined,
+                      '+1 Ek Ücretsiz İsim/Mahlas Değişikliği',
+                      'Standart ayda 1 hak yerine VIP ile ayda 2 ücretsiz kimlik değişikliği hakkı.',
+                    ),
+                    const SizedBox(height: 8),
+                    _perkRow(
                       Icons.verified_rounded,
                       'Tüm Kayıt Slotlarında VIP Rozeti',
-                      'Üst durum panelinde ve Profil ekranında kalıcı altın VIP rozeti.',
+                      'Üst durum panelinde ve Profil ekranında altın VIP rozeti.',
                     ),
                     const SizedBox(height: 8),
                     _perkRow(
@@ -230,11 +292,11 @@ class VipStoreDialog extends StatelessWidget {
                   onPressed: () => Navigator.of(context).pop(true),
                   icon: const Icon(Icons.workspace_premium_rounded, size: 17),
                   label: const Text(
-                    'VIP AKTİFLEŞTİR (TEST MODU)',
+                    'AYLIK VIP AKTİFLEŞTİR / YENİLE',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 0.6,
+                      letterSpacing: 0.5,
                     ),
                   ),
                 )

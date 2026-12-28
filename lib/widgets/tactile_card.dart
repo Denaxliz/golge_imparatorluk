@@ -27,7 +27,7 @@ class AppHaptics {
       await prefs.setBool(_prefKey, value);
     } catch (_) {}
     if (value) {
-      light();
+      medium();
     }
   }
 
@@ -42,6 +42,13 @@ class AppHaptics {
     if (kIsWeb || !_enabled) return;
     try {
       HapticFeedback.mediumImpact();
+    } catch (_) {}
+  }
+
+  static void heavy() {
+    if (kIsWeb || !_enabled) return;
+    try {
+      HapticFeedback.heavyImpact();
     } catch (_) {}
   }
 
