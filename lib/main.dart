@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
+import 'core/services/ad_service.dart';
 import 'core/utils/money_formatter.dart';
 import 'data/crisis_data.dart';
 import 'data/event_chains_seed.dart';
@@ -113,7 +115,17 @@ import 'widgets/vip_store_dialog.dart';
 import 'widgets/week_transition_overlay.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const GolgeImparatorlukApp());
+  unawaited(_initAdsSafely());
+}
+
+Future<void> _initAdsSafely() async {
+  try {
+    await AdService.instance.initialize();
+  } catch (e) {
+    debugPrint('AdService init error: $e');
+  }
 }
 
 class GolgeImparatorlukApp extends StatelessWidget {
@@ -3537,6 +3549,30 @@ class _MainGameShellState extends State<MainGameShell> {
     return owned;
   }
 
+  void _handleEmergencyFundReward(double amount) {
+    setState(() {
+      _balance += amount;
+      _recordEvent(
+        category: EventLogCategory.economy,
+        title: '[ACİL DESTEK FONU]',
+        detail:
+            'Ödüllü reklam izlenerek kasaya +${MoneyFormatter.formatTl(amount)} acil destek aktarıldı.',
+      );
+      _syncRankAndRegions();
+      _checkEndConditions();
+    });
+    _audioService.playReward();
+    _persistState();
+    if (mounted) {
+      FloatingFeedbackOverlay.show(
+        context,
+        text: '+${MoneyFormatter.formatTl(amount)} ACİL DESTEK!',
+        color: const Color(0xFF4ADE80),
+        icon: Icons.volunteer_activism_rounded,
+      );
+    }
+  }
+
   Future<void> _openShadowBank() async {
     _audioService.playClick();
     await _withModalBgm(
@@ -3561,6 +3597,7 @@ class _MainGameShellState extends State<MainGameShell> {
         onPayOffLegacyLoan: _handlePayOffLegacyLoan,
         onOffshoreTransfer: _handleOffshoreTransfer,
         onOpenCashflow: _openCashflowSheet,
+        onEmergencyFundEarned: _handleEmergencyFundReward,
       ),
     );
   }

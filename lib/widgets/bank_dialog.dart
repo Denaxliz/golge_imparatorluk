@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../core/services/ad_service.dart';
 import '../core/utils/money_formatter.dart';
 import '../data/models/region_model.dart';
 import '../models/bank_models.dart';
@@ -29,6 +30,7 @@ class BankDialog extends StatefulWidget {
   final bool Function() onPayOffLegacyLoan;
   final bool Function({required bool toDeposit}) onOffshoreTransfer;
   final VoidCallback? onOpenCashflow;
+  final void Function(double amount)? onEmergencyFundEarned;
 
   const BankDialog({
     super.key,
@@ -50,6 +52,7 @@ class BankDialog extends StatefulWidget {
     required this.onPayOffLegacyLoan,
     required this.onOffshoreTransfer,
     this.onOpenCashflow,
+    this.onEmergencyFundEarned,
   });
 
   static Future<void> show(
@@ -74,6 +77,7 @@ class BankDialog extends StatefulWidget {
     required bool Function() onPayOffLegacyLoan,
     required bool Function({required bool toDeposit}) onOffshoreTransfer,
     VoidCallback? onOpenCashflow,
+    void Function(double amount)? onEmergencyFundEarned,
   }) {
     return showDialog<void>(
       context: context,
@@ -97,6 +101,7 @@ class BankDialog extends StatefulWidget {
         onPayOffLegacyLoan: onPayOffLegacyLoan,
         onOffshoreTransfer: onOffshoreTransfer,
         onOpenCashflow: onOpenCashflow,
+        onEmergencyFundEarned: onEmergencyFundEarned,
       ),
     );
   }
@@ -112,11 +117,203 @@ class _BankDialogState extends State<BankDialog> {
   late final PageController _pageController;
   double _selectedDepositAmount = 10000.0;
   String? _selectedCollateralId;
+  int _remainingAdRewards = AdService.maxDailyRewards;
+  bool _isAdBusy = false;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: _activeTab);
+    _refreshRemainingAdRewards();
+  }
+
+  Future<void> _refreshRemainingAdRewards() async {
+    final remaining = await AdService.instance.getRemainingDailyRewards();
+    if (!mounted) return;
+    setState(() => _remainingAdRewards = remaining);
+  }
+
+  static const double _emergencySupportReward = 2500.0;
+
+  double _computeEmergencySupportAmount(double balance) {
+    return _emergencySupportReward;
+  }
+
+  void _showBankSnackBar(String message, {required bool isError}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            message,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          backgroundColor:
+              isError ? const Color(0xFF7F1D1D) : const Color(0xFF14532D),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+  }
+
+  Future<void> _onWatchEmergencyAd(double balance) async {
+    if (_isAdBusy) return;
+    final remaining = await AdService.instance.getRemainingDailyRewards();
+    if (!mounted) return;
+
+    if (remaining <= 0) {
+      setState(() => _remainingAdRewards = 0);
+      _showBankSnackBar(
+        'Günlük acil destek limitiniz doldu (${AdService.maxDailyRewards}/${AdService.maxDailyRewards}). Yarın tekrar deneyin.',
+        isError: true,
+      );
+      return;
+    }
+
+    final rewardAmount = _computeEmergencySupportAmount(balance);
+    setState(() => _isAdBusy = true);
+
+    await AdService.instance.showRewardedAd(
+      onUserEarnedReward: () {
+        widget.onEmergencyFundEarned?.call(rewardAmount);
+        _refreshRemainingAdRewards();
+        if (mounted) {
+          setState(() => _isAdBusy = false);
+          _showBankSnackBar(
+            'Acil Destek Fonu: +${MoneyFormatter.formatTl(rewardAmount)} kasanıza eklendi!',
+            isError: false,
+          );
+        }
+      },
+      onError: (String errorMessage) {
+        _refreshRemainingAdRewards();
+        if (mounted) {
+          setState(() => _isAdBusy = false);
+          _showBankSnackBar(errorMessage, isError: true);
+        }
+      },
+    );
+  }
+
+  Widget _buildEmergencySupportCard(double balance) {
+    final limitReached = _remainingAdRewards <= 0;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: limitReached
+              ? const [Color(0xFF181C26), Color(0xFF141822)]
+              : const [Color(0xFF122620), Color(0xFF151C28)],
+        ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: limitReached
+              ? const Color(0xFF333C4F)
+              : const Color(0xFF4ADE80).withValues(alpha: 0.6),
+          width: 1.1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: (limitReached
+                          ? Colors.white24
+                          : const Color(0xFF4ADE80))
+                      .withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  Icons.play_circle_filled_rounded,
+                  size: 18,
+                  color:
+                      limitReached ? Colors.white38 : const Color(0xFF4ADE80),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Acil Destek Fonu (Reklam İzle)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.4,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Ödül: +2.500,00 TL',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 9.8,
+                        color: limitReached
+                            ? Colors.white38
+                            : const Color(0xFF86EFAC),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          SizedBox(
+            height: 34,
+            child: ElevatedButton.icon(
+              onPressed: _isAdBusy ? null : () => _onWatchEmergencyAd(balance),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: limitReached
+                    ? const Color(0xFF262E3D)
+                    : const Color(0xFF16A34A),
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFF262E3D),
+                disabledForegroundColor: Colors.white54,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              ),
+              icon: Icon(
+                limitReached
+                    ? Icons.hourglass_disabled_rounded
+                    : Icons.ondemand_video_rounded,
+                size: 15,
+              ),
+              label: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _isAdBusy
+                      ? 'Hazırlanıyor...'
+                      : limitReached
+                          ? 'Limit Doldu (0/${AdService.maxDailyRewards})'
+                          : 'Reklam İzle • +2.500,00 TL (Kalan: $_remainingAdRewards/${AdService.maxDailyRewards})',
+                  style: const TextStyle(
+                    fontSize: 10.6,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -474,6 +671,8 @@ class _BankDialogState extends State<BankDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.onEmergencyFundEarned != null)
+          _buildEmergencySupportCard(balance),
         Text(
           loc.t('bank_select_deposit_amount'),
           style: const TextStyle(
