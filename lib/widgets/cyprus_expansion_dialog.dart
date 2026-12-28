@@ -47,6 +47,7 @@ class _CyprusExpansionDialogState extends State<CyprusExpansionDialog>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   late Map<String, int> _levels;
+  bool _isProcessingAction = false;
 
   @override
   void initState() {
@@ -526,20 +527,26 @@ class _CyprusExpansionDialogState extends State<CyprusExpansionDialog>
                               borderRadius: BorderRadius.circular(9),
                             ),
                           ),
-                          onPressed: canAfford
+                          onPressed: canAfford && !_isProcessingAction
                               ? () async {
+                                  _isProcessingAction = true;
                                   AppHaptics.medium();
-                                  final ok =
-                                      await widget.onBuyOrUpgrade(facility);
-                                  if (ok && mounted) {
-                                    setState(() {
-                                      _levels[facility.id] =
-                                          ((_levels[facility.id] ?? 0) + 1)
-                                              .clamp(
-                                                1,
-                                                CyprusFacilityModel.maxLevel,
-                                              );
-                                    });
+                                  try {
+                                    final ok =
+                                        await widget.onBuyOrUpgrade(facility);
+                                    if (ok && mounted) {
+                                      setState(() {
+                                        _levels[facility.id] =
+                                            ((_levels[facility.id] ?? 0) + 1)
+                                                .clamp(
+                                                  1,
+                                                  CyprusFacilityModel.maxLevel,
+                                                );
+                                      });
+                                    }
+                                  } finally {
+                                    _isProcessingAction = false;
+                                    if (mounted) setState(() {});
                                   }
                                 }
                               : null,

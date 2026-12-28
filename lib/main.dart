@@ -3861,9 +3861,12 @@ class _MainGameShellState extends State<MainGameShell> {
     );
   }
 
+  bool _isProcessingCyprusAction = false;
+
   Future<bool> _handleBuyOrUpgradeCyprusFacility(
     CyprusFacilityModel facility,
   ) async {
+    if (_isProcessingCyprusAction) return false;
     if (_shadowNetwork < CyprusExpansionCatalog.requiredNetwork) {
       _showToast('Kıbrıs operasyonları için Gölge Ağı %70 gerekli!');
       return false;
@@ -3881,53 +3884,64 @@ class _MainGameShellState extends State<MainGameShell> {
       );
       return false;
     }
+    if (_actionPoints <= 0) {
+      _showToast('Bu hafta hamle hakkın bitti! Sağ üstten "Hafta Atla"ya bas.');
+      return false;
+    }
     final targetLevel = currentLevel + 1;
     final newIncome = facility.incomeAtLevel(targetLevel);
     final newUpkeep = facility.upkeepAtLevel(targetLevel);
-    final confirmed = await showConfirmActionDialog(
-      context,
-      title: isUpgrade
-          ? 'Kıbrıs Tesis Yükseltme Onayı'
-          : 'Kıbrıs Tesis Alım Onayı',
-      message: isUpgrade
-          ? '${facility.city.label} • ${facility.name} Sv.$targetLevel seviyesine yükseltilsin mi?'
-          : '${facility.city.label} • ${facility.name} satın alınsın mı?',
-      amountDelta: -cost,
-      currentBalance: _balance,
-      weeklyImpact:
-          'Gelir: +${MoneyFormatter.formatTl(newIncome)}/hf • Bakım: -${MoneyFormatter.formatTl(newUpkeep)}/hf • ${facility.bonusBadge}',
-      confirmLabel: isUpgrade ? 'Yükselt' : 'Satın Al',
-      accentColor: facility.city.accentColor,
-      icon: facility.fallbackIcon,
-    );
-    if (!mounted || !confirmed) return false;
-    if (_balance < cost) return false;
 
-    setState(() {
-      _balance = (_balance - cost).clamp(0.0, double.infinity);
-      _cyprusFacilityLevels = {
-        ..._cyprusFacilityLevels,
-        facility.id: targetLevel,
-      };
-      if (!isUpgrade) {
-        _shadowNetwork =
-            (_shadowNetwork + facility.networkGainOnBuy).clamp(0.0, 1.0);
-      }
-      final radarDelta = facility.radarImpactOnBuy >= 0
-          ? _scaledRadarDelta(facility.radarImpactOnBuy)
-          : facility.radarImpactOnBuy;
-      _radar = (_radar + radarDelta).clamp(0.0, 1.0);
-      _recordEvent(
-        category: EventLogCategory.property,
+    _isProcessingCyprusAction = true;
+    try {
+      final confirmed = await showConfirmActionDialog(
+        context,
         title: isUpgrade
-            ? 'Kıbrıs Yükseltme: ${facility.name} (Sv.$targetLevel)'
-            : 'Kıbrıs Yatırımı: ${facility.name}',
-        detail:
-            '${facility.city.fullLabel} • -${MoneyFormatter.formatTl(cost)} • ${facility.bonusBadge}',
+            ? 'Kıbrıs Tesis Yükseltme Onayı'
+            : 'Kıbrıs Tesis Alım Onayı',
+        message: isUpgrade
+            ? '${facility.city.label} • ${facility.name} Sv.$targetLevel seviyesine yükseltilsin mi? (1 AP)'
+            : '${facility.city.label} • ${facility.name} satın alınsın mı? (1 AP)',
+        amountDelta: -cost,
+        currentBalance: _balance,
+        weeklyImpact:
+            'Gelir: +${MoneyFormatter.formatTl(newIncome)}/hf • Bakım: -${MoneyFormatter.formatTl(newUpkeep)}/hf • ${facility.bonusBadge}',
+        confirmLabel: isUpgrade ? 'Yükselt' : 'Satın Al',
+        accentColor: facility.city.accentColor,
+        icon: facility.fallbackIcon,
       );
-      _recordEconomySnapshot();
-    });
-    _persistState();
+      if (!mounted || !confirmed) return false;
+      if (_balance < cost) return false;
+      if (!_consumeActionPoint()) return false;
+
+      setState(() {
+        _balance = (_balance - cost).clamp(0.0, double.infinity);
+        _cyprusFacilityLevels = {
+          ..._cyprusFacilityLevels,
+          facility.id: targetLevel,
+        };
+        if (!isUpgrade) {
+          _shadowNetwork =
+              (_shadowNetwork + facility.networkGainOnBuy).clamp(0.0, 1.0);
+        }
+        final radarDelta = facility.radarImpactOnBuy >= 0
+            ? _scaledRadarDelta(facility.radarImpactOnBuy)
+            : facility.radarImpactOnBuy;
+        _radar = (_radar + radarDelta).clamp(0.0, 1.0);
+        _recordEvent(
+          category: EventLogCategory.property,
+          title: isUpgrade
+              ? 'Kıbrıs Yükseltme: ${facility.name} (Sv.$targetLevel)'
+              : 'Kıbrıs Yatırımı: ${facility.name}',
+          detail:
+              '${facility.city.fullLabel} • -${MoneyFormatter.formatTl(cost)} • ${facility.bonusBadge}',
+        );
+        _recordEconomySnapshot();
+      });
+      _persistState();
+    } finally {
+      _isProcessingCyprusAction = false;
+    }
     _audioService.playPurchaseOrCash();
     FloatingFeedbackOverlay.show(
       context,
@@ -4364,6 +4378,12 @@ class _MainGameShellState extends State<MainGameShell> {
             : 0.05)
         .clamp(0.05, 0.15);
 
+    final cyprusOwnedCount = CyprusExpansionCatalog.allFacilities
+        .where((f) => (_cyprusFacilityLevels[f.id] ?? 0) > 0)
+        .length;
+    final cyprusConquered =
+        cyprusOwnedCount >= CyprusExpansionCatalog.allFacilities.length ? 1 : 0;
+
     return EndGameStatsModel(
       weeksSurvived: _week,
       finalBalance: _balance,
@@ -4376,8 +4396,8 @@ class _MainGameShellState extends State<MainGameShell> {
       recruitedContactsCount: recruitedCount,
       totalContactsCount: _contacts.length,
       resolvedCrisesCount: _resolvedCrisesCount,
-      conqueredRegionsCount: conqueredCount,
-      totalRegionsCount: _regions.length,
+      conqueredRegionsCount: conqueredCount + cyprusConquered,
+      totalRegionsCount: _regions.length + 1,
       rivalHostileMovesCount: _rivalHostileMovesCount,
       unlockedAchievementsCount: unlockedAch,
       totalAchievementsCount:

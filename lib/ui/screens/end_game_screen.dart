@@ -186,17 +186,21 @@ class _EndGameScreenState extends State<EndGameScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Expanded(
-                                child: Text(
-                                  l10n.isEnglish
-                                      ? 'SHADOW DOSSIER • REPORT CARD'
-                                      : 'GÖLGE DOSYASI • İMPARATORLUK KARNESİ',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 10.8,
-                                    letterSpacing: 1.1,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFFD4AF37),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    l10n.isEnglish
+                                        ? 'SHADOW DOSSIER • REPORT'
+                                        : 'GÖLGE DOSYASI • KARNE',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 10.8,
+                                      letterSpacing: 1.0,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFFD4AF37),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -390,8 +394,9 @@ class _EndGameScreenState extends State<EndGameScreen> {
                             icon: Icons.visibility_rounded,
                             iconColor: const Color(0xFFFF6B6B),
                             label: l10n.t('end_rival_duration'),
-                            value:
-                                '${stats.weeksSurvived} • ${stats.rivalHostileMovesCount}',
+                            value: l10n.isEnglish
+                                ? '${stats.weeksSurvived} wk • ${stats.rivalHostileMovesCount} moves'
+                                : '${stats.weeksSurvived} hf • ${stats.rivalHostileMovesCount} hamle',
                             valueColor: const Color(0xFFE9D5FF),
                           ),
                         ],
